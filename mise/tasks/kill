@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Stop a running VHSpaces"
+set -euo pipefail
+if pkill -TERM -x VHSpacesApp || pkill -TERM -x VHSpaces; then
+    echo "stopped VHSpaces"
+else
+    echo "VHSpaces is not running"
+fi

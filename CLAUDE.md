@@ -1,0 +1,56 @@
+# VHSpaces
+
+An i3-style tiling window manager for macOS 15+, written in Swift 6 with SwiftPM.
+The plan is tracked as GitHub issues and milestones in `VasylHerman/VHSpaces`.
+
+## Commands
+
+All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
+
+- `mise run check` – build, format lint, Core purity check, tests. **Run it before saying a change is done.**
+- `mise run build` / `mise run test` / `mise run format`
+- `mise run run` / `mise run kill` / `mise run logs`
+
+Build through the tasks, not plain `swift build` / `swift test`: `scripts/swift-env.sh` adds the
+Swift Testing macro plugin path that SwiftPM misses with Command Line Tools only.
+
+## Architecture
+
+- `VHSpacesCore` – pure logic: tree, layout, commands, config, reconcile. **Foundation only**:
+  never import AppKit, Cocoa, ApplicationServices or Carbon (`check` enforces it).
+  Everything here is unit tested.
+- `VHSpacesApp` – the menu bar app: AppKit, Accessibility (AX), Carbon hotkeys, IPC server.
+  Keep it thin glue around Core.
+- `vhspaces` – CLI client talking to the app over a Unix socket.
+- All window access goes through the `WindowSystem` protocol in Core. Tests use
+  `FakeWindowSystem`; never require real windows or permissions in unit tests.
+
+## Swift rules
+
+- Swift 6 language mode, warnings are errors, no external dependencies.
+- No force unwrap, `try!` or implicitly unwrapped optionals (swift-format lint enforces it).
+- Everything that touches AX or AppKit is `@MainActor`.
+- C callbacks (AXObserver, Carbon hotkeys) are not isolated: hop with
+  `MainActor.assumeIsolated { ... }` inside the callback, pass context through `Unmanaged`.
+- No `@unchecked Sendable` or `nonisolated(unsafe)` without a comment explaining why it is safe.
+- Log with `os.Logger`, subsystem `com.vasylherman.vhspaces`, one category per area
+  (`ax`, `tree`, `reconcile`, `hotkey`, `ipc`, `config`).
+
+## Safety
+
+A bug here can rearrange or hide every window the user has.
+
+- Hidden windows must always come back on screen: on quit, SIGTERM, SIGINT and panic.
+- Develop with the app allowlist (`VHSPACES_ALLOW`) and dry-run mode.
+- Test real window behaviour on the separate test Mac, not the main one: the main Mac runs
+  another window manager, and two tiling window managers fight over windows.
+- Verify behaviour through `vhspaces debug-state` and the logs, not by guessing.
+
+## Repo rules
+
+- Never mention other macOS window managers by name in anything public (issues, PRs, commits,
+  docs, code). "i3-style" is fine.
+- Commits follow Angular style, lowercase, imperative: `fix(core): #8 add tree normalization`.
+  Body lines under 100 characters. Use `fix` unless told otherwise.
+- Do not commit or push unless asked. One branch per issue: `fix/<issue>-<slug>`.
+- When a plan decision changes, update every affected GitHub issue.

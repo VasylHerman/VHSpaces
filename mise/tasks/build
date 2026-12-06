@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Build all targets (Swift 6, warnings are errors)"
+set -euo pipefail
+source scripts/swift-env.sh
+swift build "${SWIFT_FLAGS[@]}" "$@"

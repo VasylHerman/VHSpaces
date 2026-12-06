@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run the unit tests (Swift Testing)"
+set -euo pipefail
+source scripts/swift-env.sh
+swift test "${SWIFT_FLAGS[@]}" "$@"
