@@ -13,9 +13,8 @@ final class RunMode {
         var allow: Set<String>
         var dryRun = false
         var gaps = Gaps(inner: 8, outer: 8)
-        var stateFile: String?
 
-        /// `--run --allow a,b [--dry-run] [--gaps N] [--state-file PATH]`
+        /// `--run --allow a,b [--dry-run] [--gaps N]`
         static func parse(_ arguments: [String]) -> Options? {
             var allow = Set(
                 (ProcessInfo.processInfo.environment["VHSPACES_ALLOW"] ?? "")
@@ -32,8 +31,6 @@ final class RunMode {
                 case "--gaps":
                     let value = Double(rest.popFirst() ?? "") ?? 8
                     options.gaps = Gaps(inner: value, outer: value)
-                case "--state-file":
-                    options.stateFile = rest.popFirst()
                 default:
                     return nil
                 }
@@ -48,12 +45,15 @@ final class RunMode {
     private let options: Options
     private let system = AccessibilityWindowSystem()
     private let reconciler: Reconciler
+    private let commands: CommandHandler
+    private var server: IPCServer?
     private lazy var observer = WindowEventObserver { [weak self] event in
         self?.system.onEvent?(event)
     }
     private var nowScheduled = false
     private var settleTask: Task<Void, Never>?
     private var signalSources: [DispatchSourceSignal] = []
+    private var terminationToken: (any NSObjectProtocol)?
 
     /// How long moves and resizes must pause before VHSpaces snaps windows back.
     private let settleDelay: Duration = .milliseconds(300)
@@ -68,6 +68,9 @@ final class RunMode {
             shouldManage: { window in window.app.bundleID.map(allow.contains) ?? false }
         )
         reconciler.dryRun = options.dryRun
+        commands = CommandHandler(
+            reconciler: reconciler,
+            settings: RuntimeSettings(trusted: true, allowlist: allow.sorted(), dryRun: options.dryRun))
     }
 
     func run() -> Never {
@@ -79,13 +82,39 @@ final class RunMode {
         logger.notice(
             "running: allow=\(self.options.allow.sorted().joined(separator: ","), privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"
         )
+        startServer()
         observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
         observer.start()
         reconciler.start()
-        writeState()
         handleSignals()
         app.run()
         exit(0)
+    }
+
+    // MARK: - IPC
+
+    /// Answer `vhspaces` CLI requests. A second instance would fight this one over every
+    /// window, so if another VHSpaces already answers on the socket, quit instead.
+    private func startServer() {
+        let commands = commands
+        let ipc = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ipc")
+        let server = IPCServer { request in await commands.handle(request) }
+        do {
+            try server.start()
+        } catch {
+            ipc.error("IPC: \(error.description, privacy: .public); quitting")
+            exit(error == .alreadyRunning(path: server.path) ? 75 : 71)
+        }
+        ipc.notice("IPC: listening on \(server.path, privacy: .public)")
+        self.server = server
+        terminationToken = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                server.stop()
+                ipc.notice("IPC: socket removed")
+            }
+        }
     }
 
     // MARK: - Scheduling
@@ -125,35 +154,6 @@ final class RunMode {
         logger.notice(
             "reconcile #\(self.reconciler.reconcileCount): \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms"
         )
-        writeState()
-    }
-
-    struct State: Encodable {
-        var notation: String
-        var reconcileCount: Int
-        var dryRun: Bool
-        var allow: [String]
-        var windows: [WindowInfo]
-        var lastFocused: WindowID?
-        var writtenAt: Double
-    }
-
-    /// Debug state for testing on the test Mac until `vhspaces debug-state` (#10) exists.
-    private func writeState() {
-        guard let file = options.stateFile else { return }
-        let managed = Set(reconciler.workspace.windowIDs)
-        let state = State(
-            notation: reconciler.workspace.notation,
-            reconcileCount: reconciler.reconcileCount,
-            dryRun: options.dryRun,
-            allow: options.allow.sorted(),
-            windows: system.windows().filter { managed.contains($0.id) },
-            lastFocused: reconciler.lastFocused,
-            writtenAt: Date().timeIntervalSince1970
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? encoder.encode(state).write(to: URL(fileURLWithPath: file), options: .atomic)
     }
 
     // MARK: - Signals

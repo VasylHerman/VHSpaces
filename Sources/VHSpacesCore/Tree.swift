@@ -8,7 +8,7 @@
 // - no container with the same orientation as its parent (its children belong to the parent)
 
 /// How a container splits its area among its children.
-public enum Orientation: String, Hashable, Sendable {
+public enum Orientation: String, Hashable, Sendable, Codable {
     /// Children side by side, left to right.
     case horizontal = "h"
     /// Children stacked, top to bottom.

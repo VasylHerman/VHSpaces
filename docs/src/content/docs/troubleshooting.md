@@ -24,6 +24,17 @@ Accessibility with the **−** button, start VHSpaces and turn it on again.
 Another window manager, or Stage Manager, is moving the same windows. Quit the other window
 manager and turn Stage Manager off.
 
+## `vhspaces` says VHSpaces is not running
+
+The CLI could not reach the app (exit code `69`). Check that VHSpaces is running. If it runs but the
+CLI still cannot reach it, check that both use the same socket: an exported `VHSPACES_SOCKET` in
+your shell must also be set for the app. Run `vhspaces ping` to test the connection.
+
+## Reporting a bug
+
+Attach the output of `vhspaces debug-state`. It shows the layout VHSpaces wants and where every
+window really is. Window titles are included, so remove any you do not want to share.
+
 ## Uninstall
 
 1. Quit VHSpaces from the menu bar.
