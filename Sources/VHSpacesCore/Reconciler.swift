@@ -55,6 +55,9 @@ public final class Reconciler {
     public var onReconcile: ((ReconcileResult) -> Void)?
 
     public private(set) var reconcileCount = 0
+    /// While paused (VHSpaces disabled, or no Accessibility permission) events are ignored and
+    /// nothing is written. `resume()` reconciles everything that changed in the meantime.
+    public private(set) var isPaused = false
     public private(set) var needsReconcile = false
     /// When the first event since the last reconcile arrived.
     private var pendingSince: ContinuousClock.Instant?
@@ -86,7 +89,21 @@ public final class Reconciler {
         reconcile()
     }
 
+    public func pause() {
+        isPaused = true
+        needsReconcile = false
+        pendingSince = nil
+    }
+
+    @discardableResult
+    public func resume() -> ReconcileResult {
+        isPaused = false
+        needsReconcile = true
+        return reconcile()
+    }
+
     public func handle(_ event: WindowSystemEvent) {
+        guard !isPaused else { return }
         if !needsReconcile || pendingSince == nil {
             pendingSince = clock.now
         }
@@ -109,6 +126,7 @@ public final class Reconciler {
 
     @discardableResult
     public func reconcile() -> ReconcileResult {
+        guard !isPaused else { return ReconcileResult() }
         let start = clock.now
         let requestedAt = pendingSince
         needsReconcile = false

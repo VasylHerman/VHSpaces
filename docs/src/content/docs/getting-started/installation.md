@@ -49,11 +49,31 @@ xattr -dr com.apple.quarantine /Applications/VHSpaces.app
 ## Accessibility permission
 
 VHSpaces moves and resizes windows through the macOS Accessibility API, so it needs the
-**Accessibility** permission. On first start VHSpaces asks macOS to show the permission dialog.
-Click **Open System Settings** and turn on **VHSpaces** in Privacy & Security → Accessibility.
-If it is not listed, click **+** and add `VHSpaces.app` from Applications.
+**Accessibility** permission.
 
-Without the permission VHSpaces does not touch any window.
+1. Start VHSpaces. macOS shows a dialog saying that VHSpaces would like to control this computer.
+   Click **Open System Settings**.
+2. In Privacy & Security → Accessibility, turn on **VHSpaces**. If it is not listed, click **+**
+   and add `VHSpaces.app` from Applications.
+3. That is all: VHSpaces notices within a second and starts tiling. No restart needed.
+
+Until the permission is granted, VHSpaces does not touch any window. Its menu bar item shows a
+warning triangle, and its menu says what is missing and has **Open Accessibility Settings…**, which
+takes you straight to the right place. If you turn the permission off later, VHSpaces stops
+managing windows until you turn it on again.
+
+## The menu bar item
+
+VHSpaces has no Dock icon and no window. It lives in the menu bar, where it shows the number of the
+current workspace. Its menu has:
+
+- **Enabled**: turn tiling off and on. Turning it off brings every window back on screen and leaves
+  the windows alone; VHSpaces keeps running.
+- **Restore All Windows**: bring back any window that ended up off screen.
+- **Quit VHSpaces**: every window comes back on screen.
+
+The same actions are available from the [command line](../../reference/cli/):
+`vhspaces enable`, `vhspaces disable`, `vhspaces restore-windows`.
 
 ## Update and uninstall
 

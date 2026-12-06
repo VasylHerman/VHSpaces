@@ -1,37 +1,42 @@
 import AppKit
+import ApplicationServices
 import Carbon
 import Foundation
 import OSLog
 import VHSpacesCore
 
-/// The running window manager: observes windows and keeps them tiled.
+/// The menu bar app: observes windows and keeps them tiled.
 ///
-/// Until the menu bar app (#4) lands, it only runs with an allowlist (`--allow <bundle-id,...>`
-/// or `VHSPACES_ALLOW`), so it never touches other apps' windows.
+/// It manages windows while it is enabled (menu or `vhspaces enable/disable`) and has the
+/// Accessibility permission. Without the permission it waits, polls, and starts on its own once
+/// the user grants it. With an allowlist (`--allow` or `VHSPACES_ALLOW`, for development) it only
+/// touches those apps.
 ///
-/// Safety: whenever it stops (Quit, SIGTERM, SIGINT, SIGHUP, the panic hotkey, a crash), every
-/// managed window that is off screen is brought back.
+/// Safety: whenever it stops managing windows (Disable, Quit, SIGTERM, SIGINT, SIGHUP, the panic
+/// hotkey, a crash), every managed window that is off screen is brought back.
 @MainActor
-final class RunMode {
+final class AppController: AppControl {
     struct Options {
-        var allow: Set<String>
+        /// Bundle IDs to manage; empty means every app.
+        var allow: Set<String> = []
         var dryRun = false
         var gaps = Gaps(inner: 8, outer: 8)
         /// Set when a crashed VHSpaces started this process to restore its windows.
         var afterSignal: Int32?
 
-        /// `--run --allow a,b [--dry-run] [--gaps N]`, the same for `--restore-windows`
+        /// `[--allow a,b] [--dry-run] [--gaps N] [--after-signal N]`; nil on unknown arguments.
         static func parse(_ arguments: [String]) -> Options? {
-            var allow = Set(
+            var options = Options()
+            options.allow = Set(
                 (ProcessInfo.processInfo.environment["VHSPACES_ALLOW"] ?? "")
                     .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
                     .filter { !$0.isEmpty })
-            var options = Options(allow: [])
             var rest = arguments[...]
             while let argument = rest.popFirst() {
                 switch argument {
                 case "--allow":
-                    allow.formUnion((rest.popFirst() ?? "").split(separator: ",").map(String.init))
+                    options.allow.formUnion(
+                        (rest.popFirst() ?? "").split(separator: ",").map(String.init))
                 case "--dry-run":
                     options.dryRun = true
                 case "--gaps":
@@ -43,18 +48,17 @@ final class RunMode {
                     return nil
                 }
             }
-            guard !allow.isEmpty else { return nil }
-            options.allow = allow
             return options
         }
 
         /// Arguments that make another process manage the same windows the same way.
         var forwarded: [String] {
-            ["--allow", allow.sorted().joined(separator: ",")] + (dryRun ? ["--dry-run"] : [])
+            (allow.isEmpty ? [] : ["--allow", allow.sorted().joined(separator: ",")])
+                + (dryRun ? ["--dry-run"] : [])
         }
 
         func manages(_ window: WindowInfo) -> Bool {
-            window.app.bundleID.map(allow.contains) ?? false
+            allow.isEmpty || window.app.bundleID.map(allow.contains) ?? false
         }
     }
 
@@ -67,18 +71,28 @@ final class RunMode {
     private lazy var observer = WindowEventObserver { [weak self] event in
         self?.system.onEvent?(event)
     }
+    private lazy var menu = StatusMenu(controller: self)
     private var nowScheduled = false
     private var settleTask: Task<Void, Never>?
+    private var trustTimer: Timer?
     private var signalSources: [DispatchSourceSignal] = []
     private var terminationToken: (any NSObjectProtocol)?
     private var panicHotKey: HotKey?
+    private var started = false
+    private var trustChecked = false
+
+    private(set) var isEnabled = true
+    private(set) var isTrusted = false
+    /// Managing windows right now.
+    var isActive: Bool { isEnabled && isTrusted }
+    var workspaceName: String { reconciler.workspace.name }
+    var allowlist: [String] { options.allow.sorted() }
 
     /// How long moves and resizes must pause before VHSpaces snaps windows back.
     private let settleDelay: Duration = .milliseconds(300)
 
     init(options: Options) {
         self.options = options
-        let allow = options.allow
         reconciler = Reconciler(
             system: system,
             workspace: Workspace(name: "1"),
@@ -88,7 +102,9 @@ final class RunMode {
         reconciler.dryRun = options.dryRun
         commands = CommandHandler(
             reconciler: reconciler,
-            settings: RuntimeSettings(trusted: true, allowlist: allow.sorted(), dryRun: options.dryRun))
+            settings: RuntimeSettings(
+                trusted: false, allowlist: options.allow.sorted(), dryRun: options.dryRun))
+        commands.control = self
     }
 
     func run() -> Never {
@@ -97,19 +113,71 @@ final class RunMode {
 
         reconciler.requestReconcile = { [weak self] urgency in self?.schedule(urgency) }
         reconciler.onReconcile = { [weak self] result in self?.report(result) }
+        let allow = options.allow.isEmpty ? "every app" : options.allow.sorted().joined(separator: ",")
         logger.notice(
-            "running: allow=\(self.options.allow.sorted().joined(separator: ","), privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"
+            "\(VHSpacesInfo.versionLine, privacy: .public) starting: manages \(allow, privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"
         )
         startServer()
         CrashGuard.install(options: options.forwarded)
         restoreOnQuit()
         handleSignals()
         registerPanicHotKey()
-        observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
-        observer.start()
-        reconciler.start()
+        menu.install()
+        checkTrust()
+        trustTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { [weak self] in self?.checkTrust() }
+        }
         app.run()
         exit(0)
+    }
+
+    // MARK: - State
+
+    /// The Accessibility permission can be granted or revoked at any time in System Settings.
+    /// Without it nothing works, so VHSpaces waits and starts as soon as it is granted.
+    private func checkTrust() {
+        let trusted = AXIsProcessTrusted()
+        guard trusted != isTrusted || !trustChecked else { return }
+        trustChecked = true
+        isTrusted = trusted
+        commands.settings.trusted = trusted
+        logger.notice("accessibility permission \(trusted ? "granted" : "missing", privacy: .public)")
+        update()
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        guard enabled != isEnabled else { return }
+        isEnabled = enabled
+        logger.notice("\(enabled ? "enabled" : "disabled", privacy: .public)")
+        update()
+    }
+
+    func restoreWindows() -> RescueResult {
+        let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+        logger.notice(
+            "restore: \(result.moved.count) windows back on screen, \(result.failures.count) failed")
+        return result
+    }
+
+    /// Start, pause or resume managing windows to match `isActive`.
+    private func update() {
+        if isActive {
+            if started {
+                reconciler.resume()
+            } else {
+                started = true
+                observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
+                observer.start()
+                reconciler.start()
+            }
+        } else if started, !reconciler.isPaused {
+            settleTask?.cancel()
+            reconciler.pause()
+            if isTrusted {
+                _ = restoreWindows()
+            }
+        }
+        menu.update()
     }
 
     // MARK: - Safety
@@ -137,10 +205,10 @@ final class RunMode {
     private func shutDown() {
         reconciler.requestReconcile = nil
         settleTask?.cancel()
-        let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
-        logger.notice(
-            "quit: restored \(result.moved.count) windows, \(result.failures.count) failed"
-        )
+        if AXIsProcessTrusted() {
+            let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+            logger.notice("quit: restored \(result.moved.count) windows, \(result.failures.count) failed")
+        }
         server?.stop()
         Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ipc").notice("IPC: socket removed")
     }
@@ -165,8 +233,9 @@ final class RunMode {
 
     // MARK: - IPC
 
-    /// Answer `vhspaces` CLI requests. A second instance would fight this one over every
-    /// window, so if another VHSpaces already answers on the socket, quit instead.
+    /// Answer `vhspaces` CLI requests, also while the permission is missing (so the CLI can say
+    /// so). A second instance would fight this one over every window, so if another VHSpaces
+    /// already answers on the socket, quit instead.
     private func startServer() {
         let commands = commands
         let ipc = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ipc")

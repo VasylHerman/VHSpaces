@@ -17,6 +17,15 @@ public struct CLICommand: Hashable, Sendable {
         CLICommand(
             name: "ping", usage: "ping",
             summary: "Check that VHSpaces is running; prints its version"),
+        CLICommand(
+            name: "enable", usage: "enable",
+            summary: "Start managing windows again (like Enabled in the menu)"),
+        CLICommand(
+            name: "disable", usage: "disable",
+            summary: "Stop managing windows and bring every window back on screen"),
+        CLICommand(
+            name: "restore-windows", usage: "restore-windows",
+            summary: "Bring every managed window that is off screen back; prints how many"),
     ]
 }
 
@@ -35,11 +44,21 @@ public struct RuntimeSettings: Hashable, Sendable {
     }
 }
 
+/// What the app does for the commands that change its state. The menu bar calls the same.
+@MainActor
+public protocol AppControl: AnyObject {
+    /// The user's choice (menu or CLI); VHSpaces manages windows when enabled and trusted.
+    var isEnabled: Bool { get }
+    func setEnabled(_ enabled: Bool)
+    func restoreWindows() -> RescueResult
+}
+
 /// Answers IPC requests from the reconciler's state.
 @MainActor
 public final class CommandHandler {
     public let reconciler: Reconciler
     public var settings: RuntimeSettings
+    public weak var control: (any AppControl)?
 
     public init(reconciler: Reconciler, settings: RuntimeSettings) {
         self.reconciler = reconciler
@@ -61,6 +80,19 @@ public final class CommandHandler {
                 return .success(try JSONValue(encoding: windowStates()))
             case "ping":
                 return .success(.string("\(VHSpacesInfo.versionLine) (pid \(getpid()))"))
+            case "enable", "disable":
+                guard let control else { return .failure("\(command.name) is not available") }
+                control.setEnabled(command.name == "enable")
+                return .success(.string(control.isEnabled ? "enabled" : "disabled"))
+            case "restore-windows":
+                guard let control else { return .failure("\(command.name) is not available") }
+                guard settings.trusted else {
+                    return .failure(
+                        "VHSpaces does not have the Accessibility permission, so it cannot move windows")
+                }
+                let result = control.restoreWindows()
+                let failed = result.failures.isEmpty ? "" : ", \(result.failures.count) failed"
+                return .success(.string("restored \(result.moved.count) windows\(failed)"))
             default:
                 return .failure("\(command.name) is not implemented")
             }
@@ -79,6 +111,8 @@ public final class CommandHandler {
         return DebugState(
             version: VHSpacesInfo.version,
             trusted: settings.trusted,
+            enabled: control?.isEnabled ?? true,
+            managing: settings.trusted && (control?.isEnabled ?? true),
             dryRun: settings.dryRun,
             allowlist: settings.allowlist,
             gaps: reconciler.gaps,
@@ -115,6 +149,10 @@ public final class CommandHandler {
 public struct DebugState: Hashable, Sendable, Codable {
     public var version: String
     public var trusted: Bool
+    /// The user's choice (menu or `vhspaces enable/disable`).
+    public var enabled: Bool
+    /// Whether VHSpaces moves windows right now: enabled and trusted.
+    public var managing: Bool
     public var dryRun: Bool
     public var allowlist: [String]
     public var gaps: Gaps
