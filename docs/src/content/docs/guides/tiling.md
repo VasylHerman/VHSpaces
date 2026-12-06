@@ -55,7 +55,15 @@ side, and `layout toggle` switches between the two.
 
 ## Keys
 
-Keybindings for all of this (`alt-h/j/k/l` to focus, `alt-shift-h/j/k/l` to move, `alt-slash` to
-toggle the split) are planned ([#13](https://github.com/VasylHerman/VHSpaces/issues/13)). Until
-then, bind the `vhspaces` commands to keys with any shortcut tool. Every command is in the
+While VHSpaces manages windows, these keys work in every app (`alt` is the Option key):
+
+| Keys | Does |
+| --- | --- |
+| `alt-h` `alt-j` `alt-k` `alt-l` | focus left, down, up, right |
+| `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | move the focused window left, down, up, right |
+| `alt-slash` | `layout toggle` |
+
+They are the keys at those places on a US keyboard, so they work in any input source. While
+VHSpaces is turned off, they type as usual. Every key, including the planned ones, is in the
+[Keybindings reference](../../reference/keybindings/), and every command in the
 [Commands reference](../../reference/commands/).

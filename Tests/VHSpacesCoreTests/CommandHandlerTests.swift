@@ -102,6 +102,7 @@ struct CommandHandlerTests {
         #expect(!handler.debugState().enabled && !handler.debugState().managing)
         #expect(handler.handle(IPCRequest(command: "enable")).result == .string("enabled"))
         #expect(handler.debugState().managing)
+        #expect(handler.debugState().keybindings.failed == ["alt-l"])
         #expect(
             handler.handle(IPCRequest(command: "restore-windows")).result == .string("restored 2 windows"))
         handler.settings.trusted = false
@@ -123,6 +124,7 @@ struct CommandHandlerTests {
 @MainActor
 private final class FakeControl: AppControl {
     var isEnabled = true
+    var keybindings = KeybindingStatus(registered: ["alt-h": "focus left"], failed: ["alt-l"])
     func setEnabled(_ enabled: Bool) { isEnabled = enabled }
     func restoreWindows() -> RescueResult {
         var result = RescueResult()
