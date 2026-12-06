@@ -5,7 +5,8 @@
 // normalized after every change, so there is exactly one shape for each arrangement:
 // - no empty containers (the root may be empty)
 // - no container with a single child (the root may have one)
-// - no container with the same orientation as its parent (its children belong to the parent)
+// - no container with the same orientation and layout as its parent (its children belong to
+//   the parent)
 
 /// How a container splits its area among its children.
 public enum Orientation: String, Hashable, Sendable, Codable {
@@ -45,6 +46,9 @@ public final class WindowNode: TreeNode {
 /// A container that splits its area among its children.
 public final class Container: TreeNode {
     public internal(set) var orientation: Orientation
+    /// Children stacked on top of each other, each shifted a little along the orientation, instead
+    /// of side by side (`layout accordion`).
+    public internal(set) var isAccordion = false
     public private(set) var children: [TreeNode] = []
 
     init(orientation: Orientation, children: [TreeNode] = []) {
@@ -189,9 +193,23 @@ public final class Workspace {
     /// Nested containers that would end up with the same orientation flip to the opposite one
     /// instead of being merged, so the arrangement survives and toggling twice restores it.
     /// If the container itself ends up like its parent, it merges into the parent.
+    /// Also turns an accordion back into tiles.
     public func setOrientation(_ orientation: Orientation, around window: WindowID) {
-        guard let parent = index[window]?.parent, parent.orientation != orientation else { return }
-        flip(parent, to: orientation)
+        guard let parent = index[window]?.parent,
+            parent.orientation != orientation || parent.isAccordion
+        else { return }
+        parent.isAccordion = false
+        if parent.orientation != orientation {
+            flip(parent, to: orientation)
+        }
+        normalize()
+    }
+
+    /// Stack the windows of the container holding `window` (`layout accordion`), or put them
+    /// side by side again (`layout tiles`), keeping the orientation.
+    public func setAccordion(_ accordion: Bool, around window: WindowID) {
+        guard let parent = index[window]?.parent, parent.isAccordion != accordion else { return }
+        parent.isAccordion = accordion
         normalize()
     }
 
@@ -205,7 +223,9 @@ public final class Workspace {
     /// Flip the orientation of the container holding `window` (i3's `layout toggle split`).
     public func toggleOrientation(around window: WindowID) {
         guard let parent = index[window]?.parent else { return }
-        setOrientation(parent.orientation.opposite, around: window)
+        // An accordion stays one: only the direction it is shifted in changes.
+        flip(parent, to: parent.orientation.opposite)
+        normalize()
     }
 
     // MARK: - Normalization
@@ -217,6 +237,7 @@ public final class Workspace {
         // orientation, so the root is never a needless wrapper.
         while root.children.count == 1, let only = root.children.first as? Container {
             root.orientation = only.orientation
+            root.isAccordion = only.isAccordion
 
             root.setChildren(only.children)
         }
@@ -228,16 +249,14 @@ public final class Workspace {
         }
         var result: [TreeNode] = []
         for child in container.children {
-            appendFlattened(child, to: &result, parentOrientation: container.orientation)
+            appendFlattened(child, to: &result, parent: container)
         }
         container.setChildren(result)
     }
 
     /// Append `node` to `list`, dissolving containers that are empty, have one child, or split
     /// the same way as their new parent. Children are already normalized.
-    private func appendFlattened(
-        _ node: TreeNode, to list: inout [TreeNode], parentOrientation: Orientation
-    ) {
+    private func appendFlattened(_ node: TreeNode, to list: inout [TreeNode], parent: Container) {
         guard let container = node as? Container else {
             list.append(node)
             return
@@ -248,14 +267,14 @@ public final class Workspace {
         case 1:
             // The child takes the container's place, and its share.
             container.children[0].weight = container.weight
-            appendFlattened(container.children[0], to: &list, parentOrientation: parentOrientation)
+            appendFlattened(container.children[0], to: &list, parent: parent)
         default:
-            if container.orientation == parentOrientation {
+            if container.orientation == parent.orientation, container.isAccordion == parent.isAccordion {
                 // The children split the container's share among them, in their proportions.
                 let total = container.children.reduce(0) { $0 + $1.weight }
                 for child in container.children {
                     child.weight = total > 0 ? container.weight * child.weight / total : container.weight
-                    appendFlattened(child, to: &list, parentOrientation: parentOrientation)
+                    appendFlattened(child, to: &list, parent: parent)
                 }
             } else {
                 list.append(container)
@@ -294,7 +313,8 @@ public final class Workspace {
 
     // MARK: - Description and checks
 
-    /// Compact notation, e.g. `h[1 v[2 3]]`: orientation, then children; windows by number.
+    /// Compact notation, e.g. `h[1 v[2 3]]`: orientation, then children; windows by number. An
+    /// accordion has an `a` in front: `ah[1 2]`.
     public var notation: String {
         func describe(_ node: TreeNode) -> String {
             if let window = node as? WindowNode {
@@ -302,7 +322,8 @@ public final class Workspace {
             }
             guard let container = node as? Container else { return "?" }
             let inner = container.children.map(describe).joined(separator: " ")
-            return "\(container.orientation.rawValue)[\(inner)]"
+            let layout = container.isAccordion ? "a" : ""
+            return "\(layout)\(container.orientation.rawValue)[\(inner)]"
         }
         return describe(root)
     }
@@ -332,7 +353,8 @@ public final class Workspace {
                 if container.children.count == 1 {
                     problems.append("single-child container around \(label(container.children[0]))")
                 }
-                if container.orientation == parent?.orientation {
+                if container.orientation == parent?.orientation, container.isAccordion == parent?.isAccordion
+                {
                     problems.append("\(container.orientation.rawValue) container inside the same orientation")
                 }
             }

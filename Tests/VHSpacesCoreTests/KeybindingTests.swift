@@ -58,6 +58,6 @@ struct KeybindingTests {
         #expect(byKeys["alt-slash"] == .layout(.toggle))
         #expect(byKeys["alt-shift-space"] == .toggleFloating)
         #expect(byKeys["alt-shift-r"] == .reloadConfig)
-        #expect(bindings.count == 4 + 4 + 9 + 9 + 3 + 5)
+        #expect(bindings.count == 4 + 4 + 9 + 9 + 3 + 5 + 2)
     }
 }

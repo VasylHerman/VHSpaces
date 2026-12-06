@@ -61,7 +61,7 @@ public struct ArgumentSpec: Hashable, Sendable {
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(
         name: "workspace", values: Command.workspaces.map(String.init), range: Command.workspaces)
-    static let layout = ArgumentSpec(name: "layout", values: ["h", "v", "toggle"])
+    static let layout = ArgumentSpec(name: "layout", values: ["h", "v", "toggle", "accordion", "tiles"])
     static let dimension = ArgumentSpec(name: "dimension", values: ResizeDimension.allCases.map(\.rawValue))
     static let amount = ArgumentSpec(name: "amount", values: [], isAmount: true)
 }
@@ -113,9 +113,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "layout", arguments: [.layout],
             summary: Localized(
                 en:
-                    "Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`).",
+                    "Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again.",
                 uk:
-                    "Розкладає вікно у фокусі та його сусідів поруч (`h`), одне над одним (`v`) або перемикає між цими варіантами (`toggle`)."
+                    "Розкладає вікно у фокусі та його сусідів поруч (`h`), одне над одним (`v`) або перемикає між цими варіантами (`toggle`). `accordion` кладе їх одне на одне, кожне трохи зсунуте, щоб було видно краї інших; `tiles` знову розкладає їх."
             )
         ),
         CommandSpec(

@@ -120,6 +120,8 @@ public struct Keybinding: Hashable, Sendable {
             }
             + [
                 Keybinding(KeyCombo([.alt], "slash"), .layout(.toggle)),
+                Keybinding(KeyCombo([.alt], "w"), .layout(.accordion)),
+                Keybinding(KeyCombo([.alt], "e"), .layout(.tiles)),
                 Keybinding(KeyCombo([.alt], "minus"), .resize(.width, -50)),
                 Keybinding(KeyCombo([.alt], "equal"), .resize(.width, 50)),
                 Keybinding(KeyCombo([.alt, .shift], "minus"), .resize(.height, -50)),

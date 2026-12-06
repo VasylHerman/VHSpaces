@@ -195,6 +195,9 @@ public final class CommandHandler {
             guard let tiled = reconciler.lastFocused ?? workspace.windowIDs.first else { return .success() }
             return focusWindow(tiled)
         }
+        if let next = workspace.accordionNeighbour(of: window, direction) {
+            return focusWindow(next)
+        }
         // Every window on screen, so focus crosses to the next display at the edge of this one.
         let frames = reconciler.layoutFrames()
         guard let target = Navigation.neighbour(of: window, direction, in: frames) else {
@@ -241,6 +244,8 @@ public final class CommandHandler {
         switch change {
         case .set(let orientation): reconciler.workspace.setOrientation(orientation, around: window)
         case .toggle: reconciler.workspace.toggleOrientation(around: window)
+        case .accordion: reconciler.workspace.setAccordion(true, around: window)
+        case .tiles: reconciler.workspace.setAccordion(false, around: window)
         }
         reconciler.reconcile()
         return .success()
@@ -374,6 +379,8 @@ public struct WorkspaceState: Hashable, Sendable, Codable {
 /// the `frame` the layout gives it).
 public struct TreeState: Hashable, Sendable, Codable {
     public var orientation: Orientation?
+    /// True for an accordion container; left out otherwise.
+    public var accordion: Bool?
     public var children: [TreeState]?
     public var window: WindowID?
     public var frame: Rect?
@@ -389,6 +396,7 @@ public struct TreeState: Hashable, Sendable, Codable {
             frame = targets[window.id]
         } else if let container = node as? Container {
             orientation = container.orientation
+            accordion = container.isAccordion ? true : nil
             children = container.children.map { TreeState($0, targets: targets) }
         }
     }
