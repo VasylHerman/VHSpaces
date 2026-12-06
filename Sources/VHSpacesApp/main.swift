@@ -9,6 +9,9 @@ import VHSpacesCore
 // `open VHSpaces.app --args <mode>`:
 //   --dump-windows <file>          write every window VHSpaces sees as JSON
 //   --tile-once <bundle-id> <file> tile only that app's windows once, then dump to <file>
+//   --close-window <id> / --minimize-window <id>   act on a window like the user would
+//   --run --allow <bundle-id,...> [--dry-run] [--gaps N] [--state-file PATH]
+//                                  keep the allowed apps' windows tiled (the window manager)
 
 let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "app")
 
@@ -28,6 +31,15 @@ print("\(VHSpacesInfo.versionLine) accessibility trusted=\(trusted) path=\(path)
 let arguments = Array(CommandLine.arguments.dropFirst())
 if trusted, let mode = arguments.first {
     MainActor.assumeIsolated {
+        if mode == "--run" {
+            guard let options = RunMode.Options.parse(Array(arguments.dropFirst())) else {
+                logger.error(
+                    "--run needs --allow <bundle-id,...> (or VHSPACES_ALLOW) until the safety rails (#5) land"
+                )
+                exit(64)
+            }
+            RunMode(options: options).run()
+        }
         DevCommands.run(mode: mode, arguments: Array(arguments.dropFirst()))
     }
 }
