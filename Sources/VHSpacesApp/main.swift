@@ -9,7 +9,12 @@ import VHSpacesCore
 //   --run --allow <bundle-id,...> [--dry-run] [--gaps N]
 //                                  keep the allowed apps' windows tiled (the window manager);
 //                                  inspect it with `vhspaces debug-state`
-//   --close-window <id> / --minimize-window <id>   dev: act on a window like the user would
+//   --restore-windows --allow <bundle-id,...> [--dry-run]
+//                                  bring the allowed apps' off-screen windows back, then exit
+//                                  (what a crashed VHSpaces turns into)
+//   --close-window <id> / --minimize-window <id> / --move-window <id> <x> <y>
+//                                  dev: act on a window like the user would
+//   --press-panic-hotkey           dev: type ctrl-alt-cmd-escape
 
 let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "app")
 
@@ -27,14 +32,25 @@ logger.notice(
 print("\(VHSpacesInfo.versionLine) accessibility trusted=\(trusted) path=\(path)")
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-if trusted, let mode = arguments.first {
+if !trusted, let mode = arguments.first {
+    // Started from a shell, macOS checks the shell's permission, not the app's: use `open`.
+    logger.error(
+        "\(mode, privacy: .public) needs the Accessibility permission; start the app with `open`, not from a shell"
+    )
+    FileHandle.standardError.write(Data("VHSpaces: no Accessibility permission\n".utf8))
+    exit(77)  // EX_NOPERM
+}
+if let mode = arguments.first {
     MainActor.assumeIsolated {
-        if mode == "--run" {
+        if mode == "--run" || mode == "--restore-windows" {
             guard let options = RunMode.Options.parse(Array(arguments.dropFirst())) else {
                 logger.error(
-                    "--run needs --allow <bundle-id,...> (or VHSPACES_ALLOW) until the safety rails (#5) land"
+                    "\(mode, privacy: .public) needs --allow <bundle-id,...> (or VHSPACES_ALLOW) until the menu bar app (#4) lands"
                 )
                 exit(64)
+            }
+            if mode == "--restore-windows" {
+                RunMode.restoreWindows(options: options)
             }
             RunMode(options: options).run()
         }

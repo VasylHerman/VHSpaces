@@ -72,6 +72,14 @@ public struct Rect: Hashable, Sendable, Codable, CustomStringConvertible {
         minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY
     }
 
+    /// The area both rects share; nil if they do not overlap.
+    public func intersection(_ other: Rect) -> Rect? {
+        guard intersects(other) else { return nil }
+        let x = max(minX, other.minX)
+        let y = max(minY, other.minY)
+        return Rect(x: x, y: y, width: min(maxX, other.maxX) - x, height: min(maxY, other.maxY) - y)
+    }
+
     /// Whether every edge of `other` is within `tolerance` points of this rect.
     /// Apps report frames rounded, so exact comparison would cause needless frame writes.
     public func isClose(to other: Rect, tolerance: Double = 1) -> Bool {

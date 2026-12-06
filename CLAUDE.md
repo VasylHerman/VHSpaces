@@ -19,7 +19,12 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `~/Applications/VHSpaces.app/Contents/Resources/bin/vhspaces debug-state | jq .`
   (`list-windows`, `ping`). Each reconcile logs `latency=…ms` (event → frames written); keep it
   under 100 ms. Test with TextEdit documents.
-- `--close-window <id>` / `--minimize-window <id>` act on a window like the user would.
+- Dev modes act like the user: `--close-window <id>`, `--minimize-window <id>`,
+  `--move-window <id> <x> <y>` (e.g. park it off screen), `--press-panic-hotkey`.
+  `--restore-windows --allow …` brings off-screen windows back (what a crash turns into).
+  Start every mode with `open`: run from a shell, macOS checks the shell's permission.
+- Every new way to stop or crash must still restore windows (`WindowRescue`); `mise run kill`
+  escalates SIGTERM → SIGABRT → SIGKILL + `--restore-windows`.
 - `osascript` over SSH is blocked by the Automation permission: drive apps with `open` and the
   dev commands instead.
 - `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
