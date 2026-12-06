@@ -72,6 +72,10 @@ public final class CommandHandler {
                 return .success(.string("restored \(result.moved.count) windows\(failed)"))
             case .layout(let change):
                 return changeLayout(change)
+            case .focus(let direction):
+                return focus(direction)
+            case .move(let direction):
+                return move(direction)
             default:
                 return .failure("\(command.name) is not implemented")
             }
@@ -91,11 +95,54 @@ public final class CommandHandler {
         return reconciler.lastFocused.flatMap { workspace.contains($0) ? $0 : nil }
     }
 
-    private func changeLayout(_ change: LayoutChange) -> IPCResponse {
+    /// The window a window command acts on, or why there is none.
+    private func windowForCommand() -> Result<WindowID, CommandFailure> {
         guard !reconciler.isPaused else {
-            return .failure("VHSpaces is not managing windows right now (disabled or no permission)")
+            return .failure(
+                CommandFailure("VHSpaces is not managing windows right now (disabled or no permission)"))
         }
-        guard let window = targetWindow() else { return .failure("no tiled window has focus") }
+        guard let window = targetWindow() else {
+            return .failure(CommandFailure("no tiled window has focus"))
+        }
+        return .success(window)
+    }
+
+    private func focus(_ direction: Direction) -> IPCResponse {
+        let window: WindowID
+        switch windowForCommand() {
+        case .success(let found): window = found
+        case .failure(let failure): return .failure(failure.message)
+        }
+        let frames = reconciler.workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
+        guard let target = Navigation.neighbour(of: window, direction, in: frames) else {
+            return .success()  // the edge of the screen: nothing to do, like i3
+        }
+        do {
+            try reconciler.system.focus(target)
+            return .success()
+        } catch {
+            return .failure("could not focus window \(target): \(error)")
+        }
+    }
+
+    private func move(_ direction: Direction) -> IPCResponse {
+        let window: WindowID
+        switch windowForCommand() {
+        case .success(let found): window = found
+        case .failure(let failure): return .failure(failure.message)
+        }
+        if reconciler.workspace.move(window, direction) {
+            reconciler.reconcile()
+        }
+        return .success()
+    }
+
+    private func changeLayout(_ change: LayoutChange) -> IPCResponse {
+        let window: WindowID
+        switch windowForCommand() {
+        case .success(let found): window = found
+        case .failure(let failure): return .failure(failure.message)
+        }
         switch change {
         case .set(let orientation): reconciler.workspace.setOrientation(orientation, around: window)
         case .toggle: reconciler.workspace.toggleOrientation(around: window)
@@ -144,6 +191,11 @@ public final class CommandHandler {
                 target: targets[window.id])
         }
     }
+}
+
+struct CommandFailure: Error {
+    var message: String
+    init(_ message: String) { self.message = message }
 }
 
 // MARK: - JSON shapes
