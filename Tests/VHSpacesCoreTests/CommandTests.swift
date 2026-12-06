@@ -7,7 +7,8 @@ let everyCommand: [Command] =
     Direction.allCases.map(Command.focus) + Direction.allCases.map(Command.move)
     + Command.workspaces.map(Command.workspace) + Command.workspaces.map(Command.moveNodeToWorkspace)
     + [
-        .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle), .toggleFloating,
+        .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle),
+        .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .reloadConfig, .enable, .disable, .restoreWindows, .debugState, .listWindows, .ping,
     ]
 
@@ -26,7 +27,7 @@ struct CommandTests {
         for command in everyCommand {
             #expect(command.spec.arguments.count == command.arguments.count, "\(command)")
             for (argument, value) in zip(command.spec.arguments, command.arguments) {
-                #expect(argument.values.contains(value), "\(command)")
+                #expect(argument.accepts(value), "\(command)")
             }
         }
     }
@@ -51,6 +52,12 @@ struct CommandTests {
             ("workspace 10", "workspace: '10' is not a valid workspace; use a number from 1 to 9"),
             ("workspace 0", "workspace: '0' is not a valid workspace; use a number from 1 to 9"),
             ("layout stacked", "layout: 'stacked' is not a valid layout; use h, v or toggle"),
+            ("resize depth +5", "resize: 'depth' is not a valid dimension; use width or height"),
+            (
+                "resize width 0",
+                "resize: '0' is not a valid amount; use a number of points such as +50 or -50"
+            ),
+            ("resize width", "resize takes 2 arguments, got 1; usage: resize <width|height> <+N|-N>"),
         ])
     func errors(line: String, message: String) {
         #expect(throws: (any Error).self) { try Command.parse(line) }

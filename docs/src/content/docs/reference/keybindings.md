@@ -16,6 +16,11 @@ These are the default keys. VHSpaces listens to them in every app while it manag
 | `alt-1` … `alt-9` | `workspace <1-9>` | Switch to that workspace. |
 | `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
 | `alt-slash` | `layout toggle` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). |
+| `alt-minus` | `resize width -50` | Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead. |
+| `alt-equal` | `resize width +50` | Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead. |
+| `alt-shift-minus` | `resize height -50` | Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead. |
+| `alt-shift-equal` | `resize height +50` | Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead. |
+| `alt-shift-b` | `balance` | Give the windows of the current workspace equal sizes again. |
 | `alt-shift-space` | `toggle-floating` | Take the focused window out of the tiling, or put it back. |
 | `alt-shift-r` | `reload-config` | Read the config file again. |
 | `ctrl-alt-cmd-escape` | | **Panic:** bring every window back on screen and quit VHSpaces. Works in every state and cannot be changed. |

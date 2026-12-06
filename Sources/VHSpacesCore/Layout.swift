@@ -18,7 +18,7 @@ public struct Gaps: Hashable, Sendable, Codable {
 extension Workspace {
     /// The frame of every window when the tree fills `area` (usually the screen's visible frame).
     ///
-    /// Each container splits its length equally among its children, minus the inner gaps.
+    /// Each container splits its length among its children by their weights, minus the inner gaps.
     /// Frames are whole points: the remainder of the division goes to the last child, so the
     /// frames exactly fill the area and never overlap.
     public func layout(in area: Rect, gaps: Gaps = .none) -> [WindowID: Rect] {
@@ -40,13 +40,15 @@ extension Workspace {
         let count = container.children.count
         let total = horizontal ? rect.width : rect.height
         let available = max(0, total - gap * Double(count - 1))
-        let share = (available / Double(count)).rounded(.down)
+        let totalWeight = container.children.reduce(0) { $0 + max(0, $1.weight) }
 
         var offset = horizontal ? rect.minX : rect.minY
         for (position, child) in container.children.enumerated() {
             let isLast = position == count - 1
             let end = horizontal ? rect.maxX : rect.maxY
-            let length = isLast ? max(0, end - offset) : share
+            let fraction =
+                totalWeight > 0 ? max(0, child.weight) / totalWeight : 1 / Double(count)
+            let length = isLast ? max(0, end - offset) : (available * fraction).rounded(.down)
             let childRect =
                 horizontal
                 ? Rect(x: offset, y: rect.minY, width: length, height: rect.height)
