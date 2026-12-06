@@ -64,7 +64,8 @@ window.
   comes back where you left it. `move-node-to-workspace` takes it along, still floating.
 - `focus` from a floating window, in any direction, goes back to the last focused tiled window.
   `move` and `layout` work only on tiled windows.
-- Dialogs, sheets, panels and palettes are never tiled, so they float already.
+- Dialogs, sheets, panels and palettes are never tiled, so they float already. They go with
+  their app's [workspace](../workspaces/).
 - `vhspaces debug-state` and `list-windows` show `floating: true`.
 
 ## Keys

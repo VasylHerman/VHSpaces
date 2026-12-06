@@ -260,18 +260,22 @@ public final class CommandHandler {
         )
     }
 
-    /// Where every managed window belongs: its layout frame on the current workspace, the
-    /// parking frame on the others.
+    /// Where VHSpaces puts each window: its layout frame on the current workspace, the parking
+    /// frame on the others. Floating and attached windows on screen have none: they are not moved.
     private func targets() -> [WindowID: Rect] {
         let system = reconciler.system
         var targets = reconciler.workspace.layout(in: system.visibleFrame(), gaps: reconciler.gaps)
         let screens = system.visibleFrames()
         for window in system.windows() where targets[window.id] == nil {
-            if reconciler.workspaceOf(window.id) != nil {
-                targets[window.id] = Parking.frame(for: window.frame.size, on: screens)
-            }
+            guard let name = workspaceName(of: window.id), name != reconciler.workspace.name else { continue }
+            targets[window.id] = Parking.frame(for: window.frame.size, on: screens)
         }
         return targets
+    }
+
+    /// The workspace a window is on: tiled, floating, or an attached dialog or panel.
+    private func workspaceName(of window: WindowID) -> String? {
+        reconciler.workspaceOf(window)?.name ?? reconciler.attached[window]
     }
 
     func windowStates(targets: [WindowID: Rect]? = nil) -> [WindowState] {
@@ -280,7 +284,7 @@ public final class CommandHandler {
             let space = reconciler.workspaceOf(window.id)
             return WindowState(
                 window, managed: space != nil, floating: space?.floating.contains(window.id) ?? false,
-                workspace: space?.name, target: targets[window.id])
+                workspace: workspaceName(of: window.id), target: targets[window.id])
         }
     }
 }
@@ -359,6 +363,7 @@ public struct WindowState: Hashable, Sendable, Codable {
     public var managed: Bool
     /// On a workspace but not tiled: the layout never moves it.
     public var floating: Bool
+    /// The workspace it is on: tiled, floating, or a dialog or panel that goes with its app.
     public var workspace: String?
     /// Where the layout puts it; nil if not managed.
     public var target: Rect?

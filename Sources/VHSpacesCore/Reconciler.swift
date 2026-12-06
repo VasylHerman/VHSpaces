@@ -80,7 +80,11 @@ public final class Reconciler {
     /// The most recently focused window of each workspace, by name: new windows open next to
     /// it, and it gets focus when the workspace is shown again.
     private var focusMemory: [String: WindowID] = [:]
-    /// Where each floating window was last seen on screen, to put it back there when its
+    /// Dialogs and panels (never tiled) of apps with windows on a workspace, by the workspace
+    /// they belong to: hidden and shown with it, like floating windows. Sheets move with their
+    /// window by themselves.
+    public private(set) var attached: [WindowID: String] = [:]
+    /// Where each floating or attached window was last seen on screen, to put it back there when its
     /// workspace is shown again.
     private var floatingFrames: [WindowID: Rect] = [:]
     /// The focused window as of the last reconcile, to notice when focus moves to a window on a
@@ -187,9 +191,16 @@ public final class Reconciler {
             }
         }
 
+        // Dialogs and panels that closed, were minimized or are no longer managed.
+        for id in attached.keys where existing[id].map(isAttachable) != true {
+            attached[id] = nil
+            floatingFrames[id] = nil
+            rescueIfParked(existing[id], screens: screens, into: &result)
+        }
+
         // Focus moved to a window on a hidden workspace: show that workspace, like i3.
         if let focused, focused != lastSeenFocus, !workspace.holds(focused),
-            let space = workspaceOf(focused)
+            let space = workspaceOf(focused) ?? attached[focused].flatMap({ workspace(named: $0) })
         {
             workspace = space
             result.switchedTo = space.name
@@ -217,6 +228,27 @@ public final class Reconciler {
         for window in managed {
             known[window.id] = window
         }
+
+        // A new dialog or panel belongs with its app's windows: on the workspace on screen if the
+        // app has a window there, else on the workspace of its window. An app with no windows on
+        // any workspace (a lone color picker) keeps its panels where they are.
+        var appSpaces: [ProcessID: [Workspace]] = [:]
+        for window in managed {
+            if let space = workspaceOf(window.id),
+                !(appSpaces[window.app.pid] ?? []).contains(where: { $0 === space })
+            {
+                appSpaces[window.app.pid, default: []].append(space)
+            }
+        }
+        for window in all.sorted(by: { $0.id < $1.id })
+        where attached[window.id] == nil && isAttachable(window) {
+            guard let spaces = appSpaces[window.app.pid], let first = spaces.first else { continue }
+            let space = spaces.contains { $0 === workspace } ? workspace : first
+            attached[window.id] = space.name
+            if !Parking.isParked(window.frame, on: screens) {
+                floatingFrames[window.id] = window.frame
+            }
+        }
         if let focused, workspace.contains(focused) {
             focusMemory[workspace.name] = focused
         }
@@ -227,21 +259,24 @@ public final class Reconciler {
         // workspace, they return to where they were.
         let area = system.visibleFrame()
         var targets = workspace.layout(in: area, gaps: gaps)
-        for id in workspace.floating {
-            guard let window = current[id] else { continue }
+        let attachedHere = attached.filter { $0.value == workspace.name }.keys.sorted()
+        let attachedHidden = attached.filter { $0.value != workspace.name }.keys.sorted()
+        for id in workspace.floating + attachedHere {
+            guard let window = current[id] ?? existing[id] else { continue }
             if Parking.isParked(window.frame, on: screens) {
                 targets[id] = floatingFrames[id] ?? WindowRescue.frame(window.frame, movedInto: area)
             } else {
                 floatingFrames[id] = window.frame
             }
         }
-        let hidden = workspaces.filter { $0 !== workspace }.flatMap { $0.windowIDs + $0.floating }
+        let hidden =
+            workspaces.filter { $0 !== workspace }.flatMap { $0.windowIDs + $0.floating } + attachedHidden
         for id in hidden {
-            guard let window = current[id] else { continue }
+            guard let window = current[id] ?? existing[id] else { continue }
             targets[id] = Parking.frame(for: window.frame.size, on: screens)
         }
-        for id in workspace.windowIDs + workspace.floating + hidden {
-            guard let target = targets[id], let window = current[id] else { continue }
+        for id in workspace.windowIDs + workspace.floating + attachedHere + hidden {
+            guard let target = targets[id], let window = current[id] ?? existing[id] else { continue }
             if isSettled(window.frame, target: target, id: id) { continue }
             result.writes[id] = target
             if dryRun { continue }
@@ -357,6 +392,12 @@ public final class Reconciler {
             try? system.focus(neighbour)
         }
         return result
+    }
+
+    /// A dialog or panel of a managed app, which VHSpaces never tiles but hides with its workspace.
+    private func isAttachable(_ window: WindowInfo) -> Bool {
+        (window.kind == .dialog || window.kind == .floating) && !window.isMinimized && !window.isFullscreen
+            && shouldManage(window)
     }
 
     /// A window VHSpaces stops managing (closed apps aside: a changed allowlist or rule) must not

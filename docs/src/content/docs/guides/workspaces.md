@@ -21,6 +21,9 @@ of macOS Spaces, so switching has no animation and takes a fraction of a second.
 - **New windows** open on the workspace on screen, unless a [rule](../configuration/#rules-for-apps)
   sends an app's windows to another one.
 - **Floating windows** belong to a workspace too, and come back where you left them.
+- **Dialogs and panels** go with their app's windows: on the workspace on screen if the app has
+  a window there, else on the workspace of its window. They hide and come back with it. Panels
+  of an app with no windows on any workspace stay where they are.
 - **Clicking a hidden window's app** in the Dock or switching to it with `cmd-tab` shows the
   workspace that window is on.
 - A workspace with no windows is empty. After switching to one, the app you came from stays
