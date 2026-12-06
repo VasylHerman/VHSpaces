@@ -26,6 +26,9 @@ public final class FakeWindowSystem: WindowSystem {
     /// The usable area of the main display.
     public var screen: Rect
 
+    /// More displays, beside the main one.
+    public var otherScreens: [Rect] = []
+
     /// Every `setFrame` call, in order.
     public private(set) var frameWrites: [FrameWrite] = []
 
@@ -64,6 +67,8 @@ public final class FakeWindowSystem: WindowSystem {
     public func focusedWindowID() -> WindowID? { focused }
 
     public func visibleFrame() -> Rect { screen }
+
+    public func visibleFrames() -> [Rect] { [screen] + otherScreens }
 
     @discardableResult
     public func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect {

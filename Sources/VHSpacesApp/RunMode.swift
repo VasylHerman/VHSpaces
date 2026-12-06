@@ -1,20 +1,26 @@
 import AppKit
+import Carbon
 import Foundation
 import OSLog
 import VHSpacesCore
 
 /// The running window manager: observes windows and keeps them tiled.
 ///
-/// Until the safety rails (#5) and the menu bar app (#4) land, it only runs with an allowlist
-/// (`--allow <bundle-id,...>` or `VHSPACES_ALLOW`), so it never touches other apps' windows.
+/// Until the menu bar app (#4) lands, it only runs with an allowlist (`--allow <bundle-id,...>`
+/// or `VHSPACES_ALLOW`), so it never touches other apps' windows.
+///
+/// Safety: whenever it stops (Quit, SIGTERM, SIGINT, SIGHUP, the panic hotkey, a crash), every
+/// managed window that is off screen is brought back.
 @MainActor
 final class RunMode {
     struct Options {
         var allow: Set<String>
         var dryRun = false
         var gaps = Gaps(inner: 8, outer: 8)
+        /// Set when a crashed VHSpaces started this process to restore its windows.
+        var afterSignal: Int32?
 
-        /// `--run --allow a,b [--dry-run] [--gaps N]`
+        /// `--run --allow a,b [--dry-run] [--gaps N]`, the same for `--restore-windows`
         static func parse(_ arguments: [String]) -> Options? {
             var allow = Set(
                 (ProcessInfo.processInfo.environment["VHSPACES_ALLOW"] ?? "")
@@ -31,6 +37,8 @@ final class RunMode {
                 case "--gaps":
                     let value = Double(rest.popFirst() ?? "") ?? 8
                     options.gaps = Gaps(inner: value, outer: value)
+                case "--after-signal":
+                    options.afterSignal = rest.popFirst().flatMap { Int32($0) }
                 default:
                     return nil
                 }
@@ -38,6 +46,15 @@ final class RunMode {
             guard !allow.isEmpty else { return nil }
             options.allow = allow
             return options
+        }
+
+        /// Arguments that make another process manage the same windows the same way.
+        var forwarded: [String] {
+            ["--allow", allow.sorted().joined(separator: ",")] + (dryRun ? ["--dry-run"] : [])
+        }
+
+        func manages(_ window: WindowInfo) -> Bool {
+            window.app.bundleID.map(allow.contains) ?? false
         }
     }
 
@@ -54,6 +71,7 @@ final class RunMode {
     private var settleTask: Task<Void, Never>?
     private var signalSources: [DispatchSourceSignal] = []
     private var terminationToken: (any NSObjectProtocol)?
+    private var panicHotKey: HotKey?
 
     /// How long moves and resizes must pause before VHSpaces snaps windows back.
     private let settleDelay: Duration = .milliseconds(300)
@@ -65,7 +83,7 @@ final class RunMode {
             system: system,
             workspace: Workspace(name: "1"),
             gaps: options.gaps,
-            shouldManage: { window in window.app.bundleID.map(allow.contains) ?? false }
+            shouldManage: options.manages
         )
         reconciler.dryRun = options.dryRun
         commands = CommandHandler(
@@ -83,12 +101,66 @@ final class RunMode {
             "running: allow=\(self.options.allow.sorted().joined(separator: ","), privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"
         )
         startServer()
+        CrashGuard.install(options: options.forwarded)
+        restoreOnQuit()
+        handleSignals()
+        registerPanicHotKey()
         observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
         observer.start()
         reconciler.start()
-        handleSignals()
         app.run()
         exit(0)
+    }
+
+    // MARK: - Safety
+
+    /// `ctrl-alt-cmd-escape`: bring every window back and quit, whatever state VHSpaces is in.
+    private func registerPanicHotKey() {
+        panicHotKey = HotKey(
+            keyCode: kVK_Escape, modifiers: controlKey | optionKey | cmdKey, name: "panic ctrl-alt-cmd-escape"
+        ) { [weak self] in
+            self?.logger.notice("panic hotkey: restoring windows and quitting")
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
+    /// Every way out of `NSApplication.run` that runs code (Quit, the signals below, the panic
+    /// hotkey) goes through `terminate`, which posts this notification before exiting.
+    private func restoreOnQuit() {
+        terminationToken = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.shutDown() }
+        }
+    }
+
+    private func shutDown() {
+        reconciler.requestReconcile = nil
+        settleTask?.cancel()
+        let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+        logger.notice(
+            "quit: restored \(result.moved.count) windows, \(result.failures.count) failed"
+        )
+        server?.stop()
+        Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ipc").notice("IPC: socket removed")
+    }
+
+    /// `--restore-windows`: bring the managed windows back on screen and exit. A crashed
+    /// VHSpaces turns into this (see CrashGuard); it also works by hand after `kill -9`.
+    static func restoreWindows(options: Options) -> Never {
+        let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "reconcile")
+        if let signal = options.afterSignal {
+            logger.error("VHSpaces stopped on signal \(signal); restoring windows")
+        }
+        let result = WindowRescue.run(
+            AccessibilityWindowSystem(), including: options.manages, dryRun: options.dryRun)
+        for (window, frame) in result.moved.sorted(by: { $0.key < $1.key }) {
+            logger.notice("restore: \(window, privacy: .public) → \(frame, privacy: .public)")
+        }
+        logger.notice(
+            "restore: \(result.moved.count) windows back on screen, \(result.failures.count) failed"
+        )
+        exit(result.failures.isEmpty ? 0 : 1)
     }
 
     // MARK: - IPC
@@ -107,14 +179,6 @@ final class RunMode {
         }
         ipc.notice("IPC: listening on \(server.path, privacy: .public)")
         self.server = server
-        terminationToken = NotificationCenter.default.addObserver(
-            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated {
-                server.stop()
-                ipc.notice("IPC: socket removed")
-            }
-        }
     }
 
     // MARK: - Scheduling
@@ -159,7 +223,7 @@ final class RunMode {
     // MARK: - Signals
 
     private func handleSignals() {
-        for sig in [SIGTERM, SIGINT] {
+        for sig in [SIGTERM, SIGINT, SIGHUP] {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
             source.setEventHandler { [weak self] in

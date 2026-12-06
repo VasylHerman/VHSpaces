@@ -81,6 +81,10 @@ final class AccessibilityWindowSystem: WindowSystem {
         return ScreenGeometry.axRect(fromAppKit: screen.visibleFrame)
     }
 
+    func visibleFrames() -> [Rect] {
+        NSScreen.screens.map { ScreenGeometry.axRect(fromAppKit: $0.visibleFrame) }
+    }
+
     @discardableResult
     func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect {
         let element = try windowElement(window)

@@ -1,8 +1,50 @@
 #!/usr/bin/env bash
-#MISE description="Stop a running VHSpaces"
+#MISE description="Stop a running VHSpaces; its windows come back on screen"
+# SIGTERM quits normally and restores every window. A VHSpaces that does not react within 3 s
+# (hung main thread) gets SIGABRT: its crash guard replaces it with `--restore-windows`, which
+# restores the windows without the main thread. Only if that fails too (a frozen process runs no
+# code at all), SIGKILL, then start `--restore-windows` with the options the process ran with.
 set -euo pipefail
-if pkill -TERM -x VHSpacesApp || pkill -TERM -x VHSpaces; then
-    echo "stopped VHSpaces"
-else
+
+running() { pgrep -x VHSpaces >/dev/null || pgrep -x VHSpacesApp >/dev/null; }
+signal() { pkill "-$1" -x VHSpaces || true; pkill "-$1" -x VHSpacesApp || true; }
+wait_gone() {
+    for _ in $(seq 1 30); do
+        running || return 0
+        sleep 0.1
+    done
+    return 1
+}
+
+if ! running; then
     echo "VHSpaces is not running"
+    exit 0
+fi
+# Remember how it was started, for the last resort below.
+command_line=$(ps -o args= -p "$(pgrep -x VHSpaces || pgrep -x VHSpacesApp)" | head -1)
+
+signal TERM
+if wait_gone; then
+    echo "stopped VHSpaces"
+    exit 0
+fi
+echo "VHSpaces did not quit in 3 s; sending SIGABRT so it restores the windows" >&2
+signal ABRT
+if wait_gone; then
+    echo "stopped VHSpaces (after SIGABRT)"
+    exit 0
+fi
+signal KILL
+echo "killed VHSpaces; restoring its windows" >&2
+binary=${command_line%% --*}
+options=${command_line#"$binary"}
+options=${options/--run/}
+# Through `open`, so macOS checks the app's Accessibility permission, not this shell's.
+# -W waits until it is done. `open` exits 0 either way: the log says what was restored.
+# shellcheck disable=SC2086  # the options are words, split them
+if open -n -W "${binary%/Contents/MacOS/*}" --args --restore-windows $options; then
+    echo "restore started and finished; check with: mise run logs" >&2
+else
+    echo "could not restore every window; see mise run logs" >&2
+    exit 1
 fi
