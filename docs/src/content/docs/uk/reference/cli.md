@@ -8,7 +8,8 @@ description: Клієнт командного рядка vhspaces.
 
 ## Встановлення
 
-- **Homebrew:** `brew install --cask vasylherman/tap/vhspaces` додає `vhspaces` у ваш `PATH`.
+- **Homebrew:** `brew trust --cask vasylherman/tap/vhspaces` і
+  `brew install --cask vasylherman/tap/vhspaces` додають `vhspaces` у ваш `PATH`.
 - **Ручне встановлення або збірка з коду:** CLI лежить усередині застосунку. Створіть посилання на
   нього в теці з вашого `PATH`:
 

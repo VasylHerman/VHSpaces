@@ -38,7 +38,7 @@ prerelease=()
 cat >>"$notes" <<NOTES
 
 ---
-**Install:** \`brew install --cask vasylherman/tap/vhspaces\`, or download the zip below.
+**Install:** \`brew trust --cask vasylherman/tap/vhspaces && brew install --cask vasylherman/tap/vhspaces\`, or download the zip below.
 Docs: https://vasylherman.github.io/VHSpaces/
 NOTES
 if [[ "$version" == 0.* ]]; then

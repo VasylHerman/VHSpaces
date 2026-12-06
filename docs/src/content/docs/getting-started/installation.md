@@ -16,8 +16,12 @@ and runs on Apple Silicon and Intel Macs.
 ## With Homebrew
 
 ```sh
+brew trust --cask vasylherman/tap/vhspaces
 brew install --cask vasylherman/tap/vhspaces
 ```
+
+Homebrew only installs casks from other taps than its own after you trust them; the first line
+trusts this one cask, not the whole tap.
 
 This installs `VHSpaces.app` into `/Applications` and the `vhspaces` command line tool.
 
