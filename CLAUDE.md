@@ -10,6 +10,10 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
 - `mise run check` – build, format lint, Core purity check, tests. **Run it before saying a change is done.**
 - `mise run build` / `mise run test` / `mise run format`
 - `mise run run` / `mise run kill` / `mise run logs`
+- `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
+  `ci/local` to the PR. Run it after every push.
+- `mise run docs:dev` / `docs:build` / `docs:deploy` – user docs (Astro Starlight in `docs/`),
+  published to GitHub Pages from the `gh-pages` branch
 
 Build through the tasks, not plain `swift build` / `swift test`: `scripts/swift-env.sh` adds the
 Swift Testing macro plugin path that SwiftPM misses with Command Line Tools only.
@@ -46,7 +50,16 @@ A bug here can rearrange or hide every window the user has.
   another window manager, and two tiling window managers fight over windows.
 - Verify behaviour through `vhspaces debug-state` and the logs, not by guessing.
 
+## Docs
+
+- User docs live in `docs/src/content/docs/`. **Every PR that changes user-visible behaviour
+  updates the matching page** (keys, commands, config, permissions, troubleshooting).
+- Describe only what ships; mark planned behaviour as planned.
+- Reference pages for commands, keybindings and config are generated from Core code.
+
 ## Repo rules
+
+- Automation is a mise task first. No GitHub Actions workflows until the maintainer asks.
 
 - Never mention other macOS window managers by name in anything public (issues, PRs, commits,
   docs, code). "i3-style" is fine.

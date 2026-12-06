@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run CI locally: mise run check on a clean export of a commit"
+#MISE description="Run CI locally: mise run check and docs:build on a clean export of a commit"
 #USAGE flag "--ref <ref>" help="Commit, branch or tag to test" default="HEAD"
 #USAGE flag "--status" help="Report the result to GitHub as commit status 'ci/local'"
 #USAGE flag "--keep" help="Keep the temporary checkout for debugging"
@@ -45,9 +45,9 @@ echo "==> ci: $short ($(git log -1 --format=%s "$sha"))"
 echo "==> clean export to $work"
 git archive "$sha" | tar -x -C "$work"
 
-set_status pending "running mise run check on $(hostname -s)"
+set_status pending "running check + docs:build on $(hostname -s)"
 start=$SECONDS
-if (cd "$work" && mise run check) >"$log" 2>&1; then
+if (cd "$work" && mise trust -q && mise run check && mise run docs:build) >"$log" 2>&1; then
     took=$((SECONDS - start))
     set_status success "check passed in ${took}s on $(hostname -s)"
     tail -n 3 "$log"

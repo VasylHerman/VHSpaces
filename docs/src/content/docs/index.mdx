@@ -1,0 +1,37 @@
+---
+title: VHSpaces
+description: An i3-style tiling window manager for macOS.
+template: splash
+hero:
+  tagline: An i3-style tiling window manager for macOS. Windows tile themselves, you drive everything from the keyboard.
+  actions:
+    - text: Get started
+      link: getting-started/installation/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/VasylHerman/VHSpaces
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Early work in progress">
+VHSpaces is not usable yet. These docs describe the planned behaviour and grow with each release.
+Follow progress in the [issues](https://github.com/VasylHerman/VHSpaces/issues).
+</Aside>
+
+<CardGrid>
+  <Card title="Automatic tiling" icon="seti:layout">
+    New windows take a share of the screen. Nothing overlaps, nothing to drag.
+  </Card>
+  <Card title="Keyboard first" icon="seti:shell">
+    Move focus and windows with `alt-h/j/k/l`. Every action has a hotkey.
+  </Card>
+  <Card title="Instant workspaces" icon="list-format">
+    Workspaces 1–9 switch instantly, without the macOS Spaces animation.
+  </Card>
+  <Card title="Plain-text config" icon="setting">
+    One TOML file for gaps, keybindings and per-app rules, plus a `vhspaces` CLI.
+  </Card>
+</CardGrid>

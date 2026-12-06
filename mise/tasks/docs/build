@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Build the docs site into docs/dist"
+#MISE depends=["docs:install"]
+set -euo pipefail
+cd docs
+npx astro build
