@@ -105,12 +105,26 @@ struct CommandExecutionTests {
         _ = fake
     }
 
+    @Test("focus and move act on the focused window")
+    func focusAndMove() {
+        let (fake, handler, ids) = setUp()
+        #expect(fake.focusedWindowID() == ids[1])
+        #expect(handler.handle(IPCRequest(command: "focus", args: ["left"])) == .success())
+        #expect(fake.focusedWindowID() == ids[0])
+        #expect(handler.handle(IPCRequest(command: "focus", args: ["left"])) == .success())
+        #expect(fake.focusedWindowID() == ids[0], "the edge: nothing happens")
+        #expect(handler.handle(IPCRequest(command: "move", args: ["right"])) == .success())
+        #expect(handler.reconciler.workspace.windowIDs == [ids[1], ids[0]])
+        #expect(
+            fake.windows().first { $0.id == ids[0] }?.frame == Rect(x: 600, y: 25, width: 600, height: 800))
+    }
+
     @Test("planned commands say which issue brings them")
     func planned() {
         let (_, handler, _) = setUp()
         #expect(
-            handler.handle(IPCRequest(command: "focus", args: ["left"])).error
-                == "focus is not available yet; it is planned in #12")
+            handler.handle(IPCRequest(command: "workspace", args: ["2"])).error
+                == "workspace is not available yet; it is planned in #14")
         #expect(handler.handle(IPCRequest(command: "toggle-floating")).error?.hasSuffix("#39") == true)
     }
 

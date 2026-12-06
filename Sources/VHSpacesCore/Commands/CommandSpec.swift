@@ -67,18 +67,16 @@ public struct CommandSpec: Hashable, Sendable {
         CommandSpec(
             name: "focus", arguments: [.direction],
             summary: Localized(
-                en: "Focus the nearest window in that direction.",
-                uk: "Переводить фокус на найближче вікно в цьому напрямку."),
-            plannedIn: 12),
+                en: "Focus the nearest window in that direction. At the edge of the screen it does nothing.",
+                uk: "Переводить фокус на найближче вікно в цьому напрямку. На краю екрана нічого не робить.")),
         CommandSpec(
             name: "move", arguments: [.direction],
             summary: Localized(
                 en:
-                    "Move the focused window in that direction: swap it with its neighbour, or move it out of its container.",
+                    "Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container.",
                 uk:
-                    "Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім або виносить із контейнера."
-            ),
-            plannedIn: 12),
+                    "Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім вікном, переносить у сусідній контейнер або виносить зі свого контейнера."
+            )),
         CommandSpec(
             name: "workspace", arguments: [.workspace],
             summary: Localized(
