@@ -1,0 +1,25 @@
+---
+// The site's 404 page, in both languages: GitHub Pages serves one 404.html for every path.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+
+<StarlightPage
+	frontmatter={{
+		title: 'Page not found',
+		template: 'splash',
+		editUrl: false,
+		hero: {
+			title: 'Page not found',
+			tagline: 'This page does not exist, or it moved. · Цієї сторінки немає, або її перенесено.',
+			actions: [
+				{ text: 'Start here', link: '/VHSpaces/getting-started/installation/', icon: 'right-arrow' },
+				{
+					text: 'Почати тут',
+					link: '/VHSpaces/uk/getting-started/installation/',
+					icon: 'right-arrow',
+					variant: 'minimal',
+				},
+			],
+		},
+	}}
+/>

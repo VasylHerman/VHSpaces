@@ -17,6 +17,8 @@ export default defineConfig({
                 baseUrl: 'https://github.com/VasylHerman/VHSpaces/edit/main/docs/',
             },
             lastUpdated: true,
+            // src/pages/404.astro: one page in both languages
+            disable404Route: true,
             // English at the root (/VHSpaces/...), Ukrainian under /VHSpaces/uk/...
             defaultLocale: 'root',
             locales: {
