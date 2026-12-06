@@ -123,9 +123,8 @@ struct CommandExecutionTests {
     func planned() {
         let (_, handler, _) = setUp()
         #expect(
-            handler.handle(IPCRequest(command: "workspace", args: ["2"])).error
-                == "workspace is not available yet; it is planned in #14")
-        #expect(handler.handle(IPCRequest(command: "toggle-floating")).error?.hasSuffix("#39") == true)
+            handler.handle(IPCRequest(command: "toggle-floating")).error
+                == "toggle-floating is not available yet; it is planned in #39")
     }
 
     @Test("parse errors come back as failures")

@@ -1,6 +1,6 @@
 // Bringing windows back on screen.
 //
-// VHSpaces will park windows of hidden workspaces off screen. Whatever happens (Quit, a signal,
+// VHSpaces parks the windows of hidden workspaces off screen (see `Parking`). Whatever happens (Quit, a signal,
 // the panic hotkey, a crash), every managed window must end up where the user can reach it.
 // This only moves windows that cannot be reached, so running it when nothing is hidden writes
 // nothing, and windows on other displays stay where they are.

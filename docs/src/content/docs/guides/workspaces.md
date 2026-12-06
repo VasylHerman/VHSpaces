@@ -5,9 +5,36 @@ sidebar:
   order: 2
 ---
 
-:::note[Coming soon]
-This guide is written when workspaces ship ([#14](https://github.com/VasylHerman/VHSpaces/issues/14)).
-:::
+VHSpaces has nine workspaces, numbered 1 to 9, each with its own [tree](../tiling/) of windows.
+One is on screen at a time; its number is in the menu bar. VHSpaces manages them itself instead
+of macOS Spaces, so switching has no animation and takes a fraction of a second.
 
-VHSpaces manages its own workspaces instead of macOS Spaces, so switching is instant. Windows of
-other workspaces are moved just off the edge of the screen while they are hidden.
+| Keys | Command | Does |
+| --- | --- | --- |
+| `alt-1` … `alt-9` | `workspace <1-9>` | show that workspace |
+| `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <1-9>` | send the focused window there |
+
+- **Switching** lays out the windows of the new workspace and focuses the window that had focus
+  there last. Switching to the workspace on screen does nothing.
+- **Sending a window** away hides it and focuses its neighbour. It appears next to the window
+  that had focus on its new workspace.
+- **New windows** open on the workspace on screen.
+- **Clicking a hidden window's app** in the Dock or switching to it with `cmd-tab` shows the
+  workspace that window is on.
+- A workspace with no windows is empty. After switching to one, the app you came from stays
+  active, so typing still goes to its (hidden) window until you click or open another.
+- Workspaces use the main display.
+
+## Where hidden windows go
+
+macOS cannot hide a single window of an app, so VHSpaces moves the windows of other workspaces
+to the bottom-right corner of the screen, with a single point left on screen. They keep running
+as usual.
+
+Whenever VHSpaces stops managing windows, it brings every one of them back on screen: when you
+turn it off (**Enabled** in the menu), quit it, press the panic key `ctrl-alt-cmd-escape`, or when
+it crashes. See [Troubleshooting](../../troubleshooting/#windows-disappeared) if a window is
+still missing.
+
+`vhspaces debug-state` lists every workspace with windows, the one on screen under
+`currentWorkspace`, and each window's `workspace`.

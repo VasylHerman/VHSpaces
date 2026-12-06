@@ -20,16 +20,20 @@ public struct ReconcileResult: Hashable, Sendable {
     /// Frames written (or, in dry-run mode, the frames that would have been written).
     public var writes: [WindowID: Rect] = [:]
     public var failures: [WindowID: WindowSystemError] = [:]
+    /// Set when this reconcile showed another workspace: focus moved to a window on it.
+    public var switchedTo: String?
     /// From the first event that asked for this reconcile to its end; nil if no event asked.
     public var latency: Duration?
     /// How long the reconcile itself took.
     public var duration: Duration = .zero
 
-    public var isEmpty: Bool { added.isEmpty && removed.isEmpty && writes.isEmpty && failures.isEmpty }
+    public var isEmpty: Bool {
+        added.isEmpty && removed.isEmpty && writes.isEmpty && failures.isEmpty && switchedTo == nil
+    }
 
     public static func == (lhs: ReconcileResult, rhs: ReconcileResult) -> Bool {
         lhs.added == rhs.added && lhs.removed == rhs.removed && lhs.writes == rhs.writes
-            && lhs.failures == rhs.failures
+            && lhs.failures == rhs.failures && lhs.switchedTo == rhs.switchedTo
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -41,7 +45,11 @@ public struct ReconcileResult: Hashable, Sendable {
 @MainActor
 public final class Reconciler {
     public let system: any WindowSystem
-    public let workspace: Workspace
+    /// Workspaces 1 to 9, each with its own tree. Only the current one is on screen; the windows
+    /// of the others are parked (see `Parking`).
+    public let workspaces: [Workspace]
+    /// The workspace on screen.
+    public private(set) var workspace: Workspace
     public var gaps: Gaps
     /// Which windows VHSpaces manages. The allowlist and per-app rules plug in here.
     public var shouldManage: (WindowInfo) -> Bool
@@ -67,8 +75,17 @@ public final class Reconciler {
     private var known: [WindowID: WindowInfo] = [:]
     /// Frames an app insisted on: written `target`, app took `actual`. Not fought again.
     private var accepted: [WindowID: (target: Rect, actual: Rect)] = [:]
-    /// The most recently focused window in the tree: new windows open next to it.
-    public private(set) var lastFocused: WindowID?
+    /// The most recently focused window of each workspace, by name: new windows open next to
+    /// it, and it gets focus when the workspace is shown again.
+    private var focusMemory: [String: WindowID] = [:]
+    /// The focused window as of the last reconcile, to notice when focus moves to a window on a
+    /// hidden workspace (the user clicked it in the Dock or switched to its app).
+    private var lastSeenFocus: WindowID?
+
+    /// The most recently focused window of the current workspace.
+    public var lastFocused: WindowID? {
+        focusMemory[workspace.name].flatMap { workspace.contains($0) ? $0 : nil }
+    }
 
     public init(
         system: any WindowSystem,
@@ -78,6 +95,9 @@ public final class Reconciler {
     ) {
         self.system = system
         self.workspace = workspace
+        workspaces = Command.workspaces.map { number in
+            String(number) == workspace.name ? workspace : Workspace(name: String(number))
+        }
         self.gaps = gaps
         self.shouldManage = shouldManage
     }
@@ -141,17 +161,28 @@ public final class Reconciler {
         let focused = system.focusedWindowID()
 
         // Drop windows that are gone, unless their app is just not answering right now.
-        for id in workspace.windowIDs where current[id] == nil {
-            if let app = known[id]?.app.pid, hung.contains(app) { continue }
-            workspace.remove(id)
-            known[id] = nil
-            accepted[id] = nil
-            result.removed.append(id)
+        for space in workspaces {
+            for id in space.windowIDs where current[id] == nil {
+                if let app = known[id]?.app.pid, hung.contains(app) { continue }
+                space.remove(id)
+                known[id] = nil
+                accepted[id] = nil
+                result.removed.append(id)
+            }
         }
 
-        // Add new windows next to the last focused one, in a stable order.
-        var anchor = lastFocused.flatMap { workspace.contains($0) ? $0 : nil } ?? workspace.windowIDs.last
-        for window in managed.sorted(by: { $0.id < $1.id }) where !workspace.contains(window.id) {
+        // Focus moved to a window on a hidden workspace: show that workspace, like i3.
+        if let focused, focused != lastSeenFocus, !workspace.contains(focused),
+            let space = workspaces.first(where: { $0.contains(focused) })
+        {
+            workspace = space
+            result.switchedTo = space.name
+        }
+        lastSeenFocus = focused
+
+        // Add new windows to the current workspace, next to the last focused one, in a stable order.
+        var anchor = lastFocused ?? workspace.windowIDs.last
+        for window in managed.sorted(by: { $0.id < $1.id }) where workspaceOf(window.id) == nil {
             workspace.insert(window.id, after: anchor)
             anchor = window.id
             result.added.append(window.id)
@@ -160,13 +191,21 @@ public final class Reconciler {
             known[window.id] = window
         }
         if let focused, workspace.contains(focused) {
-            lastFocused = focused
+            focusMemory[workspace.name] = focused
         }
 
-        // Write only frames that differ from where the window is.
-        let frames = workspace.layout(in: system.visibleFrame(), gaps: gaps)
-        for id in workspace.windowIDs {
-            guard let target = frames[id], let window = current[id] else { continue }
+        // Write only frames that differ from where the window is: first lay out the workspace on
+        // screen, then park the others, so the screen is never left empty in between.
+        var targets = workspace.layout(in: system.visibleFrame(), gaps: gaps)
+        let screens = system.visibleFrames()
+        for space in workspaces where space !== workspace {
+            for id in space.windowIDs {
+                guard let window = current[id] else { continue }
+                targets[id] = Parking.frame(for: window.frame.size, on: screens)
+            }
+        }
+        for id in workspace.windowIDs + workspaces.filter({ $0 !== workspace }).flatMap(\.windowIDs) {
+            guard let target = targets[id], let window = current[id] else { continue }
             if isSettled(window.frame, target: target, id: id) { continue }
             result.writes[id] = target
             if dryRun { continue }
@@ -189,6 +228,60 @@ public final class Reconciler {
         result.latency = requestedAt.map { $0.duration(to: end) }
         if !result.isEmpty {
             onReconcile?(result)
+        }
+        return result
+    }
+
+    // MARK: - Workspaces
+
+    public func workspace(named name: String) -> Workspace? {
+        workspaces.first { $0.name == name }
+    }
+
+    public func workspaceOf(_ window: WindowID) -> Workspace? {
+        workspaces.first { $0.contains(window) }
+    }
+
+    /// Show a workspace: lay it out, park the windows of the one on screen, and focus the window
+    /// that had focus there last. Nothing happens if it is already on screen.
+    @discardableResult
+    public func show(_ name: String) -> ReconcileResult {
+        guard !isPaused, let space = workspace(named: name), space !== workspace else {
+            return ReconcileResult()
+        }
+        workspace = space
+        let target = lastFocused ?? space.windowIDs.first
+        // Focus will move to `target`; that must not count as focus moving to a hidden window.
+        lastSeenFocus = target ?? system.focusedWindowID()
+        var result = reconcile()
+        result.switchedTo = name
+        if let target, !dryRun {
+            try? system.focus(target)
+        }
+        return result
+    }
+
+    /// Send a window to another workspace, where it is parked; focus moves to its neighbour.
+    @discardableResult
+    public func move(_ window: WindowID, toWorkspace name: String) -> ReconcileResult {
+        guard !isPaused, let target = workspace(named: name), let source = workspaceOf(window),
+            source !== target
+        else { return ReconcileResult() }
+        let order = source.windowIDs
+        let index = order.firstIndex(of: window) ?? 0
+        let neighbour =
+            order.filter { $0 != window }.dropFirst(max(0, index - 1)).first
+            ?? order.first { $0 != window }
+        source.remove(window)
+        target.insert(
+            window,
+            after: focusMemory[name].flatMap { target.contains($0) ? $0 : nil } ?? target.windowIDs.last)
+        focusMemory[name] = window
+        if focusMemory[source.name] == window { focusMemory[source.name] = neighbour }
+        let result = reconcile()
+        if source === workspace, let neighbour, !dryRun {
+            lastSeenFocus = neighbour
+            try? system.focus(neighbour)
         }
         return result
     }

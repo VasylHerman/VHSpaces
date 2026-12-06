@@ -91,6 +91,18 @@ public final class CommandHandler {
                 return focus(direction)
             case .move(let direction):
                 return move(direction)
+            case .workspace(let number):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                reconciler.show(String(number))
+                return .success()
+            case .moveNodeToWorkspace(let number):
+                switch windowForCommand() {
+                case .success(let window):
+                    reconciler.move(window, toWorkspace: String(number))
+                    return .success()
+                case .failure(let failure):
+                    return .failure(failure.message)
+                }
             default:
                 return .failure("\(command.name) is not implemented")
             }
@@ -110,12 +122,11 @@ public final class CommandHandler {
         return reconciler.lastFocused.flatMap { workspace.contains($0) ? $0 : nil }
     }
 
+    static let notManaging = "VHSpaces is not managing windows right now (disabled or no permission)"
+
     /// The window a window command acts on, or why there is none.
     private func windowForCommand() -> Result<WindowID, CommandFailure> {
-        guard !reconciler.isPaused else {
-            return .failure(
-                CommandFailure("VHSpaces is not managing windows right now (disabled or no permission)"))
-        }
+        guard !reconciler.isPaused else { return .failure(CommandFailure(Self.notManaging)) }
         guard let window = targetWindow() else {
             return .failure(CommandFailure("no tiled window has focus"))
         }
@@ -171,8 +182,7 @@ public final class CommandHandler {
     public func debugState() -> DebugState {
         let system = reconciler.system
         let area = system.visibleFrame()
-        let workspace = reconciler.workspace
-        let targets = workspace.layout(in: area, gaps: reconciler.gaps)
+        let targets = self.targets()
         return DebugState(
             version: VHSpacesInfo.version,
             trusted: settings.trusted,
@@ -187,24 +197,38 @@ public final class CommandHandler {
             reconcileCount: reconciler.reconcileCount,
             unresponsiveApps: system.unresponsiveApps.sorted(),
             keybindings: control?.keybindings ?? KeybindingStatus(),
-            workspaces: [
-                WorkspaceState(
-                    name: workspace.name, notation: workspace.notation,
-                    tree: TreeState(workspace.root, targets: targets))
-            ],
+            currentWorkspace: reconciler.workspace.name,
+            workspaces: reconciler.workspaces
+                .filter { !$0.isEmpty || $0 === reconciler.workspace }
+                .map { space in
+                    WorkspaceState(
+                        name: space.name, notation: space.notation,
+                        tree: TreeState(space.root, targets: targets))
+                },
             windows: windowStates(targets: targets)
         )
     }
 
+    /// Where every managed window belongs: its layout frame on the current workspace, the
+    /// parking frame on the others.
+    private func targets() -> [WindowID: Rect] {
+        let system = reconciler.system
+        var targets = reconciler.workspace.layout(in: system.visibleFrame(), gaps: reconciler.gaps)
+        let screens = system.visibleFrames()
+        for window in system.windows() where targets[window.id] == nil {
+            if reconciler.workspaceOf(window.id) != nil {
+                targets[window.id] = Parking.frame(for: window.frame.size, on: screens)
+            }
+        }
+        return targets
+    }
+
     func windowStates(targets: [WindowID: Rect]? = nil) -> [WindowState] {
-        let workspace = reconciler.workspace
-        let targets =
-            targets ?? workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
+        let targets = targets ?? self.targets()
         return reconciler.system.windows().map { window in
-            WindowState(
-                window, managed: workspace.contains(window.id),
-                workspace: workspace.contains(window.id) ? workspace.name : nil,
-                target: targets[window.id])
+            let space = reconciler.workspaceOf(window.id)
+            return WindowState(
+                window, managed: space != nil, workspace: space?.name, target: targets[window.id])
         }
     }
 }
@@ -233,6 +257,9 @@ public struct DebugState: Hashable, Sendable, Codable {
     public var reconcileCount: Int
     public var unresponsiveApps: [ProcessID]
     public var keybindings: KeybindingStatus
+    /// The workspace on screen.
+    public var currentWorkspace: String
+    /// The current workspace and every workspace with windows.
     public var workspaces: [WorkspaceState]
     public var windows: [WindowState]
 }

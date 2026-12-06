@@ -14,8 +14,7 @@ sidebar:
 4. **Move a window** with `alt-shift-h/j/k/l`, and **stack or unstack** it with its neighbours
    with `alt-slash`.
 5. **Switch workspace** with `alt-1` … `alt-9`, and send the focused window to another workspace
-   with `alt-shift-1` … `alt-shift-9`. *Planned
-   ([#14](https://github.com/VasylHerman/VHSpaces/issues/14)).*
+   with `alt-shift-1` … `alt-shift-9`.
 6. **Quit** from the menu bar menu. Every window comes back on screen.
 
 The full list of keys is in [Keybindings](../../reference/keybindings/).

@@ -81,14 +81,12 @@ public struct CommandSpec: Hashable, Sendable {
             name: "workspace", arguments: [.workspace],
             summary: Localized(
                 en: "Switch to that workspace.",
-                uk: "Перемикає на цей робочий простір."),
-            plannedIn: 14),
+                uk: "Перемикає на цей робочий простір.")),
         CommandSpec(
             name: "move-node-to-workspace", arguments: [.workspace],
             summary: Localized(
                 en: "Send the focused window to that workspace.",
-                uk: "Надсилає вікно у фокусі на цей робочий простір."),
-            plannedIn: 14),
+                uk: "Надсилає вікно у фокусі на цей робочий простір.")),
         CommandSpec(
             name: "layout", arguments: [.layout],
             summary: Localized(
