@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.7.0] - 2026-12-06
+
+### Features
+
+- **config:** [#15](https://github.com/VasylHerman/VHSpaces/issues/15) add the vhspaces.toml config file with hot reload
+
 ## [0.6.0] - 2026-12-06
 
 ### Features
