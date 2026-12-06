@@ -100,8 +100,7 @@ public struct CommandSpec: Hashable, Sendable {
             name: "toggle-floating", arguments: [],
             summary: Localized(
                 en: "Take the focused window out of the tiling, or put it back.",
-                uk: "Виймає вікно у фокусі з розкладки або повертає його назад."),
-            plannedIn: 39),
+                uk: "Виймає вікно у фокусі з розкладки або повертає його назад.")),
         CommandSpec(
             name: "reload-config", arguments: [],
             summary: Localized(
@@ -135,9 +134,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "list-windows", arguments: [],
             summary: Localized(
                 en:
-                    "Print every window VHSpaces sees as JSON, with `managed: true` for the windows it tiles.",
+                    "Print every window VHSpaces sees as JSON, with `managed: true` for the windows it manages and `floating: true` for those it does not tile.",
                 uk:
-                    "Виводить у JSON усі вікна, які бачить VHSpaces; у тих, які він розкладає, `managed: true`."
+                    "Виводить у JSON усі вікна, які бачить VHSpaces; у тих, якими він керує, `managed: true`, а в тих, які він не розкладає, `floating: true`."
             )),
         CommandSpec(
             name: "ping", arguments: [],

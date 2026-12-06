@@ -19,6 +19,7 @@ of macOS Spaces, so switching has no animation and takes a fraction of a second.
 - **Sending a window** away hides it and focuses its neighbour. It appears next to the window
   that had focus on its new workspace.
 - **New windows** open on the workspace on screen.
+- **Floating windows** belong to a workspace too, and come back where you left them.
 - **Clicking a hidden window's app** in the Dock or switching to it with `cmd-tab` shows the
   workspace that window is on.
 - A workspace with no windows is empty. After switching to one, the app you came from stays

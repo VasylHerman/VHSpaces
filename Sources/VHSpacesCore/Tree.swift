@@ -75,11 +75,14 @@ public final class Container: TreeNode {
     }
 }
 
-/// One workspace: a named tiling tree.
+/// One workspace: a named tiling tree, and the floating windows that belong to it but are not
+/// tiled.
 public final class Workspace {
     public let name: String
     public let root: Container
     private var index: [WindowID: WindowNode] = [:]
+    /// Windows on this workspace that the layout never moves, in the order they started floating.
+    public private(set) var floating: [WindowID] = []
 
     public init(name: String, orientation: Orientation = .horizontal) {
         self.name = name
@@ -90,7 +93,24 @@ public final class Workspace {
 
     public var isEmpty: Bool { index.isEmpty }
 
+    /// Whether the window is in the tree (tiled).
     public func contains(_ window: WindowID) -> Bool { index[window] != nil }
+
+    /// Whether the window is on this workspace, tiled or floating.
+    public func holds(_ window: WindowID) -> Bool { contains(window) || floating.contains(window) }
+
+    /// No windows at all, tiled or floating.
+    public var hasNoWindows: Bool { index.isEmpty && floating.isEmpty }
+
+    /// Add a floating window; does nothing if the workspace already holds it.
+    public func addFloating(_ window: WindowID) {
+        guard !holds(window) else { return }
+        floating.append(window)
+    }
+
+    public func removeFloating(_ window: WindowID) {
+        floating.removeAll { $0 == window }
+    }
 
     /// Window IDs in tree order: left to right, top to bottom.
     public var windowIDs: [WindowID] {

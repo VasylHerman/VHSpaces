@@ -4,6 +4,9 @@
 // bottom-right corner of all displays, with a single point still on screen (macOS may push a
 // window that is fully off screen back). That is far less than `WindowRescue.minimumGrip`, so a
 // parked window counts as unreachable, and every way of stopping VHSpaces brings it back.
+//
+// macOS may not put the window exactly there: it keeps the top of a window above the Dock, so
+// the window can end up higher. It is still unreachable, and that is what "parked" means.
 
 public enum Parking {
     /// How much of a parked window stays on screen, in points.
@@ -17,7 +20,8 @@ public enum Parking {
         return Rect(x: maxX - visible, y: maxY - visible, width: size.width, height: size.height)
     }
 
+    /// Whether the window is out of the user's reach, wherever exactly macOS left it.
     public static func isParked(_ frame: Rect, on screens: [Rect]) -> Bool {
-        frame.isClose(to: Parking.frame(for: frame.size, on: screens))
+        !WindowRescue.isReachable(frame, on: screens)
     }
 }
