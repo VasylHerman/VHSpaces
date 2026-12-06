@@ -15,6 +15,9 @@ enum DevCommands {
         if mode == "--press-panic-hotkey" {
             return pressPanicHotKey()
         }
+        if mode == "--screenshot" {
+            return screenshot(arguments)
+        }
         guard ["--close-window", "--minimize-window", "--move-window"].contains(mode),
             let raw = arguments.first.flatMap(UInt32.init)
         else {
@@ -58,5 +61,25 @@ enum DevCommands {
             event?.post(tap: .cghidEventTap)
         }
         logger.notice("--press-panic-hotkey: posted ctrl-alt-cmd-escape")
+    }
+
+    /// `--screenshot <file> [x,y,w,h]`: capture the screen (or a rect in points) on the test Mac.
+    /// Run through `screencapture` as a child of VHSpaces, so macOS checks VHSpaces' Screen
+    /// Recording permission, not SSH's. The first run makes macOS ask for it.
+    private static func screenshot(_ arguments: [String]) {
+        guard let file = arguments.first else {
+            logger.error("usage: --screenshot <file> [x,y,w,h]")
+            return
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x"] + (arguments.count > 1 ? ["-R", arguments[1]] : []) + [file]
+        do {
+            try process.run()
+            process.waitUntilExit()
+            logger.notice("--screenshot \(file, privacy: .public): exit \(process.terminationStatus)")
+        } catch {
+            logger.error("--screenshot: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
