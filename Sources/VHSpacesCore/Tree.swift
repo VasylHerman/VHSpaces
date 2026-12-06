@@ -1,0 +1,313 @@
+// The tiling tree of one workspace.
+//
+// A workspace has a root container. Containers split their area horizontally (children side by
+// side) or vertically (children stacked) and hold windows and other containers. The tree is kept
+// normalized after every change, so there is exactly one shape for each arrangement:
+// - no empty containers (the root may be empty)
+// - no container with a single child (the root may have one)
+// - no container with the same orientation as its parent (its children belong to the parent)
+
+/// How a container splits its area among its children.
+public enum Orientation: String, Hashable, Sendable {
+    /// Children side by side, left to right.
+    case horizontal = "h"
+    /// Children stacked, top to bottom.
+    case vertical = "v"
+
+    public var opposite: Orientation { self == .horizontal ? .vertical : .horizontal }
+}
+
+/// A node of the tree: a window or a container.
+public class TreeNode {
+    /// The container holding this node; nil for the root and for detached nodes.
+    public internal(set) weak var parent: Container?
+
+    init() {}
+
+    /// Position among the parent's children.
+    public var indexInParent: Int? {
+        parent?.children.firstIndex { $0 === self }
+    }
+}
+
+/// A window, the leaf of the tree.
+public final class WindowNode: TreeNode {
+    public let id: WindowID
+
+    init(id: WindowID) {
+        self.id = id
+    }
+}
+
+/// A container that splits its area among its children.
+public final class Container: TreeNode {
+    public internal(set) var orientation: Orientation
+    public private(set) var children: [TreeNode] = []
+
+    init(orientation: Orientation, children: [TreeNode] = []) {
+        self.orientation = orientation
+        super.init()
+        setChildren(children)
+    }
+
+    /// Replace the children and point their parent at this container. Children that are dropped
+    /// lose their parent link, so a dissolved container is recognisably detached.
+    func setChildren(_ nodes: [TreeNode]) {
+        for old in children where old.parent === self && !nodes.contains(where: { $0 === old }) {
+            old.parent = nil
+        }
+        children = nodes
+        for node in nodes {
+            node.parent = self
+        }
+    }
+
+    func insert(_ node: TreeNode, at index: Int) {
+        children.insert(node, at: index)
+        node.parent = self
+    }
+
+    func removeChild(_ node: TreeNode) {
+        children.removeAll { $0 === node }
+        if node.parent === self {
+            node.parent = nil
+        }
+    }
+}
+
+/// One workspace: a named tiling tree.
+public final class Workspace {
+    public let name: String
+    public let root: Container
+    private var index: [WindowID: WindowNode] = [:]
+
+    public init(name: String, orientation: Orientation = .horizontal) {
+        self.name = name
+        self.root = Container(orientation: orientation)
+    }
+
+    // MARK: - Queries
+
+    public var isEmpty: Bool { index.isEmpty }
+
+    public func contains(_ window: WindowID) -> Bool { index[window] != nil }
+
+    /// Window IDs in tree order: left to right, top to bottom.
+    public var windowIDs: [WindowID] {
+        var result: [WindowID] = []
+        func walk(_ node: TreeNode) {
+            if let window = node as? WindowNode {
+                result.append(window.id)
+            } else if let container = node as? Container {
+                container.children.forEach(walk)
+            }
+        }
+        walk(root)
+        return result
+    }
+
+    /// The tree node of a window.
+    public func node(of window: WindowID) -> WindowNode? { index[window] }
+
+    // MARK: - Changes
+
+    /// Add a window next to `neighbour` (right of it, or below it in a vertical container).
+    /// Without a neighbour in this workspace, the window is appended to the root.
+    /// Does nothing if the window is already in the tree.
+    public func insert(_ window: WindowID, after neighbour: WindowID? = nil) {
+        guard index[window] == nil else { return }
+        let node = WindowNode(id: window)
+        index[window] = node
+        if let neighbourNode = neighbour.flatMap({ index[$0] }),
+            let parent = neighbourNode.parent,
+            let position = neighbourNode.indexInParent
+        {
+            parent.insert(node, at: position + 1)
+        } else {
+            root.insert(node, at: root.children.count)
+        }
+        normalize()
+    }
+
+    /// Remove a window. Does nothing if it is not in the tree.
+    public func remove(_ window: WindowID) {
+        guard let node = index.removeValue(forKey: window) else { return }
+        node.parent?.removeChild(node)
+        normalize()
+    }
+
+    /// Move a node into `container` at `position` (clamped to the valid range).
+    /// The container must belong to this workspace; the node must not contain it.
+    public func move(_ node: TreeNode, into container: Container, at position: Int) {
+        guard node !== container, !isAncestor(node, of: container) else { return }
+        let target = min(max(position, 0), container.children.count)
+        var adjusted = target
+        if node.parent === container, let current = node.indexInParent, current < target {
+            adjusted -= 1  // removing the node first shifts later positions left
+        }
+        node.parent?.removeChild(node)
+        container.insert(node, at: min(adjusted, container.children.count))
+        normalize()
+    }
+
+    /// Set the orientation of the container holding `window` (i3's `layout h|v`).
+    ///
+    /// Nested containers that would end up with the same orientation flip to the opposite one
+    /// instead of being merged, so the arrangement survives and toggling twice restores it.
+    /// If the container itself ends up like its parent, it merges into the parent.
+    public func setOrientation(_ orientation: Orientation, around window: WindowID) {
+        guard let parent = index[window]?.parent, parent.orientation != orientation else { return }
+        flip(parent, to: orientation)
+        normalize()
+    }
+
+    private func flip(_ container: Container, to orientation: Orientation) {
+        container.orientation = orientation
+        for case let child as Container in container.children where child.orientation == orientation {
+            flip(child, to: orientation.opposite)
+        }
+    }
+
+    /// Flip the orientation of the container holding `window` (i3's `layout toggle split`).
+    public func toggleOrientation(around window: WindowID) {
+        guard let parent = index[window]?.parent else { return }
+        setOrientation(parent.orientation.opposite, around: window)
+    }
+
+    // MARK: - Normalization
+
+    /// Restore the invariants described at the top of this file.
+    func normalize() {
+        normalizeChildren(of: root)
+        // A root holding a single container takes over that container's children and
+        // orientation, so the root is never a needless wrapper.
+        while root.children.count == 1, let only = root.children.first as? Container {
+            root.orientation = only.orientation
+            root.setChildren(only.children)
+        }
+    }
+
+    private func normalizeChildren(of container: Container) {
+        for case let child as Container in container.children {
+            normalizeChildren(of: child)
+        }
+        var result: [TreeNode] = []
+        for child in container.children {
+            appendFlattened(child, to: &result, parentOrientation: container.orientation)
+        }
+        container.setChildren(result)
+    }
+
+    /// Append `node` to `list`, dissolving containers that are empty, have one child, or split
+    /// the same way as their new parent. Children are already normalized.
+    private func appendFlattened(
+        _ node: TreeNode, to list: inout [TreeNode], parentOrientation: Orientation
+    ) {
+        guard let container = node as? Container else {
+            list.append(node)
+            return
+        }
+        switch container.children.count {
+        case 0:
+            return
+        case 1:
+            appendFlattened(container.children[0], to: &list, parentOrientation: parentOrientation)
+        default:
+            if container.orientation == parentOrientation {
+                for child in container.children {
+                    appendFlattened(child, to: &list, parentOrientation: parentOrientation)
+                }
+            } else {
+                list.append(container)
+            }
+        }
+    }
+
+    private func isAncestor(_ candidate: TreeNode, of node: TreeNode) -> Bool {
+        var current = node.parent
+        while let container = current {
+            if container === candidate { return true }
+            current = container.parent
+        }
+        return false
+    }
+
+    // MARK: - Building trees directly
+
+    /// Wrap sibling nodes of this workspace in a new container at the position of the first.
+    /// Used by moves (#12) and tests to build nested layouts. Normalizes afterwards, so the
+    /// result is nil when the new container was dissolved (e.g. same orientation as its parent).
+    @discardableResult
+    public func wrap(_ nodes: [TreeNode], in orientation: Orientation) -> Container? {
+        guard let first = nodes.first, let parent = first.parent, let position = first.indexInParent
+        else { return nil }
+        let container = Container(orientation: orientation)
+        parent.insert(container, at: position)
+        for node in nodes {
+            node.parent?.removeChild(node)
+            container.insert(node, at: container.children.count)
+        }
+        normalize()
+        return container.parent == nil ? nil : container
+    }
+
+    // MARK: - Description and checks
+
+    /// Compact notation, e.g. `h[1 v[2 3]]`: orientation, then children; windows by number.
+    public var notation: String {
+        func describe(_ node: TreeNode) -> String {
+            if let window = node as? WindowNode {
+                return String(window.id.rawValue)
+            }
+            guard let container = node as? Container else { return "?" }
+            let inner = container.children.map(describe).joined(separator: " ")
+            return "\(container.orientation.rawValue)[\(inner)]"
+        }
+        return describe(root)
+    }
+
+    /// Broken invariants, for tests and diagnostics. Empty when the tree is healthy.
+    public func invariantViolations() -> [String] {
+        var problems: [String] = []
+        var seen: Set<WindowID> = []
+        func check(_ node: TreeNode, parent: Container?) {
+            if node.parent !== parent {
+                problems.append("wrong parent link at \(label(node))")
+            }
+            if let window = node as? WindowNode {
+                if !seen.insert(window.id).inserted {
+                    problems.append("window \(window.id) appears twice")
+                }
+                if index[window.id] !== window {
+                    problems.append("window \(window.id) missing from the index")
+                }
+                return
+            }
+            guard let container = node as? Container else { return }
+            if container !== root {
+                if container.children.isEmpty {
+                    problems.append("empty container")
+                }
+                if container.children.count == 1 {
+                    problems.append("single-child container around \(label(container.children[0]))")
+                }
+                if container.orientation == parent?.orientation {
+                    problems.append("\(container.orientation.rawValue) container inside the same orientation")
+                }
+            }
+            container.children.forEach { check($0, parent: container) }
+        }
+        check(root, parent: nil)
+        if root.children.count == 1, root.children[0] is Container {
+            problems.append("root wraps a single container")
+        }
+        if seen.count != index.count {
+            problems.append("index has \(index.count) windows, tree has \(seen.count)")
+        }
+        return problems
+    }
+
+    private func label(_ node: TreeNode) -> String {
+        (node as? WindowNode).map { "window \($0.id)" } ?? "container"
+    }
+}
