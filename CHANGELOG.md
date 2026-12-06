@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.7.1] - 2026-12-06
+
+### Fixes
+
+- **app:** Keep the config error in the menu short
+- **release:** Leave extended attributes out of the release zip
+
 ## [0.7.0] - 2026-12-06
 
 ### Features
