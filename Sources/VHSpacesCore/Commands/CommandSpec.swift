@@ -18,30 +18,52 @@ public struct ArgumentSpec: Hashable, Sendable {
     public var values: [String]
     /// Short forms for long lists of numbers: `1-9` in the usage, `a number from 1 to 9`.
     public var range: ClosedRange<Int>?
+    /// A signed amount such as `+50` or `-50`, any whole number but zero.
+    public var isAmount: Bool
 
-    public init(name: String, values: [String], range: ClosedRange<Int>? = nil) {
+    public init(
+        name: String, values: [String], range: ClosedRange<Int>? = nil, isAmount: Bool = false
+    ) {
         self.name = name
         self.values = values
         self.range = range
+        self.isAmount = isAmount
     }
 
-    /// `left|right|up|down`, or `1-9`
+    /// `left|right|up|down`, `1-9` or `+N|-N`
     public var placeholder: String {
         if let range { return "\(range.lowerBound)-\(range.upperBound)" }
+        if isAmount { return "+N|-N" }
         return values.joined(separator: "|")
     }
 
     /// `left, right, up or down`, or `a number from 1 to 9`
     public var choices: String {
         if let range { return "a number from \(range.lowerBound) to \(range.upperBound)" }
+        if isAmount { return "a number of points such as +50 or -50" }
         guard values.count > 1, let last = values.last else { return values.first ?? "" }
         return values.dropLast().joined(separator: ", ") + " or " + last
+    }
+
+    /// Whether the word is a valid value of this argument.
+    public func accepts(_ word: String) -> Bool {
+        if let range { return Int(word).map(range.contains) ?? false }
+        if isAmount { return Self.amount(word) != nil }
+        return values.contains(word)
+    }
+
+    /// The value of a signed amount, if the word is one: `+50`, `-50` or `50`, not zero.
+    static func amount(_ word: String) -> Int? {
+        guard let value = Int(word), value != 0, abs(value) <= 100_000 else { return nil }
+        return value
     }
 
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(
         name: "workspace", values: Command.workspaces.map(String.init), range: Command.workspaces)
     static let layout = ArgumentSpec(name: "layout", values: ["h", "v", "toggle"])
+    static let dimension = ArgumentSpec(name: "dimension", values: ResizeDimension.allCases.map(\.rawValue))
+    static let amount = ArgumentSpec(name: "amount", values: [], isAmount: true)
 }
 
 public struct CommandSpec: Hashable, Sendable {
@@ -96,6 +118,19 @@ public struct CommandSpec: Hashable, Sendable {
                     "Розкладає вікно у фокусі та його сусідів поруч (`h`), одне над одним (`v`) або перемикає між цими варіантами (`toggle`)."
             )
         ),
+        CommandSpec(
+            name: "resize", arguments: [.dimension, .amount],
+            summary: Localized(
+                en:
+                    "Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead.",
+                uk:
+                    "Робить вікно у фокусі ширшим чи вищим (`+N`) або вужчим чи нижчим (`-N`) на N точок. Місце береться в сусідніх вікон. Якщо вікно вже займає всю ширину чи висоту, змінюється розмір його контейнера."
+            )),
+        CommandSpec(
+            name: "balance", arguments: [],
+            summary: Localized(
+                en: "Give the windows of the current workspace equal sizes again.",
+                uk: "Знову робить вікна поточного робочого простору однакового розміру.")),
         CommandSpec(
             name: "toggle-floating", arguments: [],
             summary: Localized(

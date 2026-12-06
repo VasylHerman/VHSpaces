@@ -22,8 +22,8 @@ h[1 v[2 3]]      1 on the left; 2 above 3 on the right
 └──────┴──────┘
 ```
 
-- A **new window** goes next to the focused window, in the same container, and the windows in
-  that container share its space equally.
+- A **new window** goes next to the focused window, in the same container, and gets an equal
+  share of its space; the windows already there keep their proportions.
 - A **closed or minimized window** gives its space back. Fullscreen windows, dialogs and sheets
   are left alone.
 - A window you **drag away** snaps back into place once you let go.
@@ -53,6 +53,17 @@ At the edge of the screen nothing happens.
 `vhspaces layout v` stacks the focused window and its siblings, `layout h` puts them side by
 side, and `layout toggle` switches between the two.
 
+## Resizing
+
+`vhspaces resize width +50` makes the focused window 50 points wider; `-50` makes it narrower,
+and `resize height` does the same up and down. The space comes from the windows next to it, in
+proportion to their sizes, and no window gets smaller than 5% of its container.
+
+When the window already fills that dimension, its container is resized instead: in
+`v[h[1 2] 3]`, `resize height +50` on 1 makes the whole row of 1 and 2 taller. `vhspaces balance`
+gives every window of the workspace an equal share again. `debug-state` shows a node's `weight`
+when it is not 1.
+
 ## Floating windows
 
 `vhspaces toggle-floating` (`alt-shift-space`) takes the focused window out of the layout. It
@@ -77,6 +88,9 @@ While VHSpaces manages windows, these keys work in every app (`alt` is the Optio
 | `alt-h` `alt-j` `alt-k` `alt-l` | focus left, down, up, right |
 | `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | move the focused window left, down, up, right |
 | `alt-slash` | `layout toggle` |
+| `alt-minus` `alt-equal` | narrower, wider by 50 points |
+| `alt-shift-minus` `alt-shift-equal` | shorter, taller by 50 points |
+| `alt-shift-b` | `balance` |
 | `alt-shift-space` | `toggle-floating` |
 
 They are the keys at those places on a US keyboard, so they work in any input source. While

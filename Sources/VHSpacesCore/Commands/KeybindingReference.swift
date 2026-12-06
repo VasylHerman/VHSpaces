@@ -69,7 +69,9 @@ public enum KeybindingReference {
         var rows: [(keys: [String], usage: String, command: Command)] = []
         for binding in Keybinding.defaults {
             let spec = binding.command.spec
-            let usage = spec.arguments.isEmpty ? binding.command.description : spec.usage
+            // Commands whose keys differ by more than a direction or number get a row each.
+            let ownRow = spec.arguments.isEmpty || ["layout", "resize"].contains(spec.name)
+            let usage = ownRow ? binding.command.description : spec.usage
             if let index = rows.firstIndex(where: {
                 $0.usage == usage && $0.command.name == binding.command.name
             }) {
@@ -83,8 +85,7 @@ public enum KeybindingReference {
                 row.keys.count > 4
                 ? "`\(row.keys[0])` … `\(row.keys[row.keys.count - 1])`"
                 : row.keys.map { "`\($0)`" }.joined(separator: " ")
-            let usage = row.command.name == "layout" ? row.command.description : row.usage
-            return (keys, usage.replacing("|", with: "\\|"), row.command)
+            return (keys, row.usage.replacing("|", with: "\\|"), row.command)
         }
     }
 }

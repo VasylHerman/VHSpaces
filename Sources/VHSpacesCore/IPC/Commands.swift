@@ -107,6 +107,14 @@ public final class CommandHandler {
                 return .success(.string("restored \(result.moved.count) windows\(failed)"))
             case .layout(let change):
                 return changeLayout(change)
+            case .resize(let dimension, let amount):
+                return resize(dimension, by: amount)
+            case .balance:
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                if reconciler.workspace.balance() {
+                    reconciler.reconcile()
+                }
+                return .success()
             case .focus(let direction):
                 return focus(direction)
             case .move(let direction):
@@ -229,6 +237,20 @@ public final class CommandHandler {
         return .success()
     }
 
+    private func resize(_ dimension: ResizeDimension, by amount: Int) -> IPCResponse {
+        let window: WindowID
+        switch windowForCommand() {
+        case .success(let found): window = found
+        case .failure(let failure): return .failure(failure.message)
+        }
+        let workspace = reconciler.workspace
+        let frames = workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
+        if workspace.resize(window, dimension, by: Double(amount), frames: frames) {
+            reconciler.reconcile()
+        }
+        return .success()
+    }
+
     // MARK: - State
 
     public func debugState() -> DebugState {
@@ -342,8 +364,13 @@ public struct TreeState: Hashable, Sendable, Codable {
     public var children: [TreeState]?
     public var window: WindowID?
     public var frame: Rect?
+    /// The node's share of its container relative to its siblings; left out when it is 1.
+    public var weight: Double?
 
     init(_ node: TreeNode, targets: [WindowID: Rect]) {
+        if node.weight != 1 {
+            weight = (node.weight * 1000).rounded() / 1000
+        }
         if let window = node as? WindowNode {
             self.window = window.id
             frame = targets[window.id]
