@@ -72,7 +72,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(action("Reload Config", #selector(reloadConfig)))
         if let error = controller.config.error {
             menu.addItem(disabled("Config error, using the previous settings:"))
-            menu.addItem(disabled(error.count > 90 ? String(error.prefix(89)) + "…" : error))
+            // The part before the first `;` says what is wrong and where; the suggestion that
+            // follows can be long and is in `vhspaces reload-config` and `debug-state`.
+            let short = String(error.split(separator: "; ").first ?? Substring(error))
+            menu.addItem(disabled(short.count > 60 ? String(short.prefix(59)) + "…" : short))
         }
         menu.addItem(.separator())
         menu.addItem(disabled(VHSpacesInfo.versionLine))

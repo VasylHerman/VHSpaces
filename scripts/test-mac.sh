@@ -29,10 +29,14 @@ vhs_minimize_window() {
 vhs_close_window() { vhs_events "tell process \"$1\" to click button 1 of window \"$2\"" >/dev/null; }
 
 # vhs_open_menu / vhs_close_menu: click the VHSpaces menu bar item, press Escape.
+# A mouse click at the item's position: on macOS 27 the Accessibility press (`click menu bar
+# item`) no longer opens a status item's menu. In the background, because the click returns
+# only when the menu closes.
 vhs_open_menu() {
-    osascript -e 'ignoring application responses' \
-        -e 'tell application "System Events" to tell process "VHSpaces" to click menu bar item 1 of menu bar 1' \
-        -e 'end ignoring'
+    local position
+    position=$(vhs_events 'tell process "VHSpaces" to get position of menu bar item 1 of menu bar 1' | tr -d ' ')
+    osascript -e "tell application \"System Events\" to click at {${position%,*} + 8, ${position#*,} + 8}" \
+        >/dev/null 2>&1 &
     sleep 0.8
 }
 vhs_close_menu() { vhs_events 'key code 53'; }
