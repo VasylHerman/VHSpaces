@@ -40,6 +40,8 @@ echo "==> building VHSpaces $version from ${sha:0:7} (universal, release)"
 mkdir -p dist
 zip="dist/VHSpaces-${version}.zip"
 rm -f "$zip" "$zip.sha256"
-ditto -c -k --keepParent "$work/VHSpaces.app" "$zip"
+# No resource forks, extended attributes or ACLs: they become ._ files that a plain unzip
+# leaves inside the bundle, which breaks its code signature.
+ditto -c -k --norsrc --noextattr --noacl --keepParent "$work/VHSpaces.app" "$zip"
 (cd dist && shasum -a 256 "$(basename "$zip")" >"$(basename "$zip").sha256")
 echo "==> $zip ($(du -h "$zip" | cut -f1)) sha256 $(cut -d' ' -f1 "$zip.sha256")"
