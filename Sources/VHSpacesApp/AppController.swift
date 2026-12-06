@@ -188,6 +188,8 @@ final class AppController: AppControl {
 
     var config: ConfigStatus { configStatus }
 
+    var launchAtLogin: String { LoginItem.status }
+
     func reloadConfig() -> ConfigStatus {
         loadConfig()
         if started, !reconciler.isPaused {
