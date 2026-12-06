@@ -33,6 +33,8 @@ echo "==> building VHSpaces $version from ${sha:0:7} (universal, release)"
     [[ -x "$bin/VHSpacesApp" ]] || { echo "error: release build failed" >&2; exit 1; }
     VHS_BUILD_NUMBER="$(git -C "$OLDPWD" rev-list --count "$sha")" \
         scripts/make-app.sh "$bin" "$work/VHSpaces.app" "release ${sha:0:7}"
+    scripts/check-no-test-hooks.sh "$work/VHSpaces.app/Contents/MacOS/VHSpaces" \
+        "$work/VHSpaces.app/Contents/Resources/bin/vhspaces"
 )
 
 mkdir -p dist

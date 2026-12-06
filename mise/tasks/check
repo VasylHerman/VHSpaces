@@ -17,6 +17,10 @@ if grep -rnE '^\s*(@testable\s+)?import\s+(AppKit|Cocoa|ApplicationServices|Carb
 fi
 echo "ok"
 
+step "no test hooks in the app or the CLI"
+scripts/check-no-test-hooks.sh .build/debug/VHSpacesApp .build/debug/vhspaces
+echo "ok"
+
 step "test"
 mise run test
 

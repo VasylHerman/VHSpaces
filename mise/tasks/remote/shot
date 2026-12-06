@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Screenshot of the test Mac's menu bar area (optionally with the VHSpaces menu open) into .build/shots/"
+#USAGE flag "--menu" help="Open the VHSpaces menu first"
+#USAGE flag "--full" help="The whole screen instead of the menu bar area"
+#USAGE arg "[name]" help="File name without extension (default: shot)"
+set -euo pipefail
+host="${VHSPACES_TEST_HOST:?set VHSPACES_TEST_HOST in mise.local.toml}"
+name="${usage_name:-shot}"
+rect=""
+[[ "${usage_full:-false}" == "true" ]] || rect="700,0,796,330"
+open_menu=""; close_menu=""
+if [[ "${usage_menu:-false}" == "true" ]]; then open_menu="vhs_open_menu;"; close_menu="vhs_close_menu;"; fi
+ssh -o BatchMode=yes "$host" "$(cat scripts/test-mac.sh); $open_menu vhs_shot /tmp/vhs-$name.png $rect; $close_menu"
+mkdir -p .build/shots
+scp -q "$host:/tmp/vhs-$name.png" ".build/shots/$name.png"
+echo ".build/shots/$name.png"
