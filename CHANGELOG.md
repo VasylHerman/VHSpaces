@@ -2,6 +2,21 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.2.0] - 2026-12-06
+
+### Features
+
+- **ipc:** [#10](https://github.com/VasylHerman/VHSpaces/issues/10) add ipc socket, cli client and debug-state
+- **app:** [#5](https://github.com/VasylHerman/VHSpaces/issues/5) restore windows on quit, crash and panic hotkey
+- **app:** [#4](https://github.com/VasylHerman/VHSpaces/issues/4) add menu bar app and accessibility onboarding
+
+### Fixes
+
+- **docs:** [#22](https://github.com/VasylHerman/VHSpaces/issues/22) mark releases as early previews instead of not released
+- **build:** [#19](https://github.com/VasylHerman/VHSpaces/issues/19) title releases with the tag only
+- **ax:** [#7](https://github.com/VasylHerman/VHSpaces/issues/7) add accessibility window system
+- **core:** [#9](https://github.com/VasylHerman/VHSpaces/issues/9) add reconcile loop and window event observation
+
 ## [0.1.0] - 2026-12-06
 
 ### Fixes
