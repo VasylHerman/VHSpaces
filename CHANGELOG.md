@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.5.0] - 2026-12-06
+
+### Features
+
+- **core:** [#14](https://github.com/VasylHerman/VHSpaces/issues/14) add virtual workspaces 1-9
+
 ## [0.4.0] - 2026-12-06
 
 ### Features
