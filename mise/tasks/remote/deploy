@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Build and sign here, copy VHSpaces.app to the test Mac and restart it there"
+#USAGE flag "--host <host>" help="SSH destination (default: \$VHSPACES_TEST_HOST)"
+set -euo pipefail
+host="${usage_host:-${VHSPACES_TEST_HOST:-}}"
+if [[ -z "$host" ]]; then
+    echo "error: no test Mac; set VHSPACES_TEST_HOST in mise.local.toml or pass --host" >&2
+    exit 1
+fi
+
+mise run bundle
+ssh -o BatchMode=yes "$host" 'mkdir -p ~/Applications; pkill -TERM -x VHSpaces || true'
+rsync -a --delete -e "ssh -o BatchMode=yes" .build/VHSpaces.app/ "$host:Applications/VHSpaces.app/"
+ssh -o BatchMode=yes "$host" 'open ~/Applications/VHSpaces.app'
+echo "deployed and started VHSpaces on $host"

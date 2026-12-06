@@ -14,9 +14,10 @@ it back to the visible screen.
 
 ## The Accessibility permission keeps resetting
 
-macOS ties the permission to the app's code signature. After installing a new build, remove
-VHSpaces from System Settings → Privacy & Security → Accessibility with the **−** button, then add
-it again.
+macOS ties the permission to the certificate the app is signed with. Builds signed with the same
+certificate keep it. It resets when the certificate changes, for example after deleting
+`~/.local/share/vhspaces-dev/`. Then remove VHSpaces from System Settings → Privacy & Security →
+Accessibility with the **−** button, start VHSpaces and turn it on again.
 
 ## Windows jump around or flicker
 

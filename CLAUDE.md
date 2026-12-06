@@ -9,7 +9,10 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
 
 - `mise run check` – build, format lint, Core purity check, tests. **Run it before saying a change is done.**
 - `mise run build` / `mise run test` / `mise run format`
-- `mise run run` / `mise run kill` / `mise run logs`
+- `mise run dev:cert` (once) / `bundle` / `install` / `run` / `kill` / `logs` – signed app in
+  `~/Applications/VHSpaces.app`; the dev certificate keeps the Accessibility permission
+- `mise run remote:deploy` / `remote:logs` – build here, run on the test Mac
+  (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
 - `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
   `ci/local` to the PR. Run it after every push.
 - `mise run docs:dev` / `docs:build` / `docs:deploy` – user docs (Astro Starlight in `docs/`),
@@ -37,6 +40,9 @@ Swift Testing macro plugin path that SwiftPM misses with Command Line Tools only
 - C callbacks (AXObserver, Carbon hotkeys) are not isolated: hop with
   `MainActor.assumeIsolated { ... }` inside the callback, pass context through `Unmanaged`.
 - No `@unchecked Sendable` or `nonisolated(unsafe)` without a comment explaining why it is safe.
+- C globals such as `kAXTrustedCheckOptionPrompt` or `kAXWindowsAttribute` are mutable `var`s to
+  Swift 6 and fail the build. Use their documented string values (`"AXTrustedCheckOptionPrompt"`,
+  `"AXWindows"`) in one place, e.g. a constants enum.
 - Log with `os.Logger`, subsystem `com.vasylherman.vhspaces`, one category per area
   (`ax`, `tree`, `reconcile`, `hotkey`, `ipc`, `config`).
 

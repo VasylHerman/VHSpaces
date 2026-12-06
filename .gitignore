@@ -28,3 +28,6 @@ docs/.astro/
 
 # Tracked here even though the global git ignore excludes it
 !mise.toml
+
+# Local, per-machine mise settings (e.g. VHSPACES_TEST_HOST)
+mise.local.toml
