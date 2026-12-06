@@ -104,6 +104,14 @@ struct CommandHandlerTests {
         #expect(handler.debugState().managing)
         #expect(handler.debugState().keybindings.failed == ["alt-l"])
         #expect(
+            handler.handle(IPCRequest(command: "reload-config")).error
+                == "/tmp/vhspaces.toml: line 2: bad; keeping the previous settings")
+        #expect(handler.debugState().config?.error == "line 2: bad")
+        control.nextReload.error = nil
+        #expect(
+            handler.handle(IPCRequest(command: "reload-config")).result
+                == .string("reloaded /tmp/vhspaces.toml"))
+        #expect(
             handler.handle(IPCRequest(command: "restore-windows")).result == .string("restored 2 windows"))
         handler.settings.trusted = false
         #expect(handler.debugState().enabled && !handler.debugState().managing)
@@ -125,6 +133,12 @@ struct CommandHandlerTests {
 private final class FakeControl: AppControl {
     var isEnabled = true
     var keybindings = KeybindingStatus(registered: ["alt-h": "focus left"], failed: ["alt-l"])
+    var config = ConfigStatus(path: "/tmp/vhspaces.toml", exists: true)
+    var nextReload = ConfigStatus(path: "/tmp/vhspaces.toml", exists: true, error: "line 2: bad")
+    func reloadConfig() -> ConfigStatus {
+        config = nextReload
+        return config
+    }
     func setEnabled(_ enabled: Bool) { isEnabled = enabled }
     func restoreWindows() -> RescueResult {
         var result = RescueResult()

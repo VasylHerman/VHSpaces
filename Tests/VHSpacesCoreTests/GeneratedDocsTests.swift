@@ -19,6 +19,11 @@ struct GeneratedDocsTests {
         try check(KeybindingReference.path(language), KeybindingReference.markdown(language))
     }
 
+    @Test("the Config reference is up to date", arguments: DocsLanguage.allCases)
+    func config(language: DocsLanguage) throws {
+        try check(ConfigReference.path(language), ConfigReference.markdown(language))
+    }
+
     private func check(_ path: String, _ expected: String) throws {
         let url = Self.root.appendingPathComponent(path)
         if ProcessInfo.processInfo.environment["VHSPACES_UPDATE_DOCS"] == "1" {

@@ -23,6 +23,8 @@ final class AppController: AppControl {
         var gaps = Gaps(inner: 8, outer: 8)
         /// Set when a crashed VHSpaces started this process to restore its windows.
         var afterSignal: Int32?
+        /// Options given on the command line or in `VHSPACES_ALLOW`: they win over the config.
+        var explicit: Set<String> = []
 
         /// `[--allow a,b] [--dry-run] [--gaps N] [--after-signal N]`; nil on unknown arguments.
         static func parse(_ arguments: [String]) -> Options? {
@@ -31,17 +33,21 @@ final class AppController: AppControl {
                 (ProcessInfo.processInfo.environment["VHSPACES_ALLOW"] ?? "")
                     .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
                     .filter { !$0.isEmpty })
+            if !options.allow.isEmpty { options.explicit.insert("allow") }
             var rest = arguments[...]
             while let argument = rest.popFirst() {
                 switch argument {
                 case "--allow":
                     options.allow.formUnion(
                         (rest.popFirst() ?? "").split(separator: ",").map(String.init))
+                    options.explicit.insert("allow")
                 case "--dry-run":
                     options.dryRun = true
+                    options.explicit.insert("dry-run")
                 case "--gaps":
                     let value = Double(rest.popFirst() ?? "") ?? 8
                     options.gaps = Gaps(inner: value, outer: value)
+                    options.explicit.insert("gaps")
                 case "--after-signal":
                     options.afterSignal = rest.popFirst().flatMap { Int32($0) }
                 default:
@@ -57,13 +63,28 @@ final class AppController: AppControl {
                 + (dryRun ? ["--dry-run"] : [])
         }
 
+        /// The config's settings, except those given explicitly.
+        func applying(_ config: Config) -> Options {
+            var options = self
+            if !explicit.contains("allow") { options.allow = Set(config.allow) }
+            if !explicit.contains("dry-run") { options.dryRun = config.dryRun }
+            if !explicit.contains("gaps") { options.gaps = config.gaps }
+            return options
+        }
+
         func manages(_ window: WindowInfo) -> Bool {
             allow.isEmpty || window.app.bundleID.map(allow.contains) ?? false
         }
     }
 
     private let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "reconcile")
-    private let options: Options
+    /// As given on the command line.
+    private let commandLine: Options
+    /// In effect: the command line over the config file.
+    private var options: Options
+    private let configFile = ConfigFile()
+    private var currentConfig = Config.defaults
+    private(set) var configStatus: ConfigStatus
     private let system = AccessibilityWindowSystem()
     private let reconciler: Reconciler
     private let commands: CommandHandler
@@ -82,6 +103,7 @@ final class AppController: AppControl {
         self?.commands.execute(command) ?? .failure("VHSpaces is quitting")
     }
     private var started = false
+    private var crashGuardInstalled = false
     private var trustChecked = false
 
     private(set) var isEnabled = true
@@ -95,7 +117,9 @@ final class AppController: AppControl {
     private let settleDelay: Duration = .milliseconds(300)
 
     init(options: Options) {
+        commandLine = options
         self.options = options
+        configStatus = ConfigStatus(path: configFile.path, exists: false)
         reconciler = Reconciler(
             system: system,
             workspace: Workspace(name: "1"),
@@ -114,6 +138,7 @@ final class AppController: AppControl {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
 
+        loadConfig()
         reconciler.requestReconcile = { [weak self] urgency in self?.schedule(urgency) }
         reconciler.onReconcile = { [weak self] result in self?.report(result) }
         let allow = options.allow.isEmpty ? "every app" : options.allow.sorted().joined(separator: ",")
@@ -121,14 +146,16 @@ final class AppController: AppControl {
             "\(VHSpacesInfo.versionLine, privacy: .public) starting: manages \(allow, privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"
         )
         startServer()
-        CrashGuard.install(options: options.forwarded)
         restoreOnQuit()
         handleSignals()
         registerPanicHotKey()
         menu.install()
         checkTrust()
         trustTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-            MainActor.assumeIsolated { [weak self] in self?.checkTrust() }
+            MainActor.assumeIsolated { [weak self] in
+                self?.checkTrust()
+                if self?.configFile.hasChanged == true { _ = self?.reloadConfig() }
+            }
         }
         app.run()
         exit(0)
@@ -157,6 +184,44 @@ final class AppController: AppControl {
 
     var keybindings: KeybindingStatus { hotKeys.status }
 
+    // MARK: - Config
+
+    var config: ConfigStatus { configStatus }
+
+    func reloadConfig() -> ConfigStatus {
+        loadConfig()
+        if started, !reconciler.isPaused {
+            reconciler.reconcile()
+        }
+        menu.update()
+        return configStatus
+    }
+
+    /// Read the config file and apply it; on an error keep the current settings.
+    private func loadConfig() {
+        let (loaded, status) = configFile.load()
+        configStatus = status
+        guard let loaded else { return }
+        let previous = options
+        currentConfig = loaded
+        options = commandLine.applying(loaded)
+        reconciler.gaps = options.gaps
+        reconciler.shouldManage = options.manages
+        reconciler.dryRun = options.dryRun
+        reconciler.rule = loaded.rule(for:)
+        commands.settings.allowlist = options.allow.sorted()
+        commands.settings.dryRun = options.dryRun
+        if previous.forwarded != options.forwarded || !crashGuardInstalled {
+            // A crash must restore the same apps' windows, so the restore process gets the new
+            // allowlist and dry-run setting.
+            CrashGuard.install(options: options.forwarded)
+            crashGuardInstalled = true
+        }
+        if hotKeys.isRegistered {
+            hotKeys.register(loaded.bindings)
+        }
+    }
+
     func restoreWindows() -> RescueResult {
         let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
         logger.notice(
@@ -175,7 +240,7 @@ final class AppController: AppControl {
                 observer.start()
                 reconciler.start()
             }
-            if !hotKeys.isRegistered { hotKeys.register(Keybinding.defaults) }
+            if !hotKeys.isRegistered { hotKeys.register(currentConfig.bindings) }
         } else if started, !reconciler.isPaused {
             hotKeys.unregister()
             settleTask?.cancel()

@@ -25,7 +25,7 @@ vhspaces <command> [args]
 
 JSON answers are indented with sorted keys, ready for [`jq`](https://jqlang.org).
 
-The full list, with what each command does and which ones are still planned, is in
+The full list, with what each command does, is in
 [Commands](../commands/). The most useful from Terminal:
 
 | Command | What it does |
@@ -58,7 +58,7 @@ vhspaces list-windows | jq '.[] | select(.managed and .frame != .target) | .id'
 | Code | Meaning |
 | --- | --- |
 | `0` | Done. |
-| `1` | VHSpaces refused the command, for example a planned one or `layout` with no window focused. The reason is printed. |
+| `1` | VHSpaces refused the command, for example `layout` with no window focused, or a config file with a mistake. The reason is printed. |
 | `64` | Wrong usage: an unknown command, wrong arguments or an unknown option. |
 | `69` | VHSpaces is not running. |
 | `74` | Any other communication error. |

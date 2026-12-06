@@ -105,8 +105,7 @@ public struct CommandSpec: Hashable, Sendable {
             name: "reload-config", arguments: [],
             summary: Localized(
                 en: "Read the config file again.",
-                uk: "Заново читає файл налаштувань."),
-            plannedIn: 15),
+                uk: "Заново читає файл налаштувань.")),
         CommandSpec(
             name: "enable", arguments: [],
             summary: Localized(

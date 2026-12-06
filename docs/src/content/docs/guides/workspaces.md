@@ -18,7 +18,8 @@ of macOS Spaces, so switching has no animation and takes a fraction of a second.
   there last. Switching to the workspace on screen does nothing.
 - **Sending a window** away hides it and focuses its neighbour. It appears next to the window
   that had focus on its new workspace.
-- **New windows** open on the workspace on screen.
+- **New windows** open on the workspace on screen, unless a [rule](../configuration/#rules-for-apps)
+  sends an app's windows to another one.
 - **Floating windows** belong to a workspace too, and come back where you left them.
 - **Clicking a hidden window's app** in the Dock or switching to it with `cmd-tab` shows the
   workspace that window is on.

@@ -18,8 +18,8 @@ public enum KeybindingReference {
             "<!-- Generated from Sources/VHSpacesCore/Commands/Keybinding.swift by `mise run docs:generate`. Do not edit by hand. -->",
             "",
             en
-                ? "VHSpaces listens to these keys in every app while it manages windows. When you turn it off (**Enabled** in the menu, or `vhspaces disable`), the keys type as usual again. Each key runs a [command](../commands/), the same as `vhspaces <command>`."
-                : "VHSpaces реагує на ці клавіші в усіх програмах, поки керує вікнами. Коли ви його вимкнете (пункт **Enabled** у меню або `vhspaces disable`), клавіші знову працюють як зазвичай. Кожна клавіша виконує [команду](../commands/), так само як `vhspaces <команда>`.",
+                ? "These are the default keys. VHSpaces listens to them in every app while it manages windows. When you turn it off (**Enabled** in the menu, or `vhspaces disable`), the keys type as usual again. Each key runs a [command](../commands/), the same as `vhspaces <command>`."
+                : "Це типові клавіші. VHSpaces реагує на них в усіх програмах, поки керує вікнами. Коли ви його вимкнете (пункт **Enabled** у меню або `vhspaces disable`), клавіші знову працюють як зазвичай. Кожна клавіша виконує [команду](../commands/), так само як `vhspaces <команда>`.",
             "",
             en
                 ? "`alt` is the Option (⌥) key. Letters mean the key at that place on a US keyboard, whatever input source is selected: `alt-h` is the same key in the Ukrainian layout."
@@ -52,8 +52,12 @@ public enum KeybindingReference {
                 : "Можливо, ці клавіші вже зайняла інша програма. Тоді VHSpaces показує їх у своєму меню (**Keys taken by other apps**) і в `vhspaces debug-state` у полі `keybindings.failed`; інші клавіші працюють. Закрийте ту програму або змініть її скорочення, а тоді вимкніть і знову ввімкніть VHSpaces.",
             "",
             en
-                ? "Changing the keys in the config file is planned ([#15](https://github.com/VasylHerman/VHSpaces/issues/15))."
-                : "Зміну клавіш у файлі налаштувань заплановано ([#15](https://github.com/VasylHerman/VHSpaces/issues/15)).",
+                ? "## Changing the keys"
+                : "## Зміна клавіш",
+            "",
+            en
+                ? "Change, add or turn off keys in the `[bindings]` table of the [config file](../../guides/configuration/)."
+                : "Змінюйте, додавайте чи вимикайте клавіші в таблиці `[bindings]` [файлу налаштувань](../../guides/configuration/).",
             "",
         ]
         return lines.joined(separator: "\n")

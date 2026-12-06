@@ -15,7 +15,7 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
 | `layout <h\|v\|toggle>` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). |
 | `toggle-floating` | Take the focused window out of the tiling, or put it back. |
-| `reload-config` | Read the config file again. *Planned ([#15](https://github.com/VasylHerman/VHSpaces/issues/15)).* |
+| `reload-config` | Read the config file again. |
 | `enable` | Start managing windows again, like **Enabled** in the menu. |
 | `disable` | Stop managing windows and bring every window back on screen. VHSpaces keeps running. |
 | `restore-windows` | Bring every managed window that is off screen back. |
