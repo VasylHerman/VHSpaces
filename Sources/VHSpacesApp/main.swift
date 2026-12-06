@@ -5,13 +5,11 @@ import VHSpacesCore
 
 // Stub entry point. The menu bar app replaces this in #4.
 //
-// Development modes until the IPC (#10) exists, started with
-// `open VHSpaces.app --args <mode>`:
-//   --dump-windows <file>          write every window VHSpaces sees as JSON
-//   --tile-once <bundle-id> <file> tile only that app's windows once, then dump to <file>
-//   --close-window <id> / --minimize-window <id>   act on a window like the user would
-//   --run --allow <bundle-id,...> [--dry-run] [--gaps N] [--state-file PATH]
-//                                  keep the allowed apps' windows tiled (the window manager)
+// Modes, started with `open VHSpaces.app --args <mode>`:
+//   --run --allow <bundle-id,...> [--dry-run] [--gaps N]
+//                                  keep the allowed apps' windows tiled (the window manager);
+//                                  inspect it with `vhspaces debug-state`
+//   --close-window <id> / --minimize-window <id>   dev: act on a window like the user would
 
 let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "app")
 

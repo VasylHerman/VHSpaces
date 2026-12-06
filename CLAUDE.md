@@ -13,13 +13,13 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `~/Applications/VHSpaces.app`; the dev certificate keeps the Accessibility permission
 - `mise run remote:deploy` / `remote:logs` – build here, run on the test Mac
   (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
-- Until the IPC (#10) exists, test the AX layer on the test Mac with
-  `open -n ~/Applications/VHSpaces.app --args --dump-windows /tmp/out.json` or
-  `--tile-once <bundle-id> /tmp/out.json` (tiles only that app). Use TextEdit documents.
-- The window manager itself runs with
-  `open -n ~/Applications/VHSpaces.app --args --run --allow com.apple.TextEdit [--dry-run]
-  [--state-file /tmp/state.json]`; `--close-window <id>` / `--minimize-window <id>` act like the
-  user. Each reconcile logs `latency=…ms` (event → frames written); keep it under 100 ms.
+- The window manager runs with
+  `open -n ~/Applications/VHSpaces.app --args --run --allow com.apple.TextEdit [--dry-run]`.
+  Inspect it with the CLI in the bundle, also over SSH:
+  `~/Applications/VHSpaces.app/Contents/Resources/bin/vhspaces debug-state | jq .`
+  (`list-windows`, `ping`). Each reconcile logs `latency=…ms` (event → frames written); keep it
+  under 100 ms. Test with TextEdit documents.
+- `--close-window <id>` / `--minimize-window <id>` act on a window like the user would.
 - `osascript` over SSH is blocked by the Automation permission: drive apps with `open` and the
   dev commands instead.
 - `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
@@ -75,7 +75,8 @@ A bug here can rearrange or hide every window the user has.
 - Develop with the app allowlist (`VHSPACES_ALLOW`) and dry-run mode.
 - Test real window behaviour on the separate test Mac, not the main one: the main Mac runs
   another window manager, and two tiling window managers fight over windows.
-- Verify behaviour through `vhspaces debug-state` and the logs, not by guessing.
+- Verify behaviour through `vhspaces debug-state` and the logs, not by guessing. A new command
+  is added to `CLICommand.all` and documented in `reference/cli.md` (a test checks both languages).
 
 ## Docs
 

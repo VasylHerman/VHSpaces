@@ -1,7 +1,7 @@
 // Turning a tree into window frames.
 
 /// Space around and between windows, in points.
-public struct Gaps: Hashable, Sendable {
+public struct Gaps: Hashable, Sendable, Codable {
     /// Between neighbouring windows.
     public var inner: Double
     /// Between the windows and the edges of the screen.
