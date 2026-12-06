@@ -1,0 +1,22 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+
+# App bundles and archives
+*.app
+*.zip
+dist/
+
+# Xcode / editors
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# Local Claude Code settings
+.claude/settings.local.json

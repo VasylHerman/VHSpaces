@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Build and start VHSpaces (stub until the app bundle lands in #2)"
+set -euo pipefail
+mise run kill
+mise run build
+exec .build/debug/VHSpacesApp "$@"

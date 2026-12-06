@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Format all Swift sources in place with swift-format"
+set -euo pipefail
+swift format format --in-place --recursive --parallel Package.swift Sources Tests

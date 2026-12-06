@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+#MISE description="Run CI locally: mise run check on a clean export of a commit"
+#USAGE flag "--ref <ref>" help="Commit, branch or tag to test" default="HEAD"
+#USAGE flag "--status" help="Report the result to GitHub as commit status 'ci/local'"
+#USAGE flag "--keep" help="Keep the temporary checkout for debugging"
+set -euo pipefail
+: "${TMPDIR:=/tmp}"
+
+ref="${usage_ref:-HEAD}"
+report="${usage_status:-false}"
+keep="${usage_keep:-false}"
+
+sha="$(git rev-parse --verify "${ref}^{commit}")"
+short="${sha:0:7}"
+logdir="$PWD/.build/ci"
+log="$logdir/$short.log"
+mkdir -p "$logdir"
+
+if [[ -n "$(git status --porcelain)" && "$ref" == "HEAD" ]]; then
+    echo "note: uncommitted changes are not tested; CI runs on commit $short only"
+fi
+
+repo=""
+if [[ "$report" == "true" ]]; then
+    repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+    if [[ -z "$(git branch -r --contains "$sha" 2>/dev/null)" ]]; then
+        echo "error: $short is not pushed; GitHub cannot attach a status to it" >&2
+        exit 1
+    fi
+fi
+
+set_status() { # state description
+    [[ "$report" == "true" ]] || return 0
+    gh api --silent "repos/$repo/statuses/$sha" \
+        -f state="$1" -f context="ci/local" -f description="$2"
+}
+
+work="$(mktemp -d "${TMPDIR%/}/vhspaces-ci.XXXXXX")"
+cleanup() {
+    if [[ "$keep" == "true" ]]; then echo "kept checkout: $work"; else rm -rf "$work"; fi
+}
+trap cleanup EXIT
+
+echo "==> ci: $short ($(git log -1 --format=%s "$sha"))"
+echo "==> clean export to $work"
+git archive "$sha" | tar -x -C "$work"
+
+set_status pending "running mise run check on $(hostname -s)"
+start=$SECONDS
+if (cd "$work" && mise run check) >"$log" 2>&1; then
+    took=$((SECONDS - start))
+    set_status success "check passed in ${took}s on $(hostname -s)"
+    tail -n 3 "$log"
+    echo "==> ci passed for $short in ${took}s (log: $log)"
+else
+    took=$((SECONDS - start))
+    set_status failure "check failed in ${took}s on $(hostname -s)"
+    echo "---- last 40 lines of $log ----"
+    tail -n 40 "$log"
+    echo "==> ci FAILED for $short after ${took}s (log: $log)" >&2
+    exit 1
+fi

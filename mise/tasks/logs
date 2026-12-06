@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Stream VHSpaces logs (subsystem com.vasylherman.vhspaces)"
+set -euo pipefail
+exec log stream --level debug --style compact --predicate 'subsystem == "com.vasylherman.vhspaces"' "$@"
