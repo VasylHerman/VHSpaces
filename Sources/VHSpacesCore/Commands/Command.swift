@@ -11,6 +11,10 @@ public enum Direction: String, CaseIterable, Hashable, Sendable, Codable {
 public enum LayoutChange: Hashable, Sendable {
     case set(Orientation)
     case toggle
+    /// Windows on top of each other, each shifted a little.
+    case accordion
+    /// Windows side by side or stacked again, keeping the orientation.
+    case tiles
 }
 
 public enum Command: Hashable, Sendable, CustomStringConvertible {
@@ -59,6 +63,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .workspace(let number), .moveNodeToWorkspace(let number): [String(number)]
         case .layout(.set(let orientation)): [orientation.rawValue]
         case .layout(.toggle): ["toggle"]
+        case .layout(.accordion): ["accordion"]
+        case .layout(.tiles): ["tiles"]
         case .resize(let dimension, let amount):
             [dimension.rawValue, amount > 0 ? "+\(amount)" : String(amount)]
         default: []
@@ -107,7 +113,12 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "layout":
             return .layout(
                 try value(0) { word in
-                    word == "toggle" ? .toggle : Orientation(rawValue: word).map(LayoutChange.set)
+                    switch word {
+                    case "toggle": .toggle
+                    case "accordion": .accordion
+                    case "tiles": .tiles
+                    default: Orientation(rawValue: word).map(LayoutChange.set)
+                    }
                 })
         case "resize":
             return .resize(

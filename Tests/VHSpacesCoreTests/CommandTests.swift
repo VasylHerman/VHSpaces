@@ -7,7 +7,8 @@ let everyCommand: [Command] =
     Direction.allCases.map(Command.focus) + Direction.allCases.map(Command.move)
     + Command.workspaces.map(Command.workspace) + Command.workspaces.map(Command.moveNodeToWorkspace)
     + [
-        .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle),
+        .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle), .layout(.accordion),
+        .layout(.tiles),
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .reloadConfig, .enable, .disable, .restoreWindows, .debugState, .listWindows, .ping,
     ]
@@ -51,7 +52,10 @@ struct CommandTests {
             ("focus west", "focus: 'west' is not a valid direction; use left, right, up or down"),
             ("workspace 10", "workspace: '10' is not a valid workspace; use a number from 1 to 9"),
             ("workspace 0", "workspace: '0' is not a valid workspace; use a number from 1 to 9"),
-            ("layout stacked", "layout: 'stacked' is not a valid layout; use h, v or toggle"),
+            (
+                "layout stacked",
+                "layout: 'stacked' is not a valid layout; use h, v, toggle, accordion or tiles"
+            ),
             ("resize depth +5", "resize: 'depth' is not a valid dimension; use width or height"),
             (
                 "resize width 0",

@@ -43,6 +43,30 @@ public enum Navigation {
 }
 
 extension Workspace {
+    /// The window to focus from `window` inside an accordion split along `direction`: the first
+    /// window of the next child that way. Nil when the window is in no such accordion or at its
+    /// end; then focus goes by geometry, since the windows of an accordion overlap.
+    public func accordionNeighbour(of window: WindowID, _ direction: Direction) -> WindowID? {
+        guard var child: TreeNode = node(of: window) else { return nil }
+        while let container = child.parent {
+            if container.isAccordion, container.orientation == direction.axis,
+                let index = child.indexInParent
+            {
+                let target = direction.isForward ? index + 1 : index - 1
+                if container.children.indices.contains(target) {
+                    return firstWindow(in: container.children[target])
+                }
+            }
+            child = container
+        }
+        return nil
+    }
+
+    private func firstWindow(in node: TreeNode) -> WindowID? {
+        if let window = node as? WindowNode { return window.id }
+        return (node as? Container)?.children.lazy.compactMap { self.firstWindow(in: $0) }.first
+    }
+
     /// Move a window in `direction`, like i3:
     /// - next to a window in a container split that way: swap with it
     /// - next to a container: go into it (at its end)
@@ -83,6 +107,8 @@ extension Workspace {
         guard root.orientation != direction.axis else { return false }
         node.parent?.removeChild(node)
         let rest = Container(orientation: root.orientation, children: root.children)
+        rest.isAccordion = root.isAccordion
+        root.isAccordion = false
         root.orientation = direction.axis
         node.weight = 1  // half the screen next to the rest
         root.setChildren(direction.isForward ? [rest, node] : [node, rest])

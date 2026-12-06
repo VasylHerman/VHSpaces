@@ -16,6 +16,9 @@ public struct Gaps: Hashable, Sendable, Codable {
 }
 
 extension Workspace {
+    /// How far each window of an accordion is shifted from the one before, in points.
+    public static let accordionStep = 30.0
+
     /// The frame of every window when the tree fills `area` (usually the screen's visible frame).
     ///
     /// Each container splits its length among its children by their weights, minus the inner gaps.
@@ -37,6 +40,23 @@ extension Workspace {
         }
         guard let container = node as? Container, !container.children.isEmpty else { return }
         let horizontal = container.orientation == .horizontal
+        if container.isAccordion {
+            // Every child gets the whole area but for a strip per sibling, shifted by one strip
+            // each, so the edges of the others show.
+            let count = Double(container.children.count)
+            let total = horizontal ? rect.width : rect.height
+            let step = min(Self.accordionStep, (total / (2 * count)).rounded(.down))
+            let length = total - step * (count - 1)
+            for (position, child) in container.children.enumerated() {
+                let offset = step * Double(position)
+                let childRect =
+                    horizontal
+                    ? Rect(x: rect.minX + offset, y: rect.minY, width: length, height: rect.height)
+                    : Rect(x: rect.minX, y: rect.minY + offset, width: rect.width, height: length)
+                layOut(child, in: childRect, gap: gap, into: &frames)
+            }
+            return
+        }
         let count = container.children.count
         let total = horizontal ? rect.width : rect.height
         let available = max(0, total - gap * Double(count - 1))

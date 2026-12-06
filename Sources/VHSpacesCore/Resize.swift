@@ -23,7 +23,8 @@ extension Workspace {
         _ window: WindowID, _ dimension: ResizeDimension, by delta: Double, frames: [WindowID: Rect]
     ) -> Bool {
         guard var node: TreeNode = node(of: window) else { return false }
-        while let parent = node.parent, parent.orientation != dimension.axis {
+        // An accordion gives every child the whole length: nothing to resize there.
+        while let parent = node.parent, parent.orientation != dimension.axis || parent.isAccordion {
             node = parent
         }
         guard let container = node.parent, container.children.count > 1 else { return false }

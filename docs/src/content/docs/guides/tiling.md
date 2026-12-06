@@ -53,6 +53,16 @@ At the edge of the screen nothing happens.
 `vhspaces layout v` stacks the focused window and its siblings, `layout h` puts them side by
 side, and `layout toggle` switches between the two.
 
+## Accordion
+
+`vhspaces layout accordion` puts the focused window and its siblings on top of each other, each
+shifted 30 points along the container's direction, so the edges of the others show: a stack of
+cards in the space the container had. `focus` steps through them in order (`left`/`right` in a
+side-by-side accordion, `up`/`down` in a stacked one) and brings each to the front.
+`layout tiles` lays them out again, as do `layout h` and `layout v`; `layout toggle` turns
+the accordion to the other direction. `debug-state` shows an accordion with `"accordion": true`,
+and its notation with an `a` in front: `ah[1 2 3]`.
+
 ## Resizing
 
 `vhspaces resize width +50` makes the focused window 50 points wider; `-50` makes it narrower,
@@ -88,6 +98,7 @@ While VHSpaces manages windows, these keys work in every app (`alt` is the Optio
 | `alt-h` `alt-j` `alt-k` `alt-l` | focus left, down, up, right |
 | `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | move the focused window left, down, up, right |
 | `alt-slash` | `layout toggle` |
+| `alt-w` `alt-e` | `layout accordion`, `layout tiles` |
 | `alt-minus` `alt-equal` | narrower, wider by 50 points |
 | `alt-shift-minus` `alt-shift-equal` | shorter, taller by 50 points |
 | `alt-shift-b` | `balance` |
