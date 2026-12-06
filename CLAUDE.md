@@ -13,6 +13,9 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `~/Applications/VHSpaces.app`; the dev certificate keeps the Accessibility permission
 - `mise run remote:deploy` / `remote:logs` – build here, run on the test Mac
   (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
+- Until the IPC (#10) exists, test the AX layer on the test Mac with
+  `open -n ~/Applications/VHSpaces.app --args --dump-windows /tmp/out.json` or
+  `--tile-once <bundle-id> /tmp/out.json` (tiles only that app). Use TextEdit documents.
 - `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
   `ci/local` to the PR. Run it after every push.
 - `mise run release:prepare` → PR bumping `Version.swift` + `CHANGELOG.md` (git-cliff);
@@ -52,8 +55,9 @@ Swift Testing macro plugin path that SwiftPM misses with Command Line Tools only
   `MainActor.assumeIsolated { ... }` inside the callback, pass context through `Unmanaged`.
 - No `@unchecked Sendable` or `nonisolated(unsafe)` without a comment explaining why it is safe.
 - C globals such as `kAXTrustedCheckOptionPrompt` or `kAXWindowsAttribute` are mutable `var`s to
-  Swift 6 and fail the build. Use their documented string values (`"AXTrustedCheckOptionPrompt"`,
-  `"AXWindows"`) in one place, e.g. a constants enum.
+  Swift 6 and fail the build. Use their documented string values, collected in the `AX` enum in
+  `Sources/VHSpacesApp/AX/AXElement.swift`.
+- CF types can't be checked with `as?`: compare `CFGetTypeID` first, then `unsafeDowncast`.
 - Log with `os.Logger`, subsystem `com.vasylherman.vhspaces`, one category per area
   (`ax`, `tree`, `reconcile`, `hotkey`, `ipc`, `config`).
 

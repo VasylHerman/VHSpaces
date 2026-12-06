@@ -5,11 +5,21 @@
 // this protocol, so it runs without permissions or real windows.
 
 /// Stable identifier of a window (the window server's `CGWindowID`).
-public struct WindowID: Hashable, Sendable, Comparable, CustomStringConvertible {
+public struct WindowID: Hashable, Sendable, Comparable, Codable, CustomStringConvertible {
     public var rawValue: UInt32
 
     public init(_ rawValue: UInt32) {
         self.rawValue = rawValue
+    }
+
+    /// Encoded as a plain number.
+    public init(from decoder: any Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(UInt32.self)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 
     public static func < (lhs: WindowID, rhs: WindowID) -> Bool { lhs.rawValue < rhs.rawValue }
@@ -21,7 +31,7 @@ public struct WindowID: Hashable, Sendable, Comparable, CustomStringConvertible 
 public typealias ProcessID = Int32
 
 /// A running app with a user interface.
-public struct AppInfo: Hashable, Sendable {
+public struct AppInfo: Hashable, Sendable, Codable {
     public var pid: ProcessID
     public var bundleID: String?
     public var name: String
@@ -34,7 +44,7 @@ public struct AppInfo: Hashable, Sendable {
 }
 
 /// What kind of window this is, from its Accessibility role and subrole.
-public enum WindowKind: String, Hashable, Sendable {
+public enum WindowKind: String, Hashable, Sendable, Codable {
     /// A normal document or app window (`AXWindow` / `AXStandardWindow`). Only these are tiled.
     case standard
     /// A dialog or system dialog (`AXDialog`, `AXSystemDialog`).
@@ -46,7 +56,7 @@ public enum WindowKind: String, Hashable, Sendable {
 }
 
 /// A snapshot of one window.
-public struct WindowInfo: Hashable, Sendable {
+public struct WindowInfo: Hashable, Sendable, Codable {
     public var id: WindowID
     public var app: AppInfo
     public var title: String
