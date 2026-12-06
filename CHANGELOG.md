@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.8.0] - 2026-12-06
+
+### Features
+
+- **core:** [#49](https://github.com/VasylHerman/VHSpaces/issues/49) hide dialogs and panels with their workspace
+
 ## [0.7.1] - 2026-12-06
 
 ### Fixes
