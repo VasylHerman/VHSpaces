@@ -1,0 +1,128 @@
+// The boundary between Core and the operating system.
+//
+// All window access goes through `WindowSystem`. The app implements it with the Accessibility
+// API (#7); tests use `FakeWindowSystem` from VHSpacesTestSupport. Core logic depends only on
+// this protocol, so it runs without permissions or real windows.
+
+/// Stable identifier of a window (the window server's `CGWindowID`).
+public struct WindowID: Hashable, Sendable, Comparable, CustomStringConvertible {
+    public var rawValue: UInt32
+
+    public init(_ rawValue: UInt32) {
+        self.rawValue = rawValue
+    }
+
+    public static func < (lhs: WindowID, rhs: WindowID) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    public var description: String { "#\(rawValue)" }
+}
+
+/// Process identifier of an app.
+public typealias ProcessID = Int32
+
+/// A running app with a user interface.
+public struct AppInfo: Hashable, Sendable {
+    public var pid: ProcessID
+    public var bundleID: String?
+    public var name: String
+
+    public init(pid: ProcessID, bundleID: String?, name: String) {
+        self.pid = pid
+        self.bundleID = bundleID
+        self.name = name
+    }
+}
+
+/// What kind of window this is, from its Accessibility role and subrole.
+public enum WindowKind: String, Hashable, Sendable {
+    /// A normal document or app window (`AXWindow` / `AXStandardWindow`). Only these are tiled.
+    case standard
+    /// A dialog or system dialog (`AXDialog`, `AXSystemDialog`).
+    case dialog
+    /// A floating panel, palette or utility window (`AXFloatingWindow`, `AXSystemFloatingWindow`).
+    case floating
+    /// Anything else, including sheets and windows with an unknown subrole.
+    case other
+}
+
+/// A snapshot of one window.
+public struct WindowInfo: Hashable, Sendable {
+    public var id: WindowID
+    public var app: AppInfo
+    public var title: String
+    public var frame: Rect
+    public var kind: WindowKind
+    public var isMinimized: Bool
+    public var isFullscreen: Bool
+
+    public init(
+        id: WindowID,
+        app: AppInfo,
+        title: String = "",
+        frame: Rect,
+        kind: WindowKind = .standard,
+        isMinimized: Bool = false,
+        isFullscreen: Bool = false
+    ) {
+        self.id = id
+        self.app = app
+        self.title = title
+        self.frame = frame
+        self.kind = kind
+        self.isMinimized = isMinimized
+        self.isFullscreen = isFullscreen
+    }
+
+    /// Whether VHSpaces should tile this window: standard, not minimized, not native fullscreen.
+    public var isTileable: Bool {
+        kind == .standard && !isMinimized && !isFullscreen
+    }
+}
+
+/// Something that happened in the window system. Events say *what* changed; Core reads the
+/// current state from `WindowSystem` when it reacts, so a missed or merged event is harmless.
+public enum WindowSystemEvent: Hashable, Sendable {
+    case windowCreated(WindowID)
+    case windowDestroyed(WindowID)
+    case windowFocused(WindowID)
+    case windowMoved(WindowID)
+    case windowResized(WindowID)
+    case windowMinimized(WindowID)
+    case windowDeminimized(WindowID)
+    case appLaunched(ProcessID)
+    case appTerminated(ProcessID)
+    case appActivated(ProcessID)
+    case screensChanged
+}
+
+public enum WindowSystemError: Error, Hashable, Sendable {
+    /// The window no longer exists, for example because it was closed in the meantime.
+    case windowNotFound(WindowID)
+    /// The app refused or failed the operation (hung app, Accessibility error).
+    case operationFailed(WindowID, reason: String)
+}
+
+/// Access to windows, focus and screens. Everything runs on the main actor, like the
+/// Accessibility API it wraps.
+@MainActor
+public protocol WindowSystem: AnyObject {
+    /// All windows of running apps on the current macOS Space, in a stable order.
+    func windows() -> [WindowInfo]
+
+    /// The window that has keyboard focus, if any.
+    func focusedWindowID() -> WindowID?
+
+    /// The usable area of the main display: without the menu bar and the Dock.
+    func visibleFrame() -> Rect
+
+    /// Move and resize a window. Apps may refuse part of the request (minimum sizes, snapping),
+    /// so this returns the frame the window actually has afterwards.
+    @discardableResult
+    func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect
+
+    /// Give a window keyboard focus and raise it, activating its app.
+    func focus(_ window: WindowID) throws(WindowSystemError)
+
+    /// Called on the main actor for every event. Set by the owner of the window system.
+    var onEvent: (@MainActor (WindowSystemEvent) -> Void)? { get set }
+}

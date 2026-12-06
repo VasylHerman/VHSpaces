@@ -34,7 +34,13 @@ Swift Testing macro plugin path that SwiftPM misses with Command Line Tools only
   Keep it thin glue around Core.
 - `vhspaces` – CLI client talking to the app over a Unix socket.
 - All window access goes through the `WindowSystem` protocol in Core. Tests use
-  `FakeWindowSystem`; never require real windows or permissions in unit tests.
+  `FakeWindowSystem` from `VHSpacesTestSupport` (Foundation only, like Core); never require real
+  windows or permissions in unit tests.
+- The fake queues events and delivers them only on `deliverEvents()`, like the run loop does for
+  AX notifications. Our own `setFrame` calls queue `windowMoved`/`windowResized` too, so tests must
+  show that reacting to them does not loop (`deliverEvents(limit:)` stops a runaway loop).
+- Geometry uses Accessibility coordinates: global, origin top-left of the main display, y down.
+  Compare frames with `Rect.isClose(to:)`, never `==`, when deciding whether to write.
 
 ## Swift rules
 
