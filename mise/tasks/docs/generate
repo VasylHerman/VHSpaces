@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Regenerate the reference pages that come from code (commands)"
+# The reference tests compare the pages with the code; with VHSPACES_UPDATE_DOCS=1 they rewrite
+# the pages instead. `mise run check` fails while a page is out of date.
+set -euo pipefail
+VHSPACES_UPDATE_DOCS=1 mise run test --filter GeneratedDocsTests
+git status --short docs/src/content/docs

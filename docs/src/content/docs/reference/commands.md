@@ -3,6 +3,37 @@ title: Commands
 description: Every command VHSpaces understands.
 ---
 
-:::note[Coming soon]
-This page is generated from the command model ([#11](https://github.com/VasylHerman/VHSpaces/issues/11)).
-:::
+<!-- Generated from Sources/VHSpacesCore/Commands/CommandSpec.swift by `mise run docs:generate`. Do not edit by hand. -->
+
+A command is a line of words, such as `focus left`. Send one from Terminal with `vhspaces <command>`; keybindings and the config file use the same commands.
+
+| Command | What it does |
+| --- | --- |
+| `focus <left\|right\|up\|down>` | Focus the nearest window in that direction. *Planned ([#12](https://github.com/VasylHerman/VHSpaces/issues/12)).* |
+| `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with its neighbour, or move it out of its container. *Planned ([#12](https://github.com/VasylHerman/VHSpaces/issues/12)).* |
+| `workspace <1-9>` | Switch to that workspace. *Planned ([#14](https://github.com/VasylHerman/VHSpaces/issues/14)).* |
+| `move-node-to-workspace <1-9>` | Send the focused window to that workspace. *Planned ([#14](https://github.com/VasylHerman/VHSpaces/issues/14)).* |
+| `layout <h\|v\|toggle>` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). |
+| `toggle-floating` | Take the focused window out of the tiling, or put it back. *Planned ([#39](https://github.com/VasylHerman/VHSpaces/issues/39)).* |
+| `reload-config` | Read the config file again. *Planned ([#15](https://github.com/VasylHerman/VHSpaces/issues/15)).* |
+| `enable` | Start managing windows again, like **Enabled** in the menu. |
+| `disable` | Stop managing windows and bring every window back on screen. VHSpaces keeps running. |
+| `restore-windows` | Bring every managed window that is off screen back. |
+| `debug-state` | Print the window manager's state as JSON: tree, windows and their frames, focus, settings. |
+| `list-windows` | Print every window VHSpaces sees as JSON, with `managed: true` for the windows it tiles. |
+| `ping` | Check that VHSpaces is running and print its version. |
+
+## Mistakes
+
+VHSpaces refuses a command it does not understand and says why:
+
+```text
+$ vhspaces focsu left
+vhspaces: unknown command 'focsu'; did you mean 'focus'?
+$ vhspaces focus
+vhspaces: focus takes 1 argument, got 0; usage: focus <left|right|up|down>
+$ vhspaces focus west
+vhspaces: focus: 'west' is not a valid direction; use left, right, up or down
+$ vhspaces workspace 10
+vhspaces: workspace: '10' is not a valid workspace; use a number from 1 to 9
+```

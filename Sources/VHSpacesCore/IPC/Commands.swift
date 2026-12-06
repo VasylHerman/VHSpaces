@@ -1,34 +1,5 @@
 import Foundation
 
-/// A command the `vhspaces` CLI sends to the app. The list drives `vhspaces --help`, and a test
-/// checks that the CLI reference in the docs covers every entry.
-public struct CLICommand: Hashable, Sendable {
-    public var name: String
-    public var usage: String
-    public var summary: String
-
-    public static let all: [CLICommand] = [
-        CLICommand(
-            name: "debug-state", usage: "debug-state",
-            summary: "Print the window manager's state as JSON: tree, windows, frames, settings"),
-        CLICommand(
-            name: "list-windows", usage: "list-windows",
-            summary: "Print every window VHSpaces sees as JSON, and whether it manages it"),
-        CLICommand(
-            name: "ping", usage: "ping",
-            summary: "Check that VHSpaces is running; prints its version"),
-        CLICommand(
-            name: "enable", usage: "enable",
-            summary: "Start managing windows again (like Enabled in the menu)"),
-        CLICommand(
-            name: "disable", usage: "disable",
-            summary: "Stop managing windows and bring every window back on screen"),
-        CLICommand(
-            name: "restore-windows", usage: "restore-windows",
-            summary: "Bring every managed window that is off screen back; prints how many"),
-    ]
-}
-
 /// What `debug-state` reports about the app beyond the tree and windows.
 public struct RuntimeSettings: Hashable, Sendable {
     /// Whether the app has the Accessibility permission.
@@ -66,25 +37,31 @@ public final class CommandHandler {
     }
 
     public func handle(_ request: IPCRequest) -> IPCResponse {
-        guard let command = CLICommand.all.first(where: { $0.name == request.command }) else {
-            return .failure("unknown command '\(request.command)'; run `vhspaces --help`")
+        do throws(CommandError) {
+            return execute(try Command.parse(words: [request.command] + request.args))
+        } catch {
+            return .failure(error.description)
         }
-        guard request.args.isEmpty else {
-            return .failure("\(command.name) takes no arguments; usage: vhspaces \(command.usage)")
+    }
+
+    /// Run a command. The CLI, hotkeys and the menu all end up here.
+    public func execute(_ command: Command) -> IPCResponse {
+        if let issue = command.spec.plannedIn {
+            return .failure("\(command.name) is not available yet; it is planned in #\(issue)")
         }
         do {
-            switch command.name {
-            case "debug-state":
+            switch command {
+            case .debugState:
                 return .success(try JSONValue(encoding: debugState()))
-            case "list-windows":
+            case .listWindows:
                 return .success(try JSONValue(encoding: windowStates()))
-            case "ping":
+            case .ping:
                 return .success(.string("\(VHSpacesInfo.versionLine) (pid \(getpid()))"))
-            case "enable", "disable":
+            case .enable, .disable:
                 guard let control else { return .failure("\(command.name) is not available") }
-                control.setEnabled(command.name == "enable")
+                control.setEnabled(command == .enable)
                 return .success(.string(control.isEnabled ? "enabled" : "disabled"))
-            case "restore-windows":
+            case .restoreWindows:
                 guard let control else { return .failure("\(command.name) is not available") }
                 guard settings.trusted else {
                     return .failure(
@@ -93,12 +70,38 @@ public final class CommandHandler {
                 let result = control.restoreWindows()
                 let failed = result.failures.isEmpty ? "" : ", \(result.failures.count) failed"
                 return .success(.string("restored \(result.moved.count) windows\(failed)"))
+            case .layout(let change):
+                return changeLayout(change)
             default:
                 return .failure("\(command.name) is not implemented")
             }
         } catch {
             return .failure("could not encode the result: \(error)")
         }
+    }
+
+    // MARK: - Window commands
+
+    /// The tiled window the command acts on: the focused one, else the last focused one.
+    private func targetWindow() -> WindowID? {
+        let workspace = reconciler.workspace
+        if let focused = reconciler.system.focusedWindowID(), workspace.contains(focused) {
+            return focused
+        }
+        return reconciler.lastFocused.flatMap { workspace.contains($0) ? $0 : nil }
+    }
+
+    private func changeLayout(_ change: LayoutChange) -> IPCResponse {
+        guard !reconciler.isPaused else {
+            return .failure("VHSpaces is not managing windows right now (disabled or no permission)")
+        }
+        guard let window = targetWindow() else { return .failure("no tiled window has focus") }
+        switch change {
+        case .set(let orientation): reconciler.workspace.setOrientation(orientation, around: window)
+        case .toggle: reconciler.workspace.toggleOrientation(around: window)
+        }
+        reconciler.reconcile()
+        return .success()
     }
 
     // MARK: - State

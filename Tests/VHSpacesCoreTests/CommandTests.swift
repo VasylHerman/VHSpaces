@@ -1,0 +1,124 @@
+import Testing
+import VHSpacesCore
+import VHSpacesTestSupport
+
+/// One value of every command shape.
+let everyCommand: [Command] =
+    Direction.allCases.map(Command.focus) + Direction.allCases.map(Command.move)
+    + Command.workspaces.map(Command.workspace) + Command.workspaces.map(Command.moveNodeToWorkspace)
+    + [
+        .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle), .toggleFloating,
+        .reloadConfig, .enable, .disable, .restoreWindows, .debugState, .listWindows, .ping,
+    ]
+
+@Suite("Command parsing")
+struct CommandTests {
+    @Test("every command survives a round trip through its text", arguments: everyCommand)
+    func roundTrip(command: Command) throws {
+        #expect(try Command.parse(command.description) == command)
+        #expect(try Command.parse(words: command.words) == command)
+    }
+
+    @Test("every spec belongs to a command and every command to a spec")
+    func specsMatchCommands() {
+        #expect(Set(everyCommand.map(\.name)) == Set(CommandSpec.all.map(\.name)))
+        #expect(Set(CommandSpec.all.map(\.name)).count == CommandSpec.all.count, "duplicate names")
+        for command in everyCommand {
+            #expect(command.spec.arguments.count == command.arguments.count, "\(command)")
+            for (argument, value) in zip(command.spec.arguments, command.arguments) {
+                #expect(argument.values.contains(value), "\(command)")
+            }
+        }
+    }
+
+    @Test("extra spaces and tabs are fine")
+    func whitespace() throws {
+        #expect(try Command.parse("  focus \t left ") == .focus(.left))
+    }
+
+    @Test(
+        "mistakes get a helpful message",
+        arguments: [
+            ("", "no command given; run `vhspaces --help` for the list"),
+            ("focsu left", "unknown command 'focsu'; did you mean 'focus'?"),
+            ("debug", "unknown command 'debug'; did you mean 'debug-state'?"),
+            ("Ping", "unknown command 'Ping'; did you mean 'ping'?"),
+            ("xyzzy", "unknown command 'xyzzy'; run `vhspaces --help` for the list"),
+            ("focus", "focus takes 1 argument, got 0; usage: focus <left|right|up|down>"),
+            ("focus left right", "focus takes 1 argument, got 2; usage: focus <left|right|up|down>"),
+            ("ping now", "ping takes no arguments, got 1; usage: ping"),
+            ("focus west", "focus: 'west' is not a valid direction; use left, right, up or down"),
+            ("workspace 10", "workspace: '10' is not a valid workspace; use a number from 1 to 9"),
+            ("workspace 0", "workspace: '0' is not a valid workspace; use a number from 1 to 9"),
+            ("layout stacked", "layout: 'stacked' is not a valid layout; use h, v or toggle"),
+        ])
+    func errors(line: String, message: String) {
+        #expect(throws: (any Error).self) { try Command.parse(line) }
+        do {
+            _ = try Command.parse(line)
+        } catch {
+            #expect(error.description == message)
+        }
+    }
+}
+
+@MainActor
+@Suite("Command execution")
+struct CommandExecutionTests {
+    private func setUp() -> (FakeWindowSystem, CommandHandler, [WindowID]) {
+        let fake = FakeWindowSystem(screen: Rect(x: 0, y: 25, width: 1200, height: 800))
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        let handler = CommandHandler(
+            reconciler: reconciler, settings: RuntimeSettings(trusted: true, allowlist: [], dryRun: false))
+        let ids = (0..<2).map { _ in fake.openWindow(app: .terminal) }
+        reconciler.start()
+        fake.userFocus(ids[1])
+        fake.deliverEvents()
+        reconciler.reconcileIfNeeded()
+        return (fake, handler, ids)
+    }
+
+    @Test("layout v stacks the windows, layout toggle puts them side by side again")
+    func layout() {
+        let (fake, handler, ids) = setUp()
+        #expect(handler.handle(IPCRequest(command: "layout", args: ["v"])) == .success())
+        #expect(handler.reconciler.workspace.notation == "v[\(ids[0].rawValue) \(ids[1].rawValue)]")
+        #expect(
+            fake.windows().first { $0.id == ids[0] }?.frame == Rect(x: 0, y: 25, width: 1200, height: 400))
+        #expect(handler.handle(IPCRequest(command: "layout", args: ["toggle"])).ok)
+        #expect(handler.reconciler.workspace.notation.hasPrefix("h["))
+        #expect(fake.windows().first { $0.id == ids[0] }?.frame == Rect(x: 0, y: 25, width: 600, height: 800))
+    }
+
+    @Test("layout needs a tiled window with focus and VHSpaces managing")
+    func layoutRefused() {
+        let (fake, handler, _) = setUp()
+        handler.reconciler.pause()
+        #expect(
+            handler.handle(IPCRequest(command: "layout", args: ["v"])).error?.contains("not managing") == true
+        )
+        _ = handler.reconciler.resume()
+        let empty = CommandHandler(
+            reconciler: Reconciler(system: FakeWindowSystem(), workspace: Workspace(name: "1")),
+            settings: RuntimeSettings(trusted: true, allowlist: [], dryRun: false))
+        #expect(empty.handle(IPCRequest(command: "layout", args: ["v"])).error == "no tiled window has focus")
+        _ = fake
+    }
+
+    @Test("planned commands say which issue brings them")
+    func planned() {
+        let (_, handler, _) = setUp()
+        #expect(
+            handler.handle(IPCRequest(command: "focus", args: ["left"])).error
+                == "focus is not available yet; it is planned in #12")
+        #expect(handler.handle(IPCRequest(command: "toggle-floating")).error?.hasSuffix("#39") == true)
+    }
+
+    @Test("parse errors come back as failures")
+    func parseErrors() {
+        let (_, handler, _) = setUp()
+        #expect(
+            handler.handle(IPCRequest(command: "focus", args: ["west"])).error
+                == "focus: 'west' is not a valid direction; use left, right, up or down")
+    }
+}

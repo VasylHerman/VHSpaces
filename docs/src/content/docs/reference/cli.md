@@ -25,19 +25,20 @@ vhspaces <command> [args]
 
 JSON answers are indented with sorted keys, ready for [`jq`](https://jqlang.org).
 
+The full list, with what each command does and which ones are still planned, is in
+[Commands](../commands/). The most useful from Terminal:
+
 | Command | What it does |
 | --- | --- |
-| `vhspaces debug-state` | Prints the window manager's state as JSON: the tree of each workspace, every window and the frame the layout gives it, the focused window, and the settings (Accessibility permission, allowlist, dry run, gaps). |
-| `vhspaces list-windows` | Prints every window VHSpaces sees as JSON, with `managed: true` for the windows it tiles. |
-| `vhspaces ping` | Checks that VHSpaces is running and prints its version. |
-| `vhspaces enable` | Starts managing windows again, like **Enabled** in the menu. |
-| `vhspaces disable` | Stops managing windows and brings every window back on screen. VHSpaces keeps running. |
-| `vhspaces restore-windows` | Brings every managed window that is off screen back and prints how many. |
-| `vhspaces --version` | Prints the version of the CLI itself. |
-| `vhspaces --help` | Lists the commands. |
+| `vhspaces debug-state` | The window manager's state as JSON: tree, windows and their frames, focus, settings. |
+| `vhspaces list-windows` | Every window VHSpaces sees, with `managed: true` for the windows it tiles. |
+| `vhspaces layout toggle` | Switch the focused window and its siblings between side by side and stacked. |
+| `vhspaces disable` / `enable` | Stop and start managing windows. |
+| `vhspaces --version` | The version of the CLI itself. |
+| `vhspaces --help` | Every command, with a short description. |
 
-Commands that move focus and windows come with the command set
-([#11](https://github.com/VasylHerman/VHSpaces/issues/11)).
+A command with a typo or a wrong argument is refused with a hint, even when VHSpaces is not
+running.
 
 ### Examples
 
@@ -57,8 +58,8 @@ vhspaces list-windows | jq '.[] | select(.managed and .frame != .target) | .id'
 | Code | Meaning |
 | --- | --- |
 | `0` | Done. |
-| `1` | VHSpaces refused the command, for example an unknown command. The reason is printed. |
-| `64` | Wrong usage of the CLI itself. |
+| `1` | VHSpaces refused the command, for example a planned one or `layout` with no window focused. The reason is printed. |
+| `64` | Wrong usage: an unknown command, wrong arguments or an unknown option. |
 | `69` | VHSpaces is not running. |
 | `74` | Any other communication error. |
 

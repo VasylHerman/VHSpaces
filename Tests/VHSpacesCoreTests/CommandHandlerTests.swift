@@ -118,20 +118,6 @@ struct CommandHandlerTests {
         #expect(
             handler.handle(IPCRequest(command: "ping", args: ["x"])).error?.contains("no arguments") == true)
     }
-
-    @Test("the CLI reference covers every command, in English and Ukrainian")
-    func docsCoverCommands() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        for page in ["reference/cli.md", "uk/reference/cli.md"] {
-            let url = root.appendingPathComponent("docs/src/content/docs/\(page)")
-            let text = try String(contentsOf: url, encoding: .utf8)
-            for command in CLICommand.all {
-                #expect(
-                    text.contains("vhspaces \(command.name)"), "\(page) does not document \(command.name)")
-            }
-        }
-    }
 }
 
 @MainActor

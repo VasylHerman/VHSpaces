@@ -1,0 +1,183 @@
+// The description of every command: syntax, summary in English and Ukrainian, and whether it
+// works yet. It drives the parser, its error messages, `vhspaces --help` and the generated
+// Commands reference (docs/src/content/docs/reference/commands.md and its uk/ twin).
+
+/// Text in every language of the docs. The app itself is English only.
+public struct Localized: Hashable, Sendable {
+    public var en: String
+    public var uk: String
+
+    public init(en: String, uk: String) {
+        self.en = en
+        self.uk = uk
+    }
+}
+
+public struct ArgumentSpec: Hashable, Sendable {
+    public var name: String
+    public var values: [String]
+    /// Short forms for long lists of numbers: `1-9` in the usage, `a number from 1 to 9`.
+    public var range: ClosedRange<Int>?
+
+    public init(name: String, values: [String], range: ClosedRange<Int>? = nil) {
+        self.name = name
+        self.values = values
+        self.range = range
+    }
+
+    /// `left|right|up|down`, or `1-9`
+    public var placeholder: String {
+        if let range { return "\(range.lowerBound)-\(range.upperBound)" }
+        return values.joined(separator: "|")
+    }
+
+    /// `left, right, up or down`, or `a number from 1 to 9`
+    public var choices: String {
+        if let range { return "a number from \(range.lowerBound) to \(range.upperBound)" }
+        guard values.count > 1, let last = values.last else { return values.first ?? "" }
+        return values.dropLast().joined(separator: ", ") + " or " + last
+    }
+
+    static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
+    static let workspace = ArgumentSpec(
+        name: "workspace", values: Command.workspaces.map(String.init), range: Command.workspaces)
+    static let layout = ArgumentSpec(name: "layout", values: ["h", "v", "toggle"])
+}
+
+public struct CommandSpec: Hashable, Sendable {
+    public var name: String
+    public var arguments: [ArgumentSpec]
+    public var summary: Localized
+    /// The issue that implements it, while it is planned; nil when it works.
+    public var plannedIn: Int?
+
+    public init(name: String, arguments: [ArgumentSpec], summary: Localized, plannedIn: Int? = nil) {
+        self.name = name
+        self.arguments = arguments
+        self.summary = summary
+        self.plannedIn = plannedIn
+    }
+
+    /// `focus <left|right|up|down>`
+    public var usage: String {
+        ([name] + arguments.map { "<\($0.placeholder)>" }).joined(separator: " ")
+    }
+
+    public static let all: [CommandSpec] = [
+        CommandSpec(
+            name: "focus", arguments: [.direction],
+            summary: Localized(
+                en: "Focus the nearest window in that direction.",
+                uk: "Переводить фокус на найближче вікно в цьому напрямку."),
+            plannedIn: 12),
+        CommandSpec(
+            name: "move", arguments: [.direction],
+            summary: Localized(
+                en:
+                    "Move the focused window in that direction: swap it with its neighbour, or move it out of its container.",
+                uk:
+                    "Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім або виносить із контейнера."
+            ),
+            plannedIn: 12),
+        CommandSpec(
+            name: "workspace", arguments: [.workspace],
+            summary: Localized(
+                en: "Switch to that workspace.",
+                uk: "Перемикає на цей робочий простір."),
+            plannedIn: 14),
+        CommandSpec(
+            name: "move-node-to-workspace", arguments: [.workspace],
+            summary: Localized(
+                en: "Send the focused window to that workspace.",
+                uk: "Надсилає вікно у фокусі на цей робочий простір."),
+            plannedIn: 14),
+        CommandSpec(
+            name: "layout", arguments: [.layout],
+            summary: Localized(
+                en:
+                    "Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`).",
+                uk:
+                    "Розкладає вікно у фокусі та його сусідів поруч (`h`), одне над одним (`v`) або перемикає між цими варіантами (`toggle`)."
+            )
+        ),
+        CommandSpec(
+            name: "toggle-floating", arguments: [],
+            summary: Localized(
+                en: "Take the focused window out of the tiling, or put it back.",
+                uk: "Виймає вікно у фокусі з розкладки або повертає його назад."),
+            plannedIn: 39),
+        CommandSpec(
+            name: "reload-config", arguments: [],
+            summary: Localized(
+                en: "Read the config file again.",
+                uk: "Заново читає файл налаштувань."),
+            plannedIn: 15),
+        CommandSpec(
+            name: "enable", arguments: [],
+            summary: Localized(
+                en: "Start managing windows again, like **Enabled** in the menu.",
+                uk: "Знову вмикає керування вікнами, як пункт **Enabled** у меню.")),
+        CommandSpec(
+            name: "disable", arguments: [],
+            summary: Localized(
+                en: "Stop managing windows and bring every window back on screen. VHSpaces keeps running.",
+                uk: "Вимикає керування вікнами й повертає всі вікна на екран. VHSpaces продовжує працювати.")),
+        CommandSpec(
+            name: "restore-windows", arguments: [],
+            summary: Localized(
+                en: "Bring every managed window that is off screen back.",
+                uk: "Повертає на екран усі керовані вікна, що опинилися за його межами.")),
+        CommandSpec(
+            name: "debug-state", arguments: [],
+            summary: Localized(
+                en:
+                    "Print the window manager's state as JSON: tree, windows and their frames, focus, settings.",
+                uk:
+                    "Виводить стан віконного менеджера у JSON: дерево, вікна та їхні рамки, фокус, налаштування."
+            )),
+        CommandSpec(
+            name: "list-windows", arguments: [],
+            summary: Localized(
+                en:
+                    "Print every window VHSpaces sees as JSON, with `managed: true` for the windows it tiles.",
+                uk:
+                    "Виводить у JSON усі вікна, які бачить VHSpaces; у тих, які він розкладає, `managed: true`."
+            )),
+        CommandSpec(
+            name: "ping", arguments: [],
+            summary: Localized(
+                en: "Check that VHSpaces is running and print its version.",
+                uk: "Перевіряє, що VHSpaces запущено, і виводить його версію.")),
+    ]
+
+    public static func named(_ name: String) -> CommandSpec? {
+        all.first { $0.name == name }
+    }
+
+    /// The command name closest to a mistyped one, if any is close enough to be a typo.
+    static func closestName(to word: String) -> String? {
+        let scored = all.map { ($0.name, editDistance(word.lowercased(), $0.name)) }
+        guard let best = scored.min(by: { $0.1 < $1.1 }) else { return nil }
+        let prefix = all.first { $0.name.hasPrefix(word.lowercased()) && word.count >= 3 }
+        if let prefix { return prefix.name }
+        return best.1 <= max(2, word.count / 3) ? best.0 : nil
+    }
+
+    /// Levenshtein distance.
+    static func editDistance(_ a: String, _ b: String) -> Int {
+        let a = Array(a)
+        let b = Array(b)
+        guard !a.isEmpty else { return b.count }
+        guard !b.isEmpty else { return a.count }
+        var previous = Array(0...b.count)
+        for i in 1...a.count {
+            var current = [i] + Array(repeating: 0, count: b.count)
+            for j in 1...b.count {
+                let cost = a[i - 1] == b[j - 1] ? 0 : 1
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            }
+            previous = current
+        }
+        return previous[b.count]
+    }
+}
