@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.4.0] - 2026-12-06
+
+### Features
+
+- **core:** [#12](https://github.com/VasylHerman/VHSpaces/issues/12) add directional focus and move
+- **app:** [#13](https://github.com/VasylHerman/VHSpaces/issues/13) add global keybindings with i3-style defaults
+
 ## [0.3.0] - 2026-12-06
 
 ### Features
