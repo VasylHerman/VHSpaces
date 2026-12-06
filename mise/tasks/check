@@ -10,9 +10,9 @@ mise run build
 step "format lint"
 swift format lint --strict --recursive --parallel Package.swift Sources Tests
 
-step "VHSpacesCore stays pure (no AppKit / ApplicationServices / Carbon)"
-if grep -rnE '^\s*(@testable\s+)?import\s+(AppKit|Cocoa|ApplicationServices|Carbon)\b' Sources/VHSpacesCore; then
-    echo "error: VHSpacesCore must only depend on Foundation; move this code to VHSpacesApp" >&2
+step "VHSpacesCore and VHSpacesTestSupport stay pure (no AppKit / ApplicationServices / Carbon)"
+if grep -rnE '^\s*(@testable\s+)?import\s+(AppKit|Cocoa|ApplicationServices|Carbon)\b' Sources/VHSpacesCore Sources/VHSpacesTestSupport; then
+    echo "error: Core and TestSupport must only depend on Foundation; move this code to VHSpacesApp" >&2
     exit 1
 fi
 echo "ok"

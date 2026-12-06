@@ -34,9 +34,15 @@ let package = Package(
             dependencies: ["VHSpacesCore"],
             swiftSettings: strictSettings
         ),
+        // Test doubles shared by test targets: FakeWindowSystem. Foundation only, like Core.
+        .target(
+            name: "VHSpacesTestSupport",
+            dependencies: ["VHSpacesCore"],
+            swiftSettings: strictSettings
+        ),
         .testTarget(
             name: "VHSpacesCoreTests",
-            dependencies: ["VHSpacesCore"],
+            dependencies: ["VHSpacesCore", "VHSpacesTestSupport"],
             swiftSettings: strictSettings
         ),
     ]
