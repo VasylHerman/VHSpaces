@@ -268,3 +268,30 @@ extension Harness {
         return reconciler.reconcile()
     }
 }
+
+@MainActor
+@Suite("Reconciler pause")
+struct ReconcilerPauseTests {
+    @Test("paused: events are ignored and nothing is written; resume catches up")
+    func pauseResume() {
+        let fake = FakeWindowSystem(screen: Rect(x: 0, y: 25, width: 1200, height: 800))
+        let workspace = Workspace(name: "1")
+        let reconciler = Reconciler(system: fake, workspace: workspace)
+        let a = fake.openWindow(app: .terminal)
+        reconciler.start()
+        reconciler.pause()
+        fake.clearFrameWrites()
+        let b = fake.openWindow(app: .safari)
+        fake.userSetFrame(Rect(x: 10, y: 30, width: 300, height: 300), of: a)
+        fake.deliverEvents()
+        #expect(!reconciler.needsReconcile)
+        #expect(reconciler.reconcile().isEmpty)
+        #expect(fake.frameWrites.isEmpty)
+        #expect(workspace.windowIDs == [a])
+
+        let result = reconciler.resume()
+        #expect(result.added == [b])
+        #expect(workspace.windowIDs == [a, b])
+        #expect(fake.windows().first { $0.id == a }?.frame == Rect(x: 0, y: 25, width: 600, height: 800))
+    }
+}

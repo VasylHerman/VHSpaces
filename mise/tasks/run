@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 #MISE description="Bundle, install and (re)start VHSpaces from ~/Applications"
+# Forwards VHSPACES_ALLOW as --allow. Without it VHSpaces manages every app's windows: do that on
+# the test Mac, not on a Mac where another window manager runs.
 set -euo pipefail
 mise run kill
 mise run install
-open "$HOME/Applications/VHSpaces.app"
+args=()
+if [[ -n "${VHSPACES_ALLOW:-}" ]]; then
+    args=(--args --allow "$VHSPACES_ALLOW")
+    echo "managing only: $VHSPACES_ALLOW"
+else
+    echo "warning: VHSPACES_ALLOW is not set, VHSpaces manages every app's windows" >&2
+fi
+open "$HOME/Applications/VHSpaces.app" "${args[@]}"
 echo "started VHSpaces; logs: mise run logs"

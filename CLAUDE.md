@@ -13,12 +13,14 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `~/Applications/VHSpaces.app`; the dev certificate keeps the Accessibility permission
 - `mise run remote:deploy` / `remote:logs` – build here, run on the test Mac
   (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
-- The window manager runs with
-  `open -n ~/Applications/VHSpaces.app --args --run --allow com.apple.TextEdit [--dry-run]`.
-  Inspect it with the CLI in the bundle, also over SSH:
+- `open ~/Applications/VHSpaces.app` is the menu bar app and manages **every** app's windows: only
+  on the test Mac. Limit it with `--args --allow com.apple.TextEdit [--dry-run]` (or
+  `VHSPACES_ALLOW` for `mise run run`). Inspect it with the CLI in the bundle, also over SSH:
   `~/Applications/VHSpaces.app/Contents/Resources/bin/vhspaces debug-state | jq .`
-  (`list-windows`, `ping`). Each reconcile logs `latency=…ms` (event → frames written); keep it
-  under 100 ms. Test with TextEdit documents.
+  (`list-windows`, `enable`, `disable`, `restore-windows`). Each reconcile logs `latency=…ms`
+  (event → frames written); keep it under 100 ms. Test with TextEdit documents.
+- Test the missing-permission state with an ad-hoc signed copy (`codesign --force --deep -s -`)
+  started with `--args --no-prompt`, so it adds no entry to System Settings.
 - Dev modes act like the user: `--close-window <id>`, `--minimize-window <id>`,
   `--move-window <id> <x> <y>` (e.g. park it off screen), `--press-panic-hotkey`.
   `--restore-windows --allow …` brings off-screen windows back (what a crash turns into).

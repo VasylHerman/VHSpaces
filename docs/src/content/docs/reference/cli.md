@@ -29,6 +29,9 @@ JSON answers are indented with sorted keys, ready for [`jq`](https://jqlang.org)
 | `vhspaces debug-state` | Prints the window manager's state as JSON: the tree of each workspace, every window and the frame the layout gives it, the focused window, and the settings (Accessibility permission, allowlist, dry run, gaps). |
 | `vhspaces list-windows` | Prints every window VHSpaces sees as JSON, with `managed: true` for the windows it tiles. |
 | `vhspaces ping` | Checks that VHSpaces is running and prints its version. |
+| `vhspaces enable` | Starts managing windows again, like **Enabled** in the menu. |
+| `vhspaces disable` | Stops managing windows and brings every window back on screen. VHSpaces keeps running. |
+| `vhspaces restore-windows` | Brings every managed window that is off screen back and prints how many. |
 | `vhspaces --version` | Prints the version of the CLI itself. |
 | `vhspaces --help` | Lists the commands. |
 

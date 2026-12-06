@@ -91,6 +91,26 @@ struct CommandHandlerTests {
         #expect(text.hasPrefix(VHSpacesInfo.versionLine))
     }
 
+    @Test("enable, disable and restore-windows go to the app")
+    func control() {
+        let (fake, handler) = makeHandler()
+        let control = FakeControl()
+        #expect(handler.handle(IPCRequest(command: "disable")).error?.contains("not available") == true)
+        handler.control = control
+        #expect(handler.handle(IPCRequest(command: "disable")).result == .string("disabled"))
+        #expect(!control.isEnabled)
+        #expect(!handler.debugState().enabled && !handler.debugState().managing)
+        #expect(handler.handle(IPCRequest(command: "enable")).result == .string("enabled"))
+        #expect(handler.debugState().managing)
+        #expect(
+            handler.handle(IPCRequest(command: "restore-windows")).result == .string("restored 2 windows"))
+        handler.settings.trusted = false
+        #expect(handler.debugState().enabled && !handler.debugState().managing)
+        #expect(
+            handler.handle(IPCRequest(command: "restore-windows")).error?.contains("Accessibility") == true)
+        _ = fake
+    }
+
     @Test("unknown commands and unexpected arguments are refused")
     func errors() {
         let (_, handler) = makeHandler()
@@ -111,5 +131,16 @@ struct CommandHandlerTests {
                     text.contains("vhspaces \(command.name)"), "\(page) does not document \(command.name)")
             }
         }
+    }
+}
+
+@MainActor
+private final class FakeControl: AppControl {
+    var isEnabled = true
+    func setEnabled(_ enabled: Bool) { isEnabled = enabled }
+    func restoreWindows() -> RescueResult {
+        var result = RescueResult()
+        result.moved = [WindowID(1): .zero, WindowID(2): .zero]
+        return result
     }
 }

@@ -1,0 +1,102 @@
+import AppKit
+import VHSpacesCore
+
+/// The menu bar item: the current workspace number, and a menu to enable or disable VHSpaces,
+/// restore windows, fix the Accessibility permission and quit.
+@MainActor
+final class StatusMenu: NSObject, NSMenuDelegate {
+    private unowned let controller: AppController
+    private var item: NSStatusItem?
+    private let menu = NSMenu()
+
+    /// Privacy & Security → Accessibility in System Settings.
+    static let accessibilitySettings = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+
+    init(controller: AppController) {
+        self.controller = controller
+    }
+
+    func install() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.toolTip = "VHSpaces"
+        menu.delegate = self
+        item.menu = menu
+        self.item = item
+        update()
+    }
+
+    /// Refresh the menu bar title; the menu itself is rebuilt each time it opens.
+    func update() {
+        guard let button = item?.button else { return }
+        if !controller.isTrusted {
+            button.title = ""
+            button.image = NSImage(
+                systemSymbolName: "exclamationmark.triangle",
+                accessibilityDescription: "VHSpaces needs permission")
+        } else {
+            button.image = nil
+            button.title = controller.workspaceName
+            button.appearsDisabled = !controller.isEnabled
+        }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        if !controller.isTrusted {
+            menu.addItem(disabled("VHSpaces needs the Accessibility permission"))
+            menu.addItem(disabled("to move and resize windows."))
+            menu.addItem(action("Open Accessibility Settings…", #selector(openSettings)))
+            menu.addItem(.separator())
+        } else {
+            menu.addItem(disabled("Workspace \(controller.workspaceName)"))
+            menu.addItem(.separator())
+        }
+        let enabled = action("Enabled", #selector(toggleEnabled))
+        enabled.state = controller.isEnabled ? .on : .off
+        menu.addItem(enabled)
+        let restore = action("Restore All Windows", #selector(restoreWindows))
+        restore.isEnabled = controller.isTrusted
+        menu.addItem(restore)
+        if !controller.allowlist.isEmpty {
+            menu.addItem(disabled("Only managing: \(controller.allowlist.joined(separator: ", "))"))
+        }
+        menu.addItem(.separator())
+        menu.addItem(disabled(VHSpacesInfo.versionLine))
+        menu.addItem(action("Quit VHSpaces", #selector(quit), key: "q"))
+    }
+
+    // MARK: - Actions
+
+    @objc private func toggleEnabled() {
+        controller.setEnabled(!controller.isEnabled)
+    }
+
+    @objc private func restoreWindows() {
+        _ = controller.restoreWindows()
+    }
+
+    @objc private func openSettings() {
+        if let url = Self.accessibilitySettings {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func quit() {
+        NSApplication.shared.terminate(nil)
+    }
+
+    // MARK: - Items
+
+    private func action(_ title: String, _ selector: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
+    private func disabled(_ title: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }
+}
