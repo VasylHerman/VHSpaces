@@ -79,7 +79,45 @@ current workspace. Its menu has:
 The same actions are available from the [command line](../../reference/cli/):
 `vhspaces enable`, `vhspaces disable`, `vhspaces restore-windows`.
 
-## Update and uninstall
+## Update
 
-- Homebrew: `brew upgrade --cask vhspaces`, `brew uninstall --cask vhspaces`
-- Manual install: see [Uninstall](../../troubleshooting/#uninstall).
+Your settings and the Accessibility permission stay: every release is signed with the same
+certificate.
+
+**With Homebrew:**
+
+```sh
+brew upgrade --cask vhspaces
+```
+
+It quits VHSpaces first, which brings every window back on screen. Then start VHSpaces again
+from Applications.
+
+**Downloaded:**
+
+1. Quit VHSpaces from the menu bar. Every window comes back on screen.
+2. Download the new `VHSpaces-<version>.zip` from the
+   [latest release](https://github.com/VasylHerman/VHSpaces/releases/latest), unzip it and drag
+   **VHSpaces** into **Applications**, replacing the old one.
+3. Start VHSpaces. If macOS says it cannot verify the app, allow it as on the
+   [first launch](#first-launch-apple-could-not-verify-vhspaces).
+
+The menu shows the version you run, and `vhspaces ping` prints it.
+
+## Uninstall
+
+**With Homebrew:**
+
+```sh
+brew uninstall --cask vhspaces          # the app and the vhspaces command
+brew uninstall --cask --zap vhspaces    # also the config folder ~/.config/vhspaces
+```
+
+**Downloaded:**
+
+1. Quit VHSpaces from the menu bar. Every window comes back on screen.
+2. Move **VHSpaces** from Applications to the Bin.
+3. If you made a config file, delete the folder `~/.config/vhspaces`.
+
+Either way, macOS keeps VHSpaces in the Accessibility list: remove it in System Settings →
+Privacy & Security → Accessibility with the **−** button.

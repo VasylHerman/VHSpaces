@@ -51,7 +51,4 @@ window really is. Window titles are included, so remove any you do not want to s
 
 ## Uninstall
 
-1. Quit VHSpaces from the menu bar.
-2. Delete `VHSpaces.app`.
-3. Delete the config folder `~/.config/vhspaces`.
-4. Remove VHSpaces from System Settings → Privacy & Security → Accessibility.
+See [Uninstall](../getting-started/installation/#uninstall) on the Installation page.
