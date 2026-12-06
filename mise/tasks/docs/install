@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Install the docs site dependencies (skipped when up to date)"
+#MISE sources=["docs/package.json", "docs/package-lock.json"]
+#MISE outputs=["docs/node_modules/.package-lock.json"]
+set -euo pipefail
+cd docs
+npm ci --no-fund --no-audit

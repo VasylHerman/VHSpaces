@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+#MISE description="Build the docs and publish them to GitHub Pages (gh-pages branch)"
+#USAGE flag "--dry-run" help="Build and create the commit, but do not push"
+set -euo pipefail
+
+dry_run="${usage_dry_run:-false}"
+repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+
+# Publish only committed docs, so the site always matches a commit.
+if [[ -n "$(git status --porcelain -- docs mise.toml)" ]]; then
+    echo "error: docs/ has uncommitted changes; commit them first" >&2
+    exit 1
+fi
+src="$(git rev-parse --short HEAD)"
+branch="$(git rev-parse --abbrev-ref HEAD)"
+[[ "$branch" == "main" ]] || echo "note: publishing from branch '$branch', not main"
+
+mise run docs:build
+touch docs/dist/.nojekyll  # let GitHub Pages serve Astro's _astro/ folder
+
+# Build the gh-pages commit with plumbing: no checkout, the working tree is untouched.
+git fetch -q origin gh-pages 2>/dev/null || true
+parent=()
+if git rev-parse -q --verify origin/gh-pages >/dev/null; then
+    parent=(-p origin/gh-pages)
+fi
+index="$(mktemp)"
+trap 'rm -f "$index"' EXIT
+rm -f "$index"
+tree="$(GIT_INDEX_FILE="$index" git --work-tree=docs/dist add -A . && GIT_INDEX_FILE="$index" git write-tree)"
+commit="$(git commit-tree "$tree" "${parent[@]}" -m "docs: publish from ${src} (${branch})")"
+
+if [[ "$dry_run" == "true" ]]; then
+    echo "dry run: built commit ${commit:0:7} for gh-pages, not pushed"
+    exit 0
+fi
+git push -q origin "${commit}:refs/heads/gh-pages"
+
+# Turn on GitHub Pages for the gh-pages branch the first time.
+if ! gh api "repos/$repo/pages" --silent 2>/dev/null; then
+    gh api --silent -X POST "repos/$repo/pages" -f "source[branch]=gh-pages" -f "source[path]=/"
+    echo "enabled GitHub Pages for $repo (gh-pages branch)"
+fi
+echo "published ${commit:0:7} → $(gh api "repos/$repo/pages" -q .html_url)"

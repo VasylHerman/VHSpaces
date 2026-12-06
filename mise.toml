@@ -1,0 +1,3 @@
+# Tools pinned for this repo. Swift comes from Apple's Command Line Tools, not from mise.
+[tools]
+node = "26"  # docs site (Astro Starlight)

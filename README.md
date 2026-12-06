@@ -2,6 +2,8 @@
 
 An i3-style tiling window manager for macOS.
 
+📖 **Documentation: https://vasylherman.github.io/VHSpaces/**
+
 - Windows tile automatically in horizontal and vertical splits; nothing overlaps
 - Keyboard first: move focus and windows with `alt-h/j/k/l`
 - Virtual workspaces 1–9 that switch instantly, without the macOS Spaces animation
@@ -26,6 +28,7 @@ mise run build      # build
 mise run test       # unit tests
 mise run check      # build + format lint + tests: the gate for every change
 mise run format     # format the sources
+mise run docs:dev   # preview the docs site at http://localhost:4321/VHSpaces/
 ```
 
 ## Using it
