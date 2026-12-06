@@ -2,6 +2,18 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.3.0] - 2026-12-06
+
+### Features
+
+- **core:** [#11](https://github.com/VasylHerman/VHSpaces/issues/11) add command model, parser and layout command
+
+### Fixes
+
+- **docs:** [#22](https://github.com/VasylHerman/VHSpaces/issues/22) add the brew trust step to the homebrew install
+- **app:** [#4](https://github.com/VasylHerman/VHSpaces/issues/4) grey out restore without permission, add screenshot dev tools
+- **app:** [#4](https://github.com/VasylHerman/VHSpaces/issues/4) remove test hooks from the app
+
 ## [0.2.0] - 2026-12-06
 
 ### Features
