@@ -88,20 +88,33 @@ final class AccessibilityWindowSystem: WindowSystem {
     @discardableResult
     func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect {
         let element = try windowElement(window)
-        // Size, position, size: some apps clamp a new size against the old position (or the
-        // other way round), so setting the size again after moving lands on the requested frame.
         let size = CGSize(width: frame.width, height: frame.height)
         let origin = CGPoint(x: frame.minX, y: frame.minY)
-        _ = element.setSize(size)
-        let moved = element.setPoint(origin)
-        let resized = element.setSize(size)
-        try check(moved, window, "set position")
-        try check(resized, window, "set size")
+        // Every call waits for the app, so set only what changes: hiding and showing workspaces
+        // only moves windows. When both change: size, position, size, because some apps clamp a
+        // new size against the old position (or the other way round), and setting the size again
+        // after moving lands on the requested frame.
+        let current = element.point.flatMap { point in element.size.map { (point, $0) } }
+        let sameSize = current.map {
+            Self.isClose($0.1.width, size.width) && Self.isClose($0.1.height, size.height)
+        }
+        let samePoint = current.map { Self.isClose($0.0.x, origin.x) && Self.isClose($0.0.y, origin.y) }
+        if sameSize != true {
+            _ = element.setSize(size)
+        }
+        if samePoint != true {
+            try check(element.setPoint(origin), window, "set position")
+        }
+        if sameSize != true {
+            try check(element.setSize(size), window, "set size")
+        }
         guard let point = element.point, let actual = element.size else {
             throw .operationFailed(window, reason: "could not read the frame back")
         }
         return Rect(x: point.x, y: point.y, width: actual.width, height: actual.height)
     }
+
+    private static func isClose(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.5 }
 
     func focus(_ window: WindowID) throws(WindowSystemError) {
         let element = try windowElement(window)

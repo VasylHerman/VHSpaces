@@ -33,8 +33,9 @@ of macOS Spaces, so switching has no animation and takes a fraction of a second.
 ## Where hidden windows go
 
 macOS cannot hide a single window of an app, so VHSpaces moves the windows of other workspaces
-to the bottom-right corner of the screen, with a single point left on screen. They keep running
-as usual.
+to a bottom corner of the main display, with a single point left on screen: the bottom-right
+one, or the bottom-left one when another display is to the right, so the windows never move to
+another display. They keep running as usual.
 
 Whenever VHSpaces stops managing windows, it brings every one of them back on screen: when you
 turn it off (**Enabled** in the menu), quit it, press the panic key `ctrl-alt-cmd-escape`, or when

@@ -9,8 +9,8 @@ A window you cannot see is most likely on another [workspace](../guides/workspac
 app in the Dock, or switch to it with `cmd-tab`, and VHSpaces shows that workspace.
 `vhspaces debug-state` says which workspace each window is on.
 
-Windows of hidden workspaces wait in the bottom-right corner of the screen, with a single point
-showing. VHSpaces brings every window it manages back on screen whenever it stops managing them:
+Windows of hidden workspaces wait in a bottom corner of the main display, with a single point
+showing: the bottom-right one, or the bottom-left one when another display is to the right. VHSpaces brings every window it manages back on screen whenever it stops managing them:
 
 - when you turn it off: **Enabled** in the menu, or `vhspaces disable`
 - when you quit it, or it is stopped with `kill` (SIGTERM, SIGINT or SIGHUP)

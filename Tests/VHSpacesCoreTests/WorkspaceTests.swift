@@ -215,4 +215,28 @@ struct WorkspaceTests {
             #expect(Parking.isParked(parked, on: screens))
         }
     }
+
+    @Test("parked windows stay off other displays: right of the main one, at its bottom-left corner")
+    func parkingAvoidsOtherDisplays() {
+        let main = Rect(x: 0, y: 28, width: 1496, height: 856)
+        let right = Rect(x: 1496, y: -113, width: 1920, height: 1055)
+        let left = Rect(x: -1920, y: 0, width: 1920, height: 1080)
+        let size = Size(width: 800, height: 600)
+
+        let alone = Parking.frame(for: size, on: [main])
+        #expect(alone.origin == Point(x: 1495, y: 883))
+
+        let withRight = Parking.frame(for: size, on: [main, right])
+        #expect(withRight.origin == Point(x: -799, y: 883))
+        #expect(!withRight.intersects(right))
+
+        let withLeft = Parking.frame(for: size, on: [main, left])
+        #expect(withLeft.origin == Point(x: 1495, y: 883))
+
+        // Displays on both sides: no corner of the main one is free, so the next display's.
+        let both = Parking.frame(for: size, on: [main, right, left])
+        #expect(both.origin == Point(x: 3415, y: 941))
+        #expect(![main, left].contains { both.intersects($0) })
+        #expect(!WindowRescue.isReachable(both, on: [main, right, left]))
+    }
 }
