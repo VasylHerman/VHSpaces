@@ -26,6 +26,8 @@ public struct ReconcileResult: Hashable, Sendable {
     public var latency: Duration?
     /// How long the reconcile itself took.
     public var duration: Duration = .zero
+    /// How much of it went to listing the windows.
+    public var listing: Duration = .zero
 
     public var isEmpty: Bool {
         added.isEmpty && removed.isEmpty && writes.isEmpty && failures.isEmpty && switchedTo == nil
@@ -164,6 +166,7 @@ public final class Reconciler {
         var result = ReconcileResult()
 
         let all = system.windows()
+        result.listing = start.duration(to: clock.now)
         let hung = system.unresponsiveApps
         let managed = all.filter { $0.isTileable && shouldManage($0) }
         let current = Dictionary(managed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

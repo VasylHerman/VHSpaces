@@ -360,11 +360,12 @@ final class AppController: AppControl {
         }
         let latency = result.latency.map { String(format: "%.1f", ms($0)) } ?? "-"
         let took = String(format: "%.1f", ms(result.duration))
+        let listing = String(format: "%.1f", ms(result.listing))
         if result.switchedTo != nil {
             menu.update()
         }
         logger.notice(
-            "reconcile #\(self.reconciler.reconcileCount): workspace \(self.reconciler.workspace.name, privacy: .public) \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms"
+            "reconcile #\(self.reconciler.reconcileCount): workspace \(self.reconciler.workspace.name, privacy: .public) \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms listing=\(listing, privacy: .public)ms"
         )
     }
 
