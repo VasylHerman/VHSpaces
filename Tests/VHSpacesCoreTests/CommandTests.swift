@@ -119,12 +119,9 @@ struct CommandExecutionTests {
             fake.windows().first { $0.id == ids[0] }?.frame == Rect(x: 600, y: 25, width: 600, height: 800))
     }
 
-    @Test("planned commands say which issue brings them")
-    func planned() {
-        let (_, handler, _) = setUp()
-        #expect(
-            handler.handle(IPCRequest(command: "reload-config")).error
-                == "reload-config is not available yet; it is planned in #15")
+    @Test("every command works: none is planned any more")
+    func nothingPlanned() {
+        #expect(CommandSpec.all.allSatisfy { $0.plannedIn == nil })
     }
 
     @Test("parse errors come back as failures")

@@ -24,6 +24,24 @@ public protocol AppControl: AnyObject {
     func restoreWindows() -> RescueResult
     /// The hotkeys registered right now, and the ones another app had taken.
     var keybindings: KeybindingStatus { get }
+    var config: ConfigStatus { get }
+    /// Read the config file again; on an error the previous settings stay.
+    func reloadConfig() -> ConfigStatus
+}
+
+/// `config` in `debug-state`.
+public struct ConfigStatus: Hashable, Sendable, Codable {
+    public var path: String
+    /// Whether the file exists; without it VHSpaces uses the defaults.
+    public var exists: Bool
+    /// Why the file could not be used, e.g. `line 3: unknown setting …`; the previous settings stay.
+    public var error: String?
+
+    public init(path: String, exists: Bool, error: String? = nil) {
+        self.path = path
+        self.exists = exists
+        self.error = error
+    }
 }
 
 /// `keybindings` in `debug-state`.
@@ -95,6 +113,15 @@ public final class CommandHandler {
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.show(String(number))
                 return .success()
+            case .reloadConfig:
+                guard let control else { return .failure("\(command.name) is not available") }
+                let status = control.reloadConfig()
+                if let error = status.error {
+                    return .failure("\(status.path): \(error); keeping the previous settings")
+                }
+                return .success(
+                    .string(
+                        status.exists ? "reloaded \(status.path)" : "no \(status.path); using the defaults"))
             case .toggleFloating:
                 switch windowForCommand(allowFloating: true) {
                 case .success(let window):
@@ -111,8 +138,6 @@ public final class CommandHandler {
                 case .failure(let failure):
                     return .failure(failure.message)
                 }
-            default:
-                return .failure("\(command.name) is not implemented")
             }
         } catch {
             return .failure("could not encode the result: \(error)")
@@ -222,6 +247,7 @@ public final class CommandHandler {
             reconcileCount: reconciler.reconcileCount,
             unresponsiveApps: system.unresponsiveApps.sorted(),
             keybindings: control?.keybindings ?? KeybindingStatus(),
+            config: control?.config,
             currentWorkspace: reconciler.workspace.name,
             workspaces: reconciler.workspaces
                 .filter { !$0.hasNoWindows || $0 === reconciler.workspace }
@@ -283,6 +309,7 @@ public struct DebugState: Hashable, Sendable, Codable {
     public var reconcileCount: Int
     public var unresponsiveApps: [ProcessID]
     public var keybindings: KeybindingStatus
+    public var config: ConfigStatus?
     /// The workspace on screen.
     public var currentWorkspace: String
     /// The current workspace and every workspace with windows.

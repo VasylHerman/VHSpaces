@@ -24,6 +24,9 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   menu, press keys, an untrusted copy with its own bundle ID). `mise run remote:shot [--menu]`
   copies a screenshot to `.build/shots/`. SSH has Accessibility (`sshd-session`) and Screen
   Recording (`sshd-keygen-wrapper`) on the test Mac. `check` and `release:build` fail on hooks.
+- Config: `~/.config/vhspaces/vhspaces.toml` (or `VHSPACES_CONFIG`), reloaded within a second of
+  a change. `--allow`, `--dry-run`, `--gaps` and `VHSPACES_ALLOW` win over it. Remove the test
+  Mac's config after testing; `vhspaces debug-state | jq .config` shows which file is in use.
 - `--restore-windows [--allow …]` (what a crash turns into) brings off-screen windows back.
   Start every mode with `open`: run from a shell, macOS checks the shell's permission.
 - Every new way to stop or crash must still restore windows (`WindowRescue`); `mise run kill`

@@ -79,6 +79,6 @@ While VHSpaces manages windows, these keys work in every app (`alt` is the Optio
 | `alt-shift-space` | `toggle-floating` |
 
 They are the keys at those places on a US keyboard, so they work in any input source. While
-VHSpaces is turned off, they type as usual. Every key, including the planned ones, is in the
+VHSpaces is turned off, they type as usual. Every key is in the
 [Keybindings reference](../../reference/keybindings/), and every command in the
 [Commands reference](../../reference/commands/).

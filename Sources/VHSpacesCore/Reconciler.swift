@@ -53,6 +53,8 @@ public final class Reconciler {
     public var gaps: Gaps
     /// Which windows VHSpaces manages. The allowlist and per-app rules plug in here.
     public var shouldManage: (WindowInfo) -> Bool
+    /// The config rule for a new window: float it, or open it on another workspace.
+    public var rule: (WindowInfo) -> WindowRule? = { _ in nil }
     /// Compute everything but never write frames.
     public var dryRun = false
     /// Asked to run `reconcile()` soon. The app coalesces requests into one reconcile per run
@@ -162,6 +164,8 @@ public final class Reconciler {
         let managed = all.filter { $0.isTileable && shouldManage($0) }
         let current = Dictionary(managed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let focused = system.focusedWindowID()
+        let screens = system.visibleFrames()
+        let existing = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         // Drop windows that are gone, unless their app is just not answering right now.
         for space in workspaces {
@@ -171,6 +175,7 @@ public final class Reconciler {
                 known[id] = nil
                 accepted[id] = nil
                 result.removed.append(id)
+                rescueIfParked(existing[id], screens: screens, into: &result)
             }
             for id in space.floating where current[id] == nil {
                 if let app = known[id]?.app.pid, hung.contains(app) { continue }
@@ -178,6 +183,7 @@ public final class Reconciler {
                 known[id] = nil
                 floatingFrames[id] = nil
                 result.removed.append(id)
+                rescueIfParked(existing[id], screens: screens, into: &result)
             }
         }
 
@@ -192,9 +198,20 @@ public final class Reconciler {
 
         // Add new windows to the current workspace, next to the last focused one, in a stable order.
         var anchor = lastFocused ?? workspace.windowIDs.last
+        // A config rule can float the window or put it on another workspace (hidden, like i3).
         for window in managed.sorted(by: { $0.id < $1.id }) where workspaceOf(window.id) == nil {
-            workspace.insert(window.id, after: anchor)
-            anchor = window.id
+            let rule = rule(window)
+            let space = rule?.workspace.flatMap { workspace(named: String($0)) } ?? workspace
+            if rule?.float == true {
+                space.addFloating(window.id)
+                floatingFrames[window.id] = window.frame
+            } else if space === workspace {
+                workspace.insert(window.id, after: anchor)
+                anchor = window.id
+            } else {
+                let last = focusMemory[space.name].flatMap { space.contains($0) ? $0 : nil }
+                space.insert(window.id, after: last ?? space.windowIDs.last)
+            }
             result.added.append(window.id)
         }
         for window in managed {
@@ -208,12 +225,12 @@ public final class Reconciler {
         // screen, then park the others, so the screen is never left empty in between.
         // Floating windows on screen are never moved, only remembered; coming back from a hidden
         // workspace, they return to where they were.
-        var targets = workspace.layout(in: system.visibleFrame(), gaps: gaps)
-        let screens = system.visibleFrames()
+        let area = system.visibleFrame()
+        var targets = workspace.layout(in: area, gaps: gaps)
         for id in workspace.floating {
             guard let window = current[id] else { continue }
-            if Parking.isParked(window.frame, on: screens), let frame = floatingFrames[id] {
-                targets[id] = frame
+            if Parking.isParked(window.frame, on: screens) {
+                targets[id] = floatingFrames[id] ?? WindowRescue.frame(window.frame, movedInto: area)
             } else {
                 floatingFrames[id] = window.frame
             }
@@ -296,8 +313,9 @@ public final class Reconciler {
         }
         workspace = space
         let target = lastFocused ?? space.windowIDs.first
-        // Focus will move to `target`; that must not count as focus moving to a hidden window.
-        lastSeenFocus = target ?? system.focusedWindowID()
+        // The window focused now is about to be hidden: that is not focus moving to a hidden
+        // window, so the reconcile must not switch back to it.
+        lastSeenFocus = system.focusedWindowID()
         var result = reconcile()
         result.switchedTo = name
         if let target, !dryRun {
@@ -339,6 +357,22 @@ public final class Reconciler {
             try? system.focus(neighbour)
         }
         return result
+    }
+
+    /// A window VHSpaces stops managing (closed apps aside: a changed allowlist or rule) must not
+    /// stay parked out of reach.
+    private func rescueIfParked(_ window: WindowInfo?, screens: [Rect], into result: inout ReconcileResult) {
+        guard let window, !window.isMinimized, !window.isFullscreen,
+            Parking.isParked(window.frame, on: screens)
+        else { return }
+        let target = WindowRescue.frame(window.frame, movedInto: system.visibleFrame())
+        result.writes[window.id] = target
+        guard !dryRun else { return }
+        do {
+            try system.setFrame(target, of: window.id)
+        } catch {
+            result.failures[window.id] = error
+        }
     }
 
     private func isSettled(_ frame: Rect, target: Rect, id: WindowID) -> Bool {
