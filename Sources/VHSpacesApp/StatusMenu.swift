@@ -21,6 +21,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.toolTip = "VHSpaces"
         menu.delegate = self
+        // Items are enabled or disabled here, not by AppKit's validation, which would turn
+        // every item with an action back on (Restore All Windows without the permission).
+        menu.autoenablesItems = false
         item.menu = menu
         self.item = item
         update()
@@ -64,6 +67,22 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(disabled(VHSpacesInfo.versionLine))
         menu.addItem(action("Quit VHSpaces", #selector(quit), key: "q"))
+    }
+
+    /// Dev: `open` or `close` the menu, for screenshots on the test Mac. Opening runs a modal
+    /// tracking loop until the menu closes. Started from a run loop block, like a real click: from
+    /// a main queue block it would hold the main queue (and every main actor job) until then.
+    func dev(_ action: String) {
+        switch action {
+        case "open":
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated { [weak self] in self?.item?.button?.performClick(nil) }
+            }
+        case "close":
+            menu.cancelTracking()
+        default:
+            break
+        }
     }
 
     // MARK: - Actions

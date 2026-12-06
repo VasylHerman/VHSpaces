@@ -15,6 +15,8 @@ import VHSpacesCore
 //   --close-window <id> / --minimize-window <id> / --move-window <id> <x> <y>
 //                                  dev: act on a window like the user would
 //   --press-panic-hotkey           dev: type ctrl-alt-cmd-escape
+//   --screenshot <file> [x,y,w,h]  dev: capture the screen with VHSpaces' Screen Recording
+//                                  permission (asked for on first use)
 //   --no-prompt                    dev: do not show the Accessibility permission dialog
 
 let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "app")
@@ -22,6 +24,7 @@ let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "app")
 var arguments = Array(CommandLine.arguments.dropFirst())
 let devModes: Set = [
     "--restore-windows", "--close-window", "--minimize-window", "--move-window", "--press-panic-hotkey",
+    "--screenshot",
 ]
 let mode = arguments.first.flatMap { devModes.contains($0) ? $0 : nil }
 if arguments.first == "--run" {
