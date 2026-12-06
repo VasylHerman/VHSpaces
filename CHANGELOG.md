@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.6.0] - 2026-12-06
+
+### Features
+
+- **core:** [#39](https://github.com/VasylHerman/VHSpaces/issues/39) add floating windows and toggle-floating
+
 ## [0.5.0] - 2026-12-06
 
 ### Features
