@@ -5,9 +5,9 @@ sidebar:
   order: 1
 ---
 
-:::caution[No release yet]
-There is no public release yet. The first one, 0.1.0, comes when tiling and workspaces work.
-Until then you can [build from source](../build-from-source/).
+:::caution[Early preview]
+VHSpaces 0.x releases are early previews: the app is still being built and may not do much yet.
+Follow progress in the [changelog](https://github.com/VasylHerman/VHSpaces/blob/main/CHANGELOG.md).
 :::
 
 You do not need Xcode or any developer tools to install VHSpaces. It requires macOS 15 or later

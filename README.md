@@ -16,8 +16,8 @@ An i3-style tiling window manager for macOS.
 
 ## Install
 
-macOS 15 or later, Apple Silicon or Intel. No developer tools needed. There is no release yet;
-when there is:
+macOS 15 or later, Apple Silicon or Intel. No developer tools needed. Releases are early
+previews (0.x) for now.
 
 ```sh
 brew install --cask vasylherman/tap/vhspaces
