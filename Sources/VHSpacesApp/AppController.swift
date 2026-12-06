@@ -78,6 +78,9 @@ final class AppController: AppControl {
     private var signalSources: [DispatchSourceSignal] = []
     private var terminationToken: (any NSObjectProtocol)?
     private var panicHotKey: HotKey?
+    private lazy var hotKeys = HotKeyBindings { [weak self] command in
+        self?.commands.execute(command) ?? .failure("VHSpaces is quitting")
+    }
     private var started = false
     private var trustChecked = false
 
@@ -152,6 +155,8 @@ final class AppController: AppControl {
         update()
     }
 
+    var keybindings: KeybindingStatus { hotKeys.status }
+
     func restoreWindows() -> RescueResult {
         let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
         logger.notice(
@@ -170,7 +175,9 @@ final class AppController: AppControl {
                 observer.start()
                 reconciler.start()
             }
+            if !hotKeys.isRegistered { hotKeys.register(Keybinding.defaults) }
         } else if started, !reconciler.isPaused {
+            hotKeys.unregister()
             settleTask?.cancel()
             reconciler.pause()
             if isTrusted {
@@ -184,8 +191,10 @@ final class AppController: AppControl {
 
     /// `ctrl-alt-cmd-escape`: bring every window back and quit, whatever state VHSpaces is in.
     private func registerPanicHotKey() {
+        let keys = Keybinding.panic
         panicHotKey = HotKey(
-            keyCode: kVK_Escape, modifiers: controlKey | optionKey | cmdKey, name: "panic ctrl-alt-cmd-escape"
+            keyCode: keys.keyCode, modifiers: HotKeyBindings.carbonFlags(keys.modifiers),
+            name: "panic \(keys)"
         ) { [weak self] in
             self?.logger.notice("panic hotkey: restoring windows and quitting")
             NSApplication.shared.terminate(nil)

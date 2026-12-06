@@ -64,6 +64,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if !controller.allowlist.isEmpty {
             menu.addItem(disabled("Only managing: \(controller.allowlist.joined(separator: ", "))"))
         }
+        let taken = controller.keybindings.failed
+        if !taken.isEmpty {
+            menu.addItem(disabled("Keys taken by other apps: \(taken.joined(separator: ", "))"))
+        }
         menu.addItem(.separator())
         menu.addItem(disabled(VHSpacesInfo.versionLine))
         menu.addItem(action("Quit VHSpaces", #selector(quit), key: "q"))

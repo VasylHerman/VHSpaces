@@ -11,8 +11,16 @@ struct GeneratedDocsTests {
 
     @Test("the Commands reference is up to date", arguments: DocsLanguage.allCases)
     func commands(language: DocsLanguage) throws {
-        let url = Self.root.appendingPathComponent(CommandReference.path(language))
-        let expected = CommandReference.markdown(language)
+        try check(CommandReference.path(language), CommandReference.markdown(language))
+    }
+
+    @Test("the Keybindings reference is up to date", arguments: DocsLanguage.allCases)
+    func keybindings(language: DocsLanguage) throws {
+        try check(KeybindingReference.path(language), KeybindingReference.markdown(language))
+    }
+
+    private func check(_ path: String, _ expected: String) throws {
+        let url = Self.root.appendingPathComponent(path)
         if ProcessInfo.processInfo.environment["VHSPACES_UPDATE_DOCS"] == "1" {
             try expected.write(to: url, atomically: true, encoding: .utf8)
             return
@@ -20,6 +28,6 @@ struct GeneratedDocsTests {
         let actual = try String(contentsOf: url, encoding: .utf8)
         #expect(
             actual == expected,
-            "\(CommandReference.path(language)) is out of date: run `mise run docs:generate`")
+            "\(path) is out of date: run `mise run docs:generate`")
     }
 }

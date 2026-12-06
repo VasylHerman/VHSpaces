@@ -1,0 +1,130 @@
+// Keybindings: a key combination such as `alt-shift-h` and the command it runs. The app
+// registers them as global hotkeys; the config (#15) will change them. Keys are named by their
+// place on a US keyboard, so `alt-h` is the same physical key whatever layout is selected.
+
+public enum Modifier: String, CaseIterable, Hashable, Sendable, Comparable {
+    case ctrl, alt, shift, cmd
+
+    public static func < (lhs: Modifier, rhs: Modifier) -> Bool {
+        allCases.firstIndex(of: lhs) ?? 0 < allCases.firstIndex(of: rhs) ?? 0
+    }
+
+    /// Other names people write: `option`, `opt`, `control`, `command`.
+    static let aliases: [String: Modifier] = [
+        "ctrl": .ctrl, "control": .ctrl, "alt": .alt, "option": .alt, "opt": .alt,
+        "shift": .shift, "cmd": .cmd, "command": .cmd,
+    ]
+}
+
+/// A key and its modifiers, written `alt-shift-h`: modifiers first, then the key, joined by `-`.
+public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
+    public var modifiers: Set<Modifier>
+    /// The key's name, e.g. `h`, `1`, `slash`, `space`, `escape`.
+    public var key: String
+
+    /// macOS virtual key code of the key (the same numbers as `kVK_ANSI_H` and so on).
+    public var keyCode: Int { Self.keyCodes[key] ?? 0 }
+
+    public var description: String {
+        (modifiers.sorted().map(\.rawValue) + [key]).joined(separator: "-")
+    }
+
+    public init(_ modifiers: Set<Modifier>, _ key: String) {
+        self.modifiers = modifiers
+        self.key = key
+    }
+
+    public static func parse(_ text: String) throws(KeyComboError) -> KeyCombo {
+        let parts = text.lowercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard let key = parts.last, !key.isEmpty else { throw .noKey(text) }
+        var modifiers: Set<Modifier> = []
+        for part in parts.dropLast() {
+            guard let modifier = Modifier.aliases[part] else { throw .unknownModifier(part, in: text) }
+            guard modifiers.insert(modifier).inserted else { throw .repeatedModifier(part, in: text) }
+        }
+        guard keyCodes[key] != nil else { throw .unknownKey(key, in: text) }
+        guard !modifiers.isEmpty else { throw .noModifier(text) }
+        return KeyCombo(modifiers, key)
+    }
+
+    /// Every key name, in the order the docs list them.
+    public static let keyNames: [String] =
+        (UnicodeScalar("a").value...UnicodeScalar("z").value).compactMap {
+            UnicodeScalar($0).map(String.init)
+        }
+        + (0...9).map(String.init)
+        + [
+            "minus", "equal", "leftbracket", "rightbracket", "backslash", "semicolon", "quote",
+            "comma", "period", "slash", "backtick", "space", "tab", "enter", "backspace", "escape",
+            "left", "right", "up", "down",
+        ]
+        + (1...12).map { "f\($0)" }
+
+    /// Virtual key codes of the ANSI (US) keyboard, from Carbon's `Events.h`.
+    static let keyCodes: [String: Int] = [
+        "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07,
+        "c": 0x08, "v": 0x09, "b": 0x0B, "q": 0x0C, "w": 0x0D, "e": 0x0E, "r": 0x0F, "y": 0x10,
+        "t": 0x11, "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "6": 0x16, "5": 0x17, "equal": 0x18,
+        "9": 0x19, "7": 0x1A, "minus": 0x1B, "8": 0x1C, "0": 0x1D, "rightbracket": 0x1E, "o": 0x1F,
+        "u": 0x20, "leftbracket": 0x21, "i": 0x22, "p": 0x23, "enter": 0x24, "l": 0x25, "j": 0x26,
+        "quote": 0x27, "k": 0x28, "semicolon": 0x29, "backslash": 0x2A, "comma": 0x2B,
+        "slash": 0x2C, "n": 0x2D, "m": 0x2E, "period": 0x2F, "tab": 0x30, "space": 0x31,
+        "backtick": 0x32, "backspace": 0x33, "escape": 0x35,
+        "f1": 0x7A, "f2": 0x78, "f3": 0x63, "f4": 0x76, "f5": 0x60, "f6": 0x61, "f7": 0x62,
+        "f8": 0x64, "f9": 0x65, "f10": 0x6D, "f11": 0x67, "f12": 0x6F,
+        "left": 0x7B, "right": 0x7C, "down": 0x7D, "up": 0x7E,
+    ]
+}
+
+public enum KeyComboError: Error, Hashable, Sendable, CustomStringConvertible {
+    case noKey(String)
+    case noModifier(String)
+    case unknownModifier(String, in: String)
+    case repeatedModifier(String, in: String)
+    case unknownKey(String, in: String)
+
+    public var description: String {
+        switch self {
+        case .noKey(let text):
+            "'\(text)' has no key: write modifiers and a key, such as alt-h"
+        case .noModifier(let text):
+            "'\(text)' needs a modifier (ctrl, alt, shift or cmd), such as alt-\(text)"
+        case .unknownModifier(let word, let text):
+            "unknown modifier '\(word)' in '\(text)': use ctrl, alt, shift or cmd"
+        case .repeatedModifier(let word, let text):
+            "'\(word)' appears twice in '\(text)'"
+        case .unknownKey(let key, let text):
+            "unknown key '\(key)' in '\(text)': use a letter, a digit, or a key name such as slash or space"
+        }
+    }
+}
+
+public struct Keybinding: Hashable, Sendable {
+    public var keys: KeyCombo
+    public var command: Command
+
+    public init(_ keys: KeyCombo, _ command: Command) {
+        self.keys = keys
+        self.command = command
+    }
+
+    /// The i3-style defaults. A binding whose command is still planned is not registered, so its
+    /// keys keep working as usual until the command ships.
+    public static let defaults: [Keybinding] = {
+        let vim: [(String, Direction)] = [("h", .left), ("j", .down), ("k", .up), ("l", .right)]
+        return vim.map { Keybinding(KeyCombo([.alt], $0.0), .focus($0.1)) }
+            + vim.map { Keybinding(KeyCombo([.alt, .shift], $0.0), .move($0.1)) }
+            + Command.workspaces.map { Keybinding(KeyCombo([.alt], String($0)), .workspace($0)) }
+            + Command.workspaces.map {
+                Keybinding(KeyCombo([.alt, .shift], String($0)), .moveNodeToWorkspace($0))
+            }
+            + [
+                Keybinding(KeyCombo([.alt], "slash"), .layout(.toggle)),
+                Keybinding(KeyCombo([.alt, .shift], "space"), .toggleFloating),
+                Keybinding(KeyCombo([.alt, .shift], "r"), .reloadConfig),
+            ]
+    }()
+
+    /// Brings every window back and quits VHSpaces. Always registered and cannot be changed.
+    public static let panic = KeyCombo([.ctrl, .alt, .cmd], "escape")
+}

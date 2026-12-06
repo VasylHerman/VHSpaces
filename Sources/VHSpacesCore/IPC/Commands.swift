@@ -22,6 +22,21 @@ public protocol AppControl: AnyObject {
     var isEnabled: Bool { get }
     func setEnabled(_ enabled: Bool)
     func restoreWindows() -> RescueResult
+    /// The hotkeys registered right now, and the ones another app had taken.
+    var keybindings: KeybindingStatus { get }
+}
+
+/// `keybindings` in `debug-state`.
+public struct KeybindingStatus: Hashable, Sendable, Codable {
+    /// Keys → command, e.g. `alt-h` → `focus left`.
+    public var registered: [String: String]
+    /// Keys another app had registered first.
+    public var failed: [String]
+
+    public init(registered: [String: String] = [:], failed: [String] = []) {
+        self.registered = registered
+        self.failed = failed
+    }
 }
 
 /// Answers IPC requests from the reconciler's state.
@@ -171,6 +186,7 @@ public final class CommandHandler {
             lastFocused: reconciler.lastFocused,
             reconcileCount: reconciler.reconcileCount,
             unresponsiveApps: system.unresponsiveApps.sorted(),
+            keybindings: control?.keybindings ?? KeybindingStatus(),
             workspaces: [
                 WorkspaceState(
                     name: workspace.name, notation: workspace.notation,
@@ -216,6 +232,7 @@ public struct DebugState: Hashable, Sendable, Codable {
     public var lastFocused: WindowID?
     public var reconcileCount: Int
     public var unresponsiveApps: [ProcessID]
+    public var keybindings: KeybindingStatus
     public var workspaces: [WorkspaceState]
     public var windows: [WindowState]
 }
