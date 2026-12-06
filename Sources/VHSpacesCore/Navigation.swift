@@ -12,9 +12,9 @@ public enum Navigation {
     /// The window to focus from `window` in `direction`, by geometry: windows that overlap on the
     /// other axis come first, then the nearest one, then the one best lined up. Nil at the edge:
     /// focus does not wrap around.
-    public static func neighbour(
-        of window: WindowID, _ direction: Direction, in frames: [WindowID: Rect]
-    ) -> WindowID? {
+    public static func neighbour<Key: Hashable & Comparable>(
+        of window: Key, _ direction: Direction, in frames: [Key: Rect]
+    ) -> Key? {
         guard let from = frames[window] else { return nil }
         let tolerance = 1.0
         func gap(_ to: Rect) -> Double {

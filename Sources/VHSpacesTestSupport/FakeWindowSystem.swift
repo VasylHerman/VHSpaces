@@ -180,6 +180,13 @@ public final class FakeWindowSystem: WindowSystem {
         minimumSizes[window] = size
     }
 
+    /// Displays were added, removed or rearranged: the main one and the others.
+    public func changeScreens(main: Rect, others: [Rect]) {
+        screen = main
+        otherScreens = others
+        pendingEvents.append(.screensChanged)
+    }
+
     /// Displays were added, removed or rearranged.
     public func changeScreen(to frame: Rect) {
         screen = frame

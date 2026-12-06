@@ -1,0 +1,188 @@
+import Testing
+import VHSpacesCore
+import VHSpacesTestSupport
+
+private let main = Rect(x: 0, y: 25, width: 1440, height: 875)
+private let right = Rect(x: 1440, y: -100, width: 1920, height: 1055)
+
+/// Two displays: two windows on the main one, one on the display to its right.
+@MainActor
+private func twoDisplays() -> (
+    FakeWindowSystem, CommandHandler, a: WindowID, b: WindowID, c: WindowID
+) {
+    let fake = FakeWindowSystem(screen: main)
+    fake.otherScreens = [right]
+    let handler = CommandHandler(
+        reconciler: Reconciler(system: fake, workspace: Workspace(name: "1")),
+        settings: RuntimeSettings(trusted: true, allowlist: [], dryRun: false))
+    let a = fake.openWindow(app: .terminal, frame: Rect(x: 100, y: 100, width: 600, height: 400))
+    let b = fake.openWindow(app: .terminal, frame: Rect(x: 200, y: 100, width: 600, height: 400))
+    let c = fake.openWindow(app: .textEdit, frame: Rect(x: 1600, y: 100, width: 600, height: 400))
+    handler.reconciler.start()
+    fake.userFocus(a)
+    settle(fake, handler)
+    return (fake, handler, a, b, c)
+}
+
+@MainActor
+private func settle(_ fake: FakeWindowSystem, _ handler: CommandHandler) {
+    for _ in 0..<5 {
+        fake.deliverEvents()
+        handler.reconciler.reconcileIfNeeded()
+    }
+}
+
+@MainActor
+private func frame(_ fake: FakeWindowSystem, _ window: WindowID) -> Rect? {
+    fake.windows().first { $0.id == window }?.frame
+}
+
+@MainActor
+private func isParked(_ fake: FakeWindowSystem, _ window: WindowID) -> Bool {
+    frame(fake, window).map { Parking.isParked($0, on: fake.visibleFrames()) } ?? false
+}
+
+@MainActor
+@Suite("Displays")
+struct DisplayTests {
+    @Test("each display shows its own workspace, laid out in its own area")
+    func workspacePerDisplay() throws {
+        let (fake, handler, a, b, c) = twoDisplays()
+        let reconciler = handler.reconciler
+        #expect(
+            reconciler.displays == [
+                Display(frame: main, workspace: "1"), Display(frame: right, workspace: "2"),
+            ])
+        #expect(reconciler.workspace(named: "1")?.windowIDs == [a, b])
+        #expect(reconciler.workspace(named: "2")?.windowIDs == [c])
+        #expect(frame(fake, a) == Rect(x: 0, y: 25, width: 720, height: 875))
+        #expect(frame(fake, c) == right)
+        #expect(handler.debugState().displays.map(\.workspace) == ["1", "2"])
+    }
+
+    @Test("focus on another display makes its workspace the current one")
+    func focusFollowsDisplay() {
+        let (fake, handler, _, _, c) = twoDisplays()
+        fake.userFocus(c)
+        settle(fake, handler)
+        #expect(handler.reconciler.workspace.name == "2")
+        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "2"])
+    }
+
+    @Test("workspace N on another display focuses it; a hidden one replaces the current display's")
+    func switching() throws {
+        let (fake, handler, a, b, c) = twoDisplays()
+        // Workspace 2 is on the right display: it just gets focus, nothing moves.
+        fake.clearFrameWrites()
+        #expect(handler.execute(.workspace(2)).ok)
+        settle(fake, handler)
+        #expect(fake.focusedWindowID() == c)
+        #expect(handler.reconciler.workspace.name == "2")
+        #expect(fake.frameWrites.isEmpty)
+
+        // Workspace 3 replaces 2 on the right display; 1 stays on the main one.
+        #expect(handler.execute(.workspace(3)).ok)
+        settle(fake, handler)
+        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "3"])
+        #expect(isParked(fake, c))
+        #expect(!isParked(fake, a) && !isParked(fake, b))
+        // Parked on the main display, away from the right one.
+        #expect(frame(fake, c).map { !$0.intersects(right) } == true)
+
+        // Back to 2: on the right display again.
+        #expect(handler.execute(.workspace(2)).ok)
+        settle(fake, handler)
+        #expect(frame(fake, c) == right)
+    }
+
+    @Test("focus crosses to the next display at the edge")
+    func focusAcross() {
+        let (fake, handler, _, b, c) = twoDisplays()
+        fake.userFocus(b)
+        settle(fake, handler)
+        #expect(handler.execute(.focus(.right)).ok)
+        settle(fake, handler)
+        #expect(fake.focusedWindowID() == c)
+        #expect(handler.reconciler.workspace.name == "2")
+        #expect(handler.execute(.focus(.left)).ok)
+        settle(fake, handler)
+        #expect(fake.focusedWindowID() == b)
+        #expect(handler.reconciler.workspace.name == "1")
+    }
+
+    @Test("move at the edge of a display takes the window to the next display, focus follows")
+    func moveAcross() {
+        let (fake, handler, a, b, c) = twoDisplays()
+        fake.userFocus(b)
+        settle(fake, handler)
+        #expect(handler.execute(.move(.right)).ok)
+        settle(fake, handler)
+        let reconciler = handler.reconciler
+        #expect(reconciler.workspace(named: "1")?.windowIDs == [a])
+        #expect(reconciler.workspace(named: "2")?.windowIDs == [c, b])
+        #expect(reconciler.workspace.name == "2")
+        #expect(fake.focusedWindowID() == b)
+        #expect(frame(fake, a) == main)
+        #expect(frame(fake, b) == Rect(x: 2400, y: -100, width: 960, height: 1055))
+
+        // Moving right again: no display there, nothing changes but the order in the row.
+        #expect(handler.execute(.move(.right)).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace(named: "2")?.windowIDs == [c, b])
+    }
+
+    @Test("a new window joins the workspace of the display it opens on")
+    func newWindowOnItsDisplay() {
+        let (fake, handler, _, _, c) = twoDisplays()
+        let d = fake.openWindow(app: .textEdit, frame: Rect(x: 2000, y: 200, width: 500, height: 400))
+        settle(fake, handler)
+        #expect(handler.reconciler.workspace(named: "2")?.windowIDs == [c, d])
+    }
+
+    @Test("a display that goes away hides its workspace; when it comes back, the workspace does too")
+    func unplugAndBack() {
+        let (fake, handler, a, _, c) = twoDisplays()
+        fake.userFocus(c)
+        settle(fake, handler)
+
+        fake.changeScreens(main: main, others: [])
+        settle(fake, handler)
+        let reconciler = handler.reconciler
+        #expect(reconciler.displays == [Display(frame: main, workspace: "1")])
+        #expect(reconciler.workspace.name == "1")
+        #expect(isParked(fake, c))
+        #expect(!isParked(fake, a))
+        #expect(handler.execute(.workspace(2)).ok)
+        settle(fake, handler)
+        #expect(!isParked(fake, c))
+        #expect(handler.execute(.workspace(1)).ok)
+        settle(fake, handler)
+
+        fake.changeScreens(main: main, others: [right])
+        settle(fake, handler)
+        #expect(reconciler.displays.map(\.workspace) == ["1", "2"])
+        #expect(frame(fake, c) == right)
+    }
+
+    @Test("a new display gets the first empty workspace")
+    func newDisplay() {
+        let fake = FakeWindowSystem(screen: main)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        _ = fake.openWindow(app: .terminal)
+        reconciler.start()
+        fake.changeScreens(main: main, others: [right])
+        fake.deliverEvents()
+        reconciler.reconcileIfNeeded()
+        #expect(reconciler.displays.map(\.workspace) == ["1", "2"])
+    }
+
+    @Test("when the Dock or the resolution changes, every display keeps its workspace")
+    func framesChange() {
+        let (fake, handler, a, _, _) = twoDisplays()
+        let smaller = Rect(x: 0, y: 25, width: 1440, height: 800)
+        fake.changeScreens(main: smaller, others: [right])
+        settle(fake, handler)
+        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "2"])
+        #expect(frame(fake, a)?.height == 800)
+    }
+}

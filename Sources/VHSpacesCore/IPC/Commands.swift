@@ -195,9 +195,10 @@ public final class CommandHandler {
             guard let tiled = reconciler.lastFocused ?? workspace.windowIDs.first else { return .success() }
             return focusWindow(tiled)
         }
-        let frames = workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
+        // Every window on screen, so focus crosses to the next display at the edge of this one.
+        let frames = reconciler.layoutFrames()
         guard let target = Navigation.neighbour(of: window, direction, in: frames) else {
-            return .success()  // the edge of the screen: nothing to do, like i3
+            return .success()  // the edge of the screens: nothing to do, like i3
         }
         return focusWindow(target)
     }
@@ -219,6 +220,14 @@ public final class CommandHandler {
         }
         if reconciler.workspace.move(window, direction) {
             reconciler.reconcile()
+            return .success()
+        }
+        // At the edge of its display: on to the workspace of the next display that way.
+        guard let here = reconciler.display(of: reconciler.workspace) else { return .success() }
+        let frames = Dictionary(
+            reconciler.displays.map { ($0.workspace, $0.frame) }, uniquingKeysWith: { first, _ in first })
+        if let next = Navigation.neighbour(of: here.workspace, direction, in: frames) {
+            reconciler.move(window, toWorkspace: next, follow: true)
         }
         return .success()
     }
@@ -244,7 +253,7 @@ public final class CommandHandler {
         case .failure(let failure): return .failure(failure.message)
         }
         let workspace = reconciler.workspace
-        let frames = workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
+        let frames = reconciler.layoutFrames()
         if workspace.resize(window, dimension, by: Double(amount), frames: frames) {
             reconciler.reconcile()
         }
@@ -274,8 +283,9 @@ public final class CommandHandler {
             config: control?.config,
             launchAtLogin: control?.launchAtLogin,
             currentWorkspace: reconciler.workspace.name,
+            displays: reconciler.displays,
             workspaces: reconciler.workspaces
-                .filter { !$0.hasNoWindows || $0 === reconciler.workspace }
+                .filter { !$0.hasNoWindows || reconciler.isShown($0) || $0 === reconciler.workspace }
                 .map { space in
                     WorkspaceState(
                         name: space.name, notation: space.notation,
@@ -289,10 +299,11 @@ public final class CommandHandler {
     /// frame on the others. Floating and attached windows on screen have none: they are not moved.
     private func targets() -> [WindowID: Rect] {
         let system = reconciler.system
-        var targets = reconciler.workspace.layout(in: system.visibleFrame(), gaps: reconciler.gaps)
+        var targets = reconciler.layoutFrames()
         let screens = system.visibleFrames()
+        let shown = Set(reconciler.displays.map(\.workspace))
         for window in system.windows() where targets[window.id] == nil {
-            guard let name = workspaceName(of: window.id), name != reconciler.workspace.name else { continue }
+            guard let name = workspaceName(of: window.id), !shown.contains(name) else { continue }
             targets[window.id] = Parking.frame(for: window.frame.size, on: screens)
         }
         return targets
@@ -341,9 +352,11 @@ public struct DebugState: Hashable, Sendable, Codable {
     public var config: ConfigStatus?
     /// `enabled`, `requiresApproval` (turned off in System Settings), `notRegistered`, `notFound`.
     public var launchAtLogin: String?
-    /// The workspace on screen.
+    /// The workspace on the display with focus: commands act on it.
     public var currentWorkspace: String
-    /// The current workspace and every workspace with windows.
+    /// Every display, main first, and the workspace it shows.
+    public var displays: [Display]
+    /// The workspaces on screen and every workspace with windows.
     public var workspaces: [WorkspaceState]
     public var windows: [WindowState]
 }

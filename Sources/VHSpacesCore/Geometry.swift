@@ -67,6 +67,8 @@ public struct Rect: Hashable, Sendable, Codable, CustomStringConvertible {
         )
     }
 
+    public var area: Double { width * height }
+
     /// Whether the two rects share any area. Touching edges do not count.
     public func intersects(_ other: Rect) -> Bool {
         minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY

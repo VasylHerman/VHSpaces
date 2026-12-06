@@ -108,8 +108,16 @@ final class AccessibilityWindowSystem: WindowSystem {
         if sameSize != true {
             try check(element.setSize(size), window, "set size")
         }
-        guard let point = element.point, let actual = element.size else {
+        guard let point = element.point, var actual = element.size else {
             throw .operationFailed(window, reason: "could not read the frame back")
+        }
+        // Moved to another display, a window can still be limited to the old display's size
+        // until macOS has moved it over: one more try usually lands on the requested size.
+        if sameSize != true,
+            !Self.isClose(actual.width, size.width) || !Self.isClose(actual.height, size.height)
+        {
+            _ = element.setSize(size)
+            actual = element.size ?? actual
         }
         return Rect(x: point.x, y: point.y, width: actual.width, height: actual.height)
     }
