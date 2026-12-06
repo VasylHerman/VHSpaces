@@ -74,6 +74,10 @@ current workspace. Its menu has:
 - **Enabled**: turn tiling off and on. Turning it off brings every window back on screen and leaves
   the windows alone; VHSpaces keeps running.
 - **Restore All Windows**: bring back any window that ended up off screen.
+- **Launch at Login**: start VHSpaces when you log in. It appears in System Settings → General →
+  Login Items & Extensions. If you turn it off there, the menu says **Launch at Login: Allow in
+  System Settings…** and opens that page.
+- **Reload Config**: read the [config file](../../guides/configuration/) again.
 - **Quit VHSpaces**: every window comes back on screen.
 
 The same actions are available from the [command line](../../reference/cli/):

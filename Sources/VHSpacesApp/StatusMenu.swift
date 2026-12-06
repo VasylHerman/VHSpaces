@@ -69,6 +69,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             menu.addItem(disabled("Keys taken by other apps: \(taken.joined(separator: ", "))"))
         }
         menu.addItem(.separator())
+        if LoginItem.needsApproval {
+            menu.addItem(action("Launch at Login: Allow in System Settings…", #selector(openLoginItems)))
+        } else {
+            let login = action("Launch at Login", #selector(toggleLaunchAtLogin))
+            login.state = LoginItem.isEnabled ? .on : .off
+            menu.addItem(login)
+        }
         menu.addItem(action("Reload Config", #selector(reloadConfig)))
         if let error = controller.config.error {
             menu.addItem(disabled("Config error, using the previous settings:"))
@@ -86,6 +93,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func toggleEnabled() {
         controller.setEnabled(!controller.isEnabled)
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        LoginItem.set(!LoginItem.isEnabled)
+    }
+
+    @objc private func openLoginItems() {
+        LoginItem.openSettings()
     }
 
     @objc private func reloadConfig() {

@@ -25,6 +25,8 @@ public protocol AppControl: AnyObject {
     /// The hotkeys registered right now, and the ones another app had taken.
     var keybindings: KeybindingStatus { get }
     var config: ConfigStatus { get }
+    /// Launch at login: `enabled`, `requiresApproval`, `notRegistered` or `notFound`.
+    var launchAtLogin: String { get }
     /// Read the config file again; on an error the previous settings stay.
     func reloadConfig() -> ConfigStatus
 }
@@ -270,6 +272,7 @@ public final class CommandHandler {
             unresponsiveApps: system.unresponsiveApps.sorted(),
             keybindings: control?.keybindings ?? KeybindingStatus(),
             config: control?.config,
+            launchAtLogin: control?.launchAtLogin,
             currentWorkspace: reconciler.workspace.name,
             workspaces: reconciler.workspaces
                 .filter { !$0.hasNoWindows || $0 === reconciler.workspace }
@@ -336,6 +339,8 @@ public struct DebugState: Hashable, Sendable, Codable {
     public var unresponsiveApps: [ProcessID]
     public var keybindings: KeybindingStatus
     public var config: ConfigStatus?
+    /// `enabled`, `requiresApproval` (turned off in System Settings), `notRegistered`, `notFound`.
+    public var launchAtLogin: String?
     /// The workspace on screen.
     public var currentWorkspace: String
     /// The current workspace and every workspace with windows.

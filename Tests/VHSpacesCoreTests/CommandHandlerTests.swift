@@ -107,6 +107,7 @@ struct CommandHandlerTests {
             handler.handle(IPCRequest(command: "reload-config")).error
                 == "/tmp/vhspaces.toml: line 2: bad; keeping the previous settings")
         #expect(handler.debugState().config?.error == "line 2: bad")
+        #expect(handler.debugState().launchAtLogin == "notRegistered")
         control.nextReload.error = nil
         #expect(
             handler.handle(IPCRequest(command: "reload-config")).result
@@ -134,6 +135,7 @@ private final class FakeControl: AppControl {
     var isEnabled = true
     var keybindings = KeybindingStatus(registered: ["alt-h": "focus left"], failed: ["alt-l"])
     var config = ConfigStatus(path: "/tmp/vhspaces.toml", exists: true)
+    var launchAtLogin = "notRegistered"
     var nextReload = ConfigStatus(path: "/tmp/vhspaces.toml", exists: true, error: "line 2: bad")
     func reloadConfig() -> ConfigStatus {
         config = nextReload
