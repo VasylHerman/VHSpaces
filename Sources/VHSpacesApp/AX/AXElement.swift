@@ -1,0 +1,134 @@
+import ApplicationServices
+import Foundation
+
+/// Accessibility attribute, action and role names.
+///
+/// Spelled out as strings: Swift 6 rejects the C globals (`kAXWindowsAttribute`, ...) as shared
+/// mutable state. The values are the documented constants from `AXAttributeConstants.h`,
+/// `AXActionConstants.h` and `AXRoleConstants.h`.
+enum AX {
+    enum Attribute {
+        static let windows = "AXWindows"
+        static let focusedWindow = "AXFocusedWindow"
+        static let role = "AXRole"
+        static let subrole = "AXSubrole"
+        static let title = "AXTitle"
+        static let position = "AXPosition"
+        static let size = "AXSize"
+        static let minimized = "AXMinimized"
+        static let fullScreen = "AXFullScreen"
+        static let main = "AXMain"
+        static let enhancedUserInterface = "AXEnhancedUserInterface"
+    }
+
+    enum Action {
+        static let raise = "AXRaise"
+    }
+
+    enum Role {
+        static let window = "AXWindow"
+    }
+
+    enum Subrole {
+        static let standardWindow = "AXStandardWindow"
+        static let dialog = "AXDialog"
+        static let systemDialog = "AXSystemDialog"
+        static let floatingWindow = "AXFloatingWindow"
+        static let systemFloatingWindow = "AXSystemFloatingWindow"
+    }
+
+    /// How long one Accessibility call may wait for an app. A hung app then costs at most this
+    /// much per call instead of freezing VHSpaces (the system default is about 6 seconds).
+    static let messagingTimeout: Float = 0.25
+}
+
+/// Private but long-stable API that returns the window server ID of an AX window element.
+/// There is no public way to match AX windows with `CGWindowID`s.
+@_silgen_name("_AXUIElementGetWindow")
+private func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>)
+    -> AXError
+
+/// Thin typed helpers over the C Accessibility API. Main actor only.
+@MainActor
+extension AXUIElement {
+    static func application(_ pid: pid_t) -> AXUIElement {
+        let element = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(element, AX.messagingTimeout)
+        return element
+    }
+
+    func attribute(_ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(self, name as CFString, &value) == .success else {
+            return nil
+        }
+        return value
+    }
+
+    func string(_ name: String) -> String? {
+        attribute(name) as? String
+    }
+
+    func bool(_ name: String) -> Bool? {
+        attribute(name) as? Bool
+    }
+
+    func elements(_ name: String) -> [AXUIElement] {
+        guard let value = attribute(name), CFGetTypeID(value) == CFArrayGetTypeID() else { return [] }
+        return (value as? [AnyObject])?.compactMap(Self.cast) ?? []
+    }
+
+    func element(_ name: String) -> AXUIElement? {
+        attribute(name).flatMap(Self.cast)
+    }
+
+    var point: CGPoint? {
+        var point = CGPoint.zero
+        guard let value = attribute(AX.Attribute.position).flatMap(Self.axValue),
+            AXValueGetValue(value, .cgPoint, &point)
+        else { return nil }
+        return point
+    }
+
+    var size: CGSize? {
+        var size = CGSize.zero
+        guard let value = attribute(AX.Attribute.size).flatMap(Self.axValue),
+            AXValueGetValue(value, .cgSize, &size)
+        else { return nil }
+        return size
+    }
+
+    // CF types cannot be checked with `as?`; compare the CF type ID, then reinterpret.
+    private static func cast(_ value: AnyObject) -> AXUIElement? {
+        CFGetTypeID(value) == AXUIElementGetTypeID() ? unsafeDowncast(value, to: AXUIElement.self) : nil
+    }
+
+    private static func axValue(_ value: AnyObject) -> AXValue? {
+        CFGetTypeID(value) == AXValueGetTypeID() ? unsafeDowncast(value, to: AXValue.self) : nil
+    }
+
+    func set(_ name: String, _ value: CFTypeRef) -> AXError {
+        AXUIElementSetAttributeValue(self, name as CFString, value)
+    }
+
+    func setPoint(_ point: CGPoint) -> AXError {
+        var point = point
+        guard let value = AXValueCreate(.cgPoint, &point) else { return .failure }
+        return set(AX.Attribute.position, value)
+    }
+
+    func setSize(_ size: CGSize) -> AXError {
+        var size = size
+        guard let value = AXValueCreate(.cgSize, &size) else { return .failure }
+        return set(AX.Attribute.size, value)
+    }
+
+    func perform(_ action: String) -> AXError {
+        AXUIElementPerformAction(self, action as CFString)
+    }
+
+    var windowID: CGWindowID? {
+        var id = CGWindowID(0)
+        return _AXUIElementGetWindow(self, &id) == .success && id != 0 ? id : nil
+    }
+}

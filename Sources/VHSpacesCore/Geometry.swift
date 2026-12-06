@@ -4,7 +4,7 @@
 // of the main display, y grows downwards. The app layer converts from AppKit's bottom-left
 // coordinates where needed.
 
-public struct Point: Hashable, Sendable, CustomStringConvertible {
+public struct Point: Hashable, Sendable, Codable, CustomStringConvertible {
     public var x: Double
     public var y: Double
 
@@ -18,7 +18,7 @@ public struct Point: Hashable, Sendable, CustomStringConvertible {
     public var description: String { "(\(x.compact), \(y.compact))" }
 }
 
-public struct Size: Hashable, Sendable, CustomStringConvertible {
+public struct Size: Hashable, Sendable, Codable, CustomStringConvertible {
     public var width: Double
     public var height: Double
 
@@ -32,7 +32,7 @@ public struct Size: Hashable, Sendable, CustomStringConvertible {
     public var description: String { "\(width.compact)x\(height.compact)" }
 }
 
-public struct Rect: Hashable, Sendable, CustomStringConvertible {
+public struct Rect: Hashable, Sendable, Codable, CustomStringConvertible {
     public var origin: Point
     public var size: Size
 
