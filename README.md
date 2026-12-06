@@ -14,13 +14,21 @@ An i3-style tiling window manager for macOS.
 > [issues](https://github.com/VasylHerman/VHSpaces/issues) and
 > [milestones](https://github.com/VasylHerman/VHSpaces/milestones).
 
-## Requirements
+## Install
 
-- macOS 15 or later
-- Command Line Tools (`xcode-select --install`) or Xcode, Swift 6.2+
-- [mise](https://mise.jdx.dev) to run the project tasks
+macOS 15 or later, Apple Silicon or Intel. No developer tools needed. There is no release yet;
+when there is:
 
-## Build
+```sh
+brew install --cask vasylherman/tap/vhspaces
+```
+
+See [Installation](https://vasylherman.github.io/VHSpaces/getting-started/installation/).
+
+## Build from source
+
+Requires Command Line Tools (`xcode-select --install`) or Xcode with Swift 6.2+, and
+[mise](https://mise.jdx.dev).
 
 ```sh
 mise tasks          # list all tasks

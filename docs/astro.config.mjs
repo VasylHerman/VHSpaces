@@ -27,7 +27,7 @@ export default defineConfig({
                 {
                     label: 'Getting started',
                     translations: { uk: 'Початок роботи' },
-                    items: ['getting-started/installation', 'getting-started/first-steps'],
+                    items: [{ autogenerate: { directory: 'getting-started' } }],
                 },
                 {
                     label: 'Guides',

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#MISE description="Build the release zip (universal, signed) from a clean export of a commit"
+#USAGE flag "--ref <ref>" help="Tag or commit to build" default="HEAD"
+set -euo pipefail
+source scripts/version.sh
+
+ref="${usage_ref:-HEAD}"
+sha="$(git rev-parse --verify "${ref}^{commit}")"
+version="$(vhs_version "$sha")"
+[[ -n "$version" ]] || { echo "error: Version.swift at $ref has no X.Y.Z version" >&2; exit 1; }
+
+# A release tag must match the version in the code.
+if [[ "$ref" =~ ^v[0-9] ]] && [[ "$ref" != "v$version" ]]; then
+    echo "error: tag $ref does not match Version.swift ($version)" >&2
+    exit 1
+fi
+if tag_sha="$(git rev-parse -q --verify "refs/tags/v$version^{commit}")" && [[ "$tag_sha" != "$sha" ]]; then
+    echo "error: tag v$version exists but points to ${tag_sha:0:7}, not ${sha:0:7}" >&2
+    exit 1
+fi
+
+work="$(mktemp -d "${TMPDIR%/}/vhspaces-release.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+git archive "$sha" | tar -x -C "$work"
+echo "==> building VHSpaces $version from ${sha:0:7} (universal, release)"
+
+(
+    cd "$work"
+    source scripts/swift-env.sh
+    swift build -c release --arch arm64 --arch x86_64 "${SWIFT_FLAGS[@]}" 2>&1 \
+        | grep -vE 'ld: warning|x86_64 architecture is deprecated' || true
+    bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+    [[ -x "$bin/VHSpacesApp" ]] || { echo "error: release build failed" >&2; exit 1; }
+    VHS_BUILD_NUMBER="$(git -C "$OLDPWD" rev-list --count "$sha")" \
+        scripts/make-app.sh "$bin" "$work/VHSpaces.app" "release ${sha:0:7}"
+)
+
+mkdir -p dist
+zip="dist/VHSpaces-${version}.zip"
+rm -f "$zip" "$zip.sha256"
+ditto -c -k --keepParent "$work/VHSpaces.app" "$zip"
+(cd dist && shasum -a 256 "$(basename "$zip")" >"$(basename "$zip").sha256")
+echo "==> $zip ($(du -h "$zip" | cut -f1)) sha256 $(cut -d' ' -f1 "$zip.sha256")"

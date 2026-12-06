@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#MISE description="Render the Homebrew cask; --push commits it to VasylHerman/homebrew-tap"
+#USAGE flag "--version <version>" help="Version" required=#true
+#USAGE flag "--sha256 <sha256>" help="SHA-256 of the release zip" required=#true
+#USAGE flag "--url <url>" help="Download URL (default: the GitHub Release asset)"
+#USAGE flag "--push" help="Commit and push Casks/vhspaces.rb to the tap"
+set -euo pipefail
+version="$usage_version"
+# Kept on its own line: the `}` in `#{version}` would end a ${var:-default} expansion early.
+default_url='https://github.com/VasylHerman/VHSpaces/releases/download/v#{version}/VHSpaces-#{version}.zip'
+url="${usage_url:-$default_url}"
+
+cask="$(sed -e "s|@VERSION@|$version|" -e "s|@SHA256@|$usage_sha256|" -e "s|@URL@|$url|" \
+    packaging/vhspaces.rb.template)"
+
+if [[ "${usage_push:-false}" != "true" ]]; then
+    printf '%s\n' "$cask"
+    exit 0
+fi
+tap="$(mktemp -d)"
+trap 'rm -rf "$tap"' EXIT
+gh repo clone VasylHerman/homebrew-tap "$tap" -- -q
+mkdir -p "$tap/Casks"
+printf '%s\n' "$cask" >"$tap/Casks/vhspaces.rb"
+git -C "$tap" add Casks/vhspaces.rb
+git -C "$tap" commit -q -m "fix(cask): update vhspaces to $version"
+git -C "$tap" push -q origin HEAD
+echo "==> pushed Casks/vhspaces.rb $version to VasylHerman/homebrew-tap"

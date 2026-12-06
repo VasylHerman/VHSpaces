@@ -15,6 +15,10 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
 - `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
   `ci/local` to the PR. Run it after every push.
+- `mise run release:prepare` → PR bumping `Version.swift` + `CHANGELOG.md` (git-cliff);
+  after merge `mise run release:publish [--final]` → GitHub Release (draft unless `--final`) and,
+  with `--final`, the cask in `VasylHerman/homebrew-tap`. `release:build` = universal zip in `dist/`.
+  No public release before the MVP works (after M3).
 - `mise run docs:dev` / `docs:build` / `docs:deploy` – user docs (Astro Starlight in `docs/`),
   published to GitHub Pages from the `gh-pages` branch
 
@@ -71,7 +75,10 @@ A bug here can rearrange or hide every window the user has.
 
 - Never mention other macOS window managers by name in anything public (issues, PRs, commits,
   docs, code). "i3-style" is fine.
-- Commits follow Angular style, lowercase, imperative: `fix(core): #8 add tree normalization`.
-  Body lines under 100 characters. Use `fix` unless told otherwise.
+- Commits follow Angular / Conventional Commits, lowercase, imperative:
+  `feat(core): #8 add tree normalization`. Body lines under 100 characters.
+  **`feat`** for new user-visible behaviour (commands, hotkeys, config, UI) → minor bump;
+  **`fix`** for bugs and everything else → patch bump; `feat!` / `BREAKING CHANGE:` for breaking
+  changes. Releases follow SemVer and the notes are generated from these commits.
 - Do not commit or push unless asked. One branch per issue: `fix/<issue>-<slug>`.
 - When a plan decision changes, update every affected GitHub issue.

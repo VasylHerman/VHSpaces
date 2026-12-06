@@ -1,6 +1,8 @@
 ---
 title: First steps
 description: Your first five minutes with VHSpaces.
+sidebar:
+  order: 2
 ---
 
 :::note[Planned behaviour]

@@ -1,31 +1,45 @@
 ---
 title: Installation
-description: Build VHSpaces from source and grant it the Accessibility permission.
+description: Install VHSpaces and grant it the Accessibility permission.
+sidebar:
+  order: 1
 ---
 
 :::caution[No release yet]
-VHSpaces has no downloadable release yet. For now it is built from source.
+There is no public release yet. The first one, 0.1.0, comes when tiling and workspaces work.
+Until then you can [build from source](../build-from-source/).
 :::
 
-## Requirements
+You do not need Xcode or any developer tools to install VHSpaces. It requires macOS 15 or later
+and runs on Apple Silicon and Intel Macs.
 
-- macOS 15 or later
-- Command Line Tools (`xcode-select --install`) or Xcode, with Swift 6.2 or later
-- [mise](https://mise.jdx.dev) to run the project tasks
-
-## Build from source
+## With Homebrew
 
 ```sh
-git clone https://github.com/VasylHerman/VHSpaces.git
-cd VHSpaces
-mise run check       # build and run the tests
-mise run dev:cert    # once: create the local "VHSpaces Dev" signing certificate
-mise run run         # build, sign, install to ~/Applications and start
+brew install --cask vasylherman/tap/vhspaces
 ```
 
-`mise run dev:cert` creates a self-signed certificate in its own keychain at
-`~/.local/share/vhspaces-dev/`. It does not touch your login keychain. Every build is signed with
-it, so macOS keeps the Accessibility permission when you install a newer build.
+This installs `VHSpaces.app` into `/Applications` and the `vhspaces` command line tool.
+
+## Download
+
+1. Download `VHSpaces-<version>.zip` from the
+   [latest release](https://github.com/VasylHerman/VHSpaces/releases/latest).
+2. Unzip it and drag **VHSpaces** into **Applications**.
+
+## First launch: "Apple could not verify VHSpaces"
+
+VHSpaces is not notarized by Apple yet, so macOS blocks the first launch. To allow it:
+
+1. Open VHSpaces once and close the warning.
+2. Open System Settings → Privacy & Security, scroll down and click **Open Anyway** next to the
+   message about VHSpaces, then confirm.
+
+Or, in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/VHSpaces.app
+```
 
 ## Before the first launch
 
@@ -35,8 +49,13 @@ it, so macOS keeps the Accessibility permission when you install a newer build.
 ## Accessibility permission
 
 VHSpaces moves and resizes windows through the macOS Accessibility API, so it needs the
-**Accessibility** permission: System Settings → Privacy & Security → Accessibility.
-On first start VHSpaces asks macOS to show the permission dialog. Click **Open System Settings**
-and turn on **VHSpaces**. If it is not listed, click **+** and add `~/Applications/VHSpaces.app`.
+**Accessibility** permission. On first start VHSpaces asks macOS to show the permission dialog.
+Click **Open System Settings** and turn on **VHSpaces** in Privacy & Security → Accessibility.
+If it is not listed, click **+** and add `VHSpaces.app` from Applications.
 
-Without the permission VHSpaces does not touch any window and says so in its menu bar menu.
+Without the permission VHSpaces does not touch any window.
+
+## Update and uninstall
+
+- Homebrew: `brew upgrade --cask vhspaces`, `brew uninstall --cask vhspaces`
+- Manual install: see [Uninstall](../../troubleshooting/#uninstall).
