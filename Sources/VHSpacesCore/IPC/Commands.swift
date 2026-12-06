@@ -95,8 +95,16 @@ public final class CommandHandler {
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.show(String(number))
                 return .success()
+            case .toggleFloating:
+                switch windowForCommand(allowFloating: true) {
+                case .success(let window):
+                    reconciler.toggleFloating(window)
+                    return .success(.string(reconciler.isFloating(window) ? "floating" : "tiled"))
+                case .failure(let failure):
+                    return .failure(failure.message)
+                }
             case .moveNodeToWorkspace(let number):
-                switch windowForCommand() {
+                switch windowForCommand(allowFloating: true) {
                 case .success(let window):
                     reconciler.move(window, toWorkspace: String(number))
                     return .success()
@@ -113,10 +121,11 @@ public final class CommandHandler {
 
     // MARK: - Window commands
 
-    /// The tiled window the command acts on: the focused one, else the last focused one.
+    /// The window the command acts on: the focused one if it is on the workspace on screen
+    /// (tiled or floating), else the last focused tiled one.
     private func targetWindow() -> WindowID? {
         let workspace = reconciler.workspace
-        if let focused = reconciler.system.focusedWindowID(), workspace.contains(focused) {
+        if let focused = reconciler.system.focusedWindowID(), workspace.holds(focused) {
             return focused
         }
         return reconciler.lastFocused.flatMap { workspace.contains($0) ? $0 : nil }
@@ -125,24 +134,40 @@ public final class CommandHandler {
     static let notManaging = "VHSpaces is not managing windows right now (disabled or no permission)"
 
     /// The window a window command acts on, or why there is none.
-    private func windowForCommand() -> Result<WindowID, CommandFailure> {
+    /// `allowFloating` false: the command rearranges the tree, which a floating window is not in.
+    private func windowForCommand(allowFloating: Bool = false) -> Result<WindowID, CommandFailure> {
         guard !reconciler.isPaused else { return .failure(CommandFailure(Self.notManaging)) }
         guard let window = targetWindow() else {
             return .failure(CommandFailure("no tiled window has focus"))
         }
+        if !allowFloating, reconciler.isFloating(window) {
+            return .failure(
+                CommandFailure("the focused window floats; toggle-floating puts it back in the layout"))
+        }
         return .success(window)
     }
 
+    /// From a floating window, which usually overlaps the tiled ones, every direction goes back
+    /// to the last focused tiled window.
     private func focus(_ direction: Direction) -> IPCResponse {
         let window: WindowID
-        switch windowForCommand() {
+        switch windowForCommand(allowFloating: true) {
         case .success(let found): window = found
         case .failure(let failure): return .failure(failure.message)
         }
-        let frames = reconciler.workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
+        let workspace = reconciler.workspace
+        if reconciler.isFloating(window) {
+            guard let tiled = reconciler.lastFocused ?? workspace.windowIDs.first else { return .success() }
+            return focusWindow(tiled)
+        }
+        let frames = workspace.layout(in: reconciler.system.visibleFrame(), gaps: reconciler.gaps)
         guard let target = Navigation.neighbour(of: window, direction, in: frames) else {
             return .success()  // the edge of the screen: nothing to do, like i3
         }
+        return focusWindow(target)
+    }
+
+    private func focusWindow(_ target: WindowID) -> IPCResponse {
         do {
             try reconciler.system.focus(target)
             return .success()
@@ -199,11 +224,11 @@ public final class CommandHandler {
             keybindings: control?.keybindings ?? KeybindingStatus(),
             currentWorkspace: reconciler.workspace.name,
             workspaces: reconciler.workspaces
-                .filter { !$0.isEmpty || $0 === reconciler.workspace }
+                .filter { !$0.hasNoWindows || $0 === reconciler.workspace }
                 .map { space in
                     WorkspaceState(
                         name: space.name, notation: space.notation,
-                        tree: TreeState(space.root, targets: targets))
+                        tree: TreeState(space.root, targets: targets), floating: space.floating)
                 },
             windows: windowStates(targets: targets)
         )
@@ -228,7 +253,8 @@ public final class CommandHandler {
         return reconciler.system.windows().map { window in
             let space = reconciler.workspaceOf(window.id)
             return WindowState(
-                window, managed: space != nil, workspace: space?.name, target: targets[window.id])
+                window, managed: space != nil, floating: space?.floating.contains(window.id) ?? false,
+                workspace: space?.name, target: targets[window.id])
         }
     }
 }
@@ -269,6 +295,8 @@ public struct WorkspaceState: Hashable, Sendable, Codable {
     /// Compact form of the tree, e.g. `h[1 v[2 3]]`.
     public var notation: String
     public var tree: TreeState
+    /// Windows on this workspace that are not tiled.
+    public var floating: [WindowID]
 }
 
 /// A node of the tree: a container (`orientation` and `children`) or a window (`window` and
@@ -300,13 +328,15 @@ public struct WindowState: Hashable, Sendable, Codable {
     public var isFullscreen: Bool
     /// Where the window is now.
     public var frame: Rect
-    /// Whether it is in a workspace tree.
+    /// Whether VHSpaces manages it: on a workspace, tiled or floating.
     public var managed: Bool
+    /// On a workspace but not tiled: the layout never moves it.
+    public var floating: Bool
     public var workspace: String?
     /// Where the layout puts it; nil if not managed.
     public var target: Rect?
 
-    init(_ window: WindowInfo, managed: Bool, workspace: String?, target: Rect?) {
+    init(_ window: WindowInfo, managed: Bool, floating: Bool, workspace: String?, target: Rect?) {
         id = window.id
         app = window.app
         title = window.title
@@ -315,6 +345,7 @@ public struct WindowState: Hashable, Sendable, Codable {
         isFullscreen = window.isFullscreen
         frame = window.frame
         self.managed = managed
+        self.floating = floating
         self.workspace = workspace
         self.target = target
     }

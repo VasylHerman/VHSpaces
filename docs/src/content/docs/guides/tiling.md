@@ -53,6 +53,20 @@ At the edge of the screen nothing happens.
 `vhspaces layout v` stacks the focused window and its siblings, `layout h` puts them side by
 side, and `layout toggle` switches between the two.
 
+## Floating windows
+
+`vhspaces toggle-floating` (`alt-shift-space`) takes the focused window out of the layout. It
+keeps its place and size, and VHSpaces never moves it: drag and resize it as you like. The other
+windows close the gap. Run it again to put the window back, next to the last focused tiled
+window.
+
+- A floating window stays on its [workspace](../workspaces/): it is hidden and shown with it, and
+  comes back where you left it. `move-node-to-workspace` takes it along, still floating.
+- `focus` from a floating window, in any direction, goes back to the last focused tiled window.
+  `move` and `layout` work only on tiled windows.
+- Dialogs, sheets, panels and palettes are never tiled, so they float already.
+- `vhspaces debug-state` and `list-windows` show `floating: true`.
+
 ## Keys
 
 While VHSpaces manages windows, these keys work in every app (`alt` is the Option key):
@@ -62,6 +76,7 @@ While VHSpaces manages windows, these keys work in every app (`alt` is the Optio
 | `alt-h` `alt-j` `alt-k` `alt-l` | focus left, down, up, right |
 | `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | move the focused window left, down, up, right |
 | `alt-slash` | `layout toggle` |
+| `alt-shift-space` | `toggle-floating` |
 
 They are the keys at those places on a US keyboard, so they work in any input source. While
 VHSpaces is turned off, they type as usual. Every key, including the planned ones, is in the

@@ -38,6 +38,10 @@ public final class FakeWindowSystem: WindowSystem {
     /// Events queued and not yet delivered.
     public private(set) var pendingEvents: [WindowSystemEvent] = []
 
+    /// Like macOS keeping a window's top above the Dock: `setFrame` puts no window's top edge
+    /// lower than this. Nil: no limit.
+    public var lowestTop: Double?
+
     /// Windows whose `setFrame` and `focus` fail, like a hung app.
     public var failingWindows: Set<WindowID> = []
 
@@ -77,6 +81,9 @@ public final class FakeWindowSystem: WindowSystem {
             throw .operationFailed(window, reason: "simulated failure")
         }
         var actual = frame
+        if let lowestTop {
+            actual.origin.y = min(actual.origin.y, lowestTop)
+        }
         if let minimum = minimumSizes[window] {
             actual.size.width = max(actual.width, minimum.width)
             actual.size.height = max(actual.height, minimum.height)

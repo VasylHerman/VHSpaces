@@ -78,6 +78,9 @@ public final class Reconciler {
     /// The most recently focused window of each workspace, by name: new windows open next to
     /// it, and it gets focus when the workspace is shown again.
     private var focusMemory: [String: WindowID] = [:]
+    /// Where each floating window was last seen on screen, to put it back there when its
+    /// workspace is shown again.
+    private var floatingFrames: [WindowID: Rect] = [:]
     /// The focused window as of the last reconcile, to notice when focus moves to a window on a
     /// hidden workspace (the user clicked it in the Dock or switched to its app).
     private var lastSeenFocus: WindowID?
@@ -169,11 +172,18 @@ public final class Reconciler {
                 accepted[id] = nil
                 result.removed.append(id)
             }
+            for id in space.floating where current[id] == nil {
+                if let app = known[id]?.app.pid, hung.contains(app) { continue }
+                space.removeFloating(id)
+                known[id] = nil
+                floatingFrames[id] = nil
+                result.removed.append(id)
+            }
         }
 
         // Focus moved to a window on a hidden workspace: show that workspace, like i3.
-        if let focused, focused != lastSeenFocus, !workspace.contains(focused),
-            let space = workspaces.first(where: { $0.contains(focused) })
+        if let focused, focused != lastSeenFocus, !workspace.holds(focused),
+            let space = workspaceOf(focused)
         {
             workspace = space
             result.switchedTo = space.name
@@ -196,15 +206,24 @@ public final class Reconciler {
 
         // Write only frames that differ from where the window is: first lay out the workspace on
         // screen, then park the others, so the screen is never left empty in between.
+        // Floating windows on screen are never moved, only remembered; coming back from a hidden
+        // workspace, they return to where they were.
         var targets = workspace.layout(in: system.visibleFrame(), gaps: gaps)
         let screens = system.visibleFrames()
-        for space in workspaces where space !== workspace {
-            for id in space.windowIDs {
-                guard let window = current[id] else { continue }
-                targets[id] = Parking.frame(for: window.frame.size, on: screens)
+        for id in workspace.floating {
+            guard let window = current[id] else { continue }
+            if Parking.isParked(window.frame, on: screens), let frame = floatingFrames[id] {
+                targets[id] = frame
+            } else {
+                floatingFrames[id] = window.frame
             }
         }
-        for id in workspace.windowIDs + workspaces.filter({ $0 !== workspace }).flatMap(\.windowIDs) {
+        let hidden = workspaces.filter { $0 !== workspace }.flatMap { $0.windowIDs + $0.floating }
+        for id in hidden {
+            guard let window = current[id] else { continue }
+            targets[id] = Parking.frame(for: window.frame.size, on: screens)
+        }
+        for id in workspace.windowIDs + workspace.floating + hidden {
             guard let target = targets[id], let window = current[id] else { continue }
             if isSettled(window.frame, target: target, id: id) { continue }
             result.writes[id] = target
@@ -238,8 +257,34 @@ public final class Reconciler {
         workspaces.first { $0.name == name }
     }
 
+    /// The workspace a window is on, tiled or floating.
     public func workspaceOf(_ window: WindowID) -> Workspace? {
-        workspaces.first { $0.contains(window) }
+        workspaces.first { $0.holds(window) }
+    }
+
+    public func isFloating(_ window: WindowID) -> Bool {
+        workspaceOf(window)?.floating.contains(window) ?? false
+    }
+
+    /// Take a tiled window out of the tree, where it keeps its frame and is never moved by the
+    /// layout, or put a floating one back next to the last focused tiled window.
+    @discardableResult
+    public func toggleFloating(_ window: WindowID) -> ReconcileResult {
+        guard !isPaused, let space = workspaceOf(window) else { return ReconcileResult() }
+        if space.contains(window) {
+            space.remove(window)
+            space.addFloating(window)
+            if let frame = system.windows().first(where: { $0.id == window })?.frame {
+                floatingFrames[window] = frame
+            }
+        } else {
+            let anchor = focusMemory[space.name].flatMap { space.contains($0) ? $0 : nil }
+            space.removeFloating(window)
+            floatingFrames[window] = nil
+            space.insert(window, after: anchor ?? space.windowIDs.last)
+            focusMemory[space.name] = window
+        }
+        return reconcile()
     }
 
     /// Show a workspace: lay it out, park the windows of the one on screen, and focus the window
@@ -272,6 +317,16 @@ public final class Reconciler {
         let neighbour =
             order.filter { $0 != window }.dropFirst(max(0, index - 1)).first
             ?? order.first { $0 != window }
+        if source.floating.contains(window) {
+            source.removeFloating(window)
+            target.addFloating(window)
+            let result = reconcile()
+            if source === workspace, let neighbour = lastFocused ?? neighbour, !dryRun {
+                lastSeenFocus = neighbour
+                try? system.focus(neighbour)
+            }
+            return result
+        }
         source.remove(window)
         target.insert(
             window,

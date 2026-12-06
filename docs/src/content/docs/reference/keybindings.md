@@ -16,7 +16,7 @@ VHSpaces listens to these keys in every app while it manages windows. When you t
 | `alt-1` … `alt-9` | `workspace <1-9>` | Switch to that workspace. |
 | `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
 | `alt-slash` | `layout toggle` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). |
-| `alt-shift-space` | `toggle-floating` | Take the focused window out of the tiling, or put it back. *Planned ([#39](https://github.com/VasylHerman/VHSpaces/issues/39)).* |
+| `alt-shift-space` | `toggle-floating` | Take the focused window out of the tiling, or put it back. |
 | `alt-shift-r` | `reload-config` | Read the config file again. *Planned ([#15](https://github.com/VasylHerman/VHSpaces/issues/15)).* |
 | `ctrl-alt-cmd-escape` | | **Panic:** bring every window back on screen and quit VHSpaces. Works in every state and cannot be changed. |
 
