@@ -19,10 +19,12 @@ enum AX {
         static let fullScreen = "AXFullScreen"
         static let main = "AXMain"
         static let enhancedUserInterface = "AXEnhancedUserInterface"
+        static let closeButton = "AXCloseButton"
     }
 
     enum Action {
         static let raise = "AXRaise"
+        static let press = "AXPress"
     }
 
     enum Role {
@@ -63,6 +65,17 @@ extension AXUIElement {
             return nil
         }
         return value
+    }
+
+    /// Elements of an array attribute, plus the error, to tell "none" from "app did not answer"
+    /// (`.cannotComplete` is the messaging timeout).
+    func elementsWithError(_ name: String) -> ([AXUIElement], AXError) {
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(self, name as CFString, &value)
+        guard error == .success, let value, CFGetTypeID(value) == CFArrayGetTypeID() else {
+            return ([], error)
+        }
+        return ((value as? [AnyObject])?.compactMap(Self.cast) ?? [], error)
     }
 
     func string(_ name: String) -> String? {

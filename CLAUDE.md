@@ -16,6 +16,12 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
 - Until the IPC (#10) exists, test the AX layer on the test Mac with
   `open -n ~/Applications/VHSpaces.app --args --dump-windows /tmp/out.json` or
   `--tile-once <bundle-id> /tmp/out.json` (tiles only that app). Use TextEdit documents.
+- The window manager itself runs with
+  `open -n ~/Applications/VHSpaces.app --args --run --allow com.apple.TextEdit [--dry-run]
+  [--state-file /tmp/state.json]`; `--close-window <id>` / `--minimize-window <id>` act like the
+  user. Each reconcile logs `latency=…ms` (event → frames written); keep it under 100 ms.
+- `osascript` over SSH is blocked by the Automation permission: drive apps with `open` and the
+  dev commands instead.
 - `mise run ci [--status]` – check + docs build on a clean export of a commit; `--status` reports
   `ci/local` to the PR. Run it after every push.
 - `mise run release:prepare` → PR bumping `Version.swift` + `CHANGELOG.md` (git-cliff);

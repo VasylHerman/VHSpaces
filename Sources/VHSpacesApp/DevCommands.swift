@@ -33,6 +33,21 @@ enum DevCommands {
         case "--tile-once":
             guard arguments.count == 2 else { return usage() }
             write(tileOnce(system, bundleID: arguments[0]), to: arguments[1])
+        case "--close-window", "--minimize-window":
+            guard let raw = arguments.first.flatMap(UInt32.init) else { return usage() }
+            let id = WindowID(raw)
+            do {
+                if mode == "--close-window" {
+                    try system.close(id)
+                } else {
+                    try system.setMinimized(id, true)
+                }
+                logger.notice("\(mode, privacy: .public) \(id, privacy: .public): done")
+            } catch {
+                logger.error(
+                    "\(mode, privacy: .public) \(id, privacy: .public): \(String(describing: error), privacy: .public)"
+                )
+            }
         default:
             usage()
         }
@@ -88,6 +103,8 @@ enum DevCommands {
     }
 
     private static func usage() {
-        logger.error("usage: --dump-windows <file> | --tile-once <bundle-id> <file>")
+        logger.error(
+            "usage: --dump-windows <file> | --tile-once <bundle-id> <file> | --close-window <id> | --minimize-window <id>"
+        )
     }
 }

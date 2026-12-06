@@ -6,10 +6,17 @@ import VHSpacesCore
 /// `WindowSystem` backed by the macOS Accessibility API.
 ///
 /// Every call goes to the apps over AX, with a short messaging timeout per app, so a hung app
-/// costs at most `AX.messagingTimeout` per call. Events (#9) are not wired up yet.
+/// costs at most `AX.messagingTimeout` per call. `WindowEventObserver` feeds `onEvent`.
 @MainActor
 final class AccessibilityWindowSystem: WindowSystem {
     var onEvent: (@MainActor (WindowSystemEvent) -> Void)?
+    private(set) var unresponsiveApps: Set<ProcessID> = []
+    /// Apps that timed out are skipped until then, so one slow app does not add the timeout to
+    /// every reconcile. Any event from the app ends the back-off early.
+    private var backOffUntil: [pid_t: ContinuousClock.Instant] = [:]
+    /// Consecutive timeouts per app: the back-off doubles each time (5, 10, 20, 40, 60 s).
+    private var timeouts: [pid_t: Int] = [:]
+    private let clock = ContinuousClock()
 
     private let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ax")
     private var appElements: [pid_t: AXUIElement] = [:]
@@ -21,14 +28,33 @@ final class AccessibilityWindowSystem: WindowSystem {
     func windows() -> [WindowInfo] {
         var result: [WindowInfo] = []
         var elements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
+        var unresponsive: Set<ProcessID> = []
         for app in regularApps() {
-            let appElement = element(for: app.processIdentifier)
+            let pid = app.processIdentifier
+            if let until = backOffUntil[pid], clock.now < until {
+                unresponsive.insert(pid)
+                continue
+            }
+            let appElement = element(for: pid)
             let info = AppInfo(
                 pid: app.processIdentifier,
                 bundleID: app.bundleIdentifier,
                 name: app.localizedName ?? app.bundleIdentifier ?? "pid \(app.processIdentifier)"
             )
-            for window in appElement.elements(AX.Attribute.windows) {
+            let (appWindows, error) = appElement.elementsWithError(AX.Attribute.windows)
+            if error == .cannotComplete {
+                unresponsive.insert(pid)
+                let count = (timeouts[pid] ?? 0) + 1
+                timeouts[pid] = count
+                let seconds = min(60, 5 << min(count - 1, 4))
+                backOffUntil[pid] = clock.now.advanced(by: .seconds(seconds))
+                logger.notice(
+                    "\(info.name, privacy: .public) did not answer in time; skipping it for \(seconds) s")
+            } else {
+                backOffUntil[pid] = nil
+                timeouts[pid] = nil
+            }
+            for window in appWindows {
                 guard let rawID = window.windowID,
                     let snapshot = snapshot(of: window, id: WindowID(rawID), app: info)
                 else { continue }
@@ -37,6 +63,7 @@ final class AccessibilityWindowSystem: WindowSystem {
             }
         }
         windowElements = elements
+        unresponsiveApps = unresponsive
         // Stable order: by app, then by window ID.
         return result.sorted { ($0.app.pid, $0.id) < ($1.app.pid, $1.id) }
     }
@@ -80,6 +107,28 @@ final class AccessibilityWindowSystem: WindowSystem {
         _ = element.set(AX.Attribute.main, kCFBooleanTrue)
         try check(element.perform(AX.Action.raise), window, "raise")
         app.activate()
+    }
+
+    /// The app sent an Accessibility event, so it answers again: stop skipping it.
+    func appIsResponsive(_ pid: pid_t) {
+        backOffUntil[pid] = nil
+        timeouts[pid] = nil
+    }
+
+    /// Press the window's close button, like the user clicking it.
+    func close(_ window: WindowID) throws(WindowSystemError) {
+        let element = try windowElement(window)
+        guard let button = element.element(AX.Attribute.closeButton) else {
+            throw .operationFailed(window, reason: "no close button")
+        }
+        try check(button.perform(AX.Action.press), window, "close")
+    }
+
+    func setMinimized(_ window: WindowID, _ minimized: Bool) throws(WindowSystemError) {
+        let element = try windowElement(window)
+        try check(
+            element.set(AX.Attribute.minimized, minimized ? kCFBooleanTrue : kCFBooleanFalse), window,
+            "minimize")
     }
 
     // MARK: - Private

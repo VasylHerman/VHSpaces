@@ -99,6 +99,9 @@ public enum WindowSystemEvent: Hashable, Sendable {
     case windowResized(WindowID)
     case windowMinimized(WindowID)
     case windowDeminimized(WindowID)
+    /// Something about this app's windows changed, without a usable window ID
+    /// (e.g. a window was destroyed and can no longer be asked for its ID).
+    case windowsChanged(ProcessID)
     case appLaunched(ProcessID)
     case appTerminated(ProcessID)
     case appActivated(ProcessID)
@@ -117,7 +120,12 @@ public enum WindowSystemError: Error, Hashable, Sendable {
 @MainActor
 public protocol WindowSystem: AnyObject {
     /// All windows of running apps on the current macOS Space, in a stable order.
+    /// Apps that do not answer in time are left out and reported in `unresponsiveApps`.
     func windows() -> [WindowInfo]
+
+    /// Apps that did not answer during the last `windows()` call. Their windows are missing
+    /// from that list but still exist, so they must not be treated as closed.
+    var unresponsiveApps: Set<ProcessID> { get }
 
     /// The window that has keyboard focus, if any.
     func focusedWindowID() -> WindowID?

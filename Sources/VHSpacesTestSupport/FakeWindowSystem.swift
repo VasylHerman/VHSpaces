@@ -38,6 +38,10 @@ public final class FakeWindowSystem: WindowSystem {
     /// Windows whose `setFrame` and `focus` fail, like a hung app.
     public var failingWindows: Set<WindowID> = []
 
+    /// Apps that do not answer: their windows are left out of `windows()`, like a hung app
+    /// that hits the Accessibility timeout.
+    public var hungApps: Set<ProcessID> = []
+
     private var windowList: [WindowInfo] = []
     private var minimumSizes: [WindowID: Size] = [:]
     private var focused: WindowID?
@@ -49,7 +53,13 @@ public final class FakeWindowSystem: WindowSystem {
 
     // MARK: - WindowSystem
 
-    public func windows() -> [WindowInfo] { windowList }
+    public func windows() -> [WindowInfo] {
+        windowList.filter { !hungApps.contains($0.app.pid) }
+    }
+
+    public var unresponsiveApps: Set<ProcessID> {
+        hungApps.intersection(windowList.map(\.app.pid))
+    }
 
     public func focusedWindowID() -> WindowID? { focused }
 
