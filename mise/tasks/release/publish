@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Build and create the GitHub Release (draft by default); --final publishes it and updates the Homebrew cask"
 #USAGE flag "--final" help="Publish publicly, push the tag and update the cask in the tap"
+#USAGE flag "--prerelease" help="Mark the release as a pre-release (hidden from releases/latest)"
 set -euo pipefail
 source scripts/version.sh
 source scripts/signing-env.sh
@@ -33,13 +34,24 @@ notes="$(mktemp)"
 trap 'rm -f "$notes"' EXIT
 mise run -q release:notes --version "$version" >"$notes"
 prerelease=()
-if [[ "$VHS_SIGN_IDENTITY" != "Developer ID Application"* ]]; then
-    prerelease=(--prerelease)
-    cat >>"$notes" <<NOTES
+[[ "${usage_prerelease:-false}" == "true" ]] && prerelease=(--prerelease)
+cat >>"$notes" <<NOTES
 
 ---
+**Install:** \`brew install --cask vasylherman/tap/vhspaces\`, or download the zip below.
+Docs: https://vasylherman.github.io/VHSpaces/
+NOTES
+if [[ "$version" == 0.* ]]; then
+    cat >>"$notes" <<NOTES
+
+**Early preview (0.x):** VHSpaces is still being built and may not do much yet.
+NOTES
+fi
+if [[ "$VHS_SIGN_IDENTITY" != "Developer ID Application"* ]]; then
+    cat >>"$notes" <<NOTES
+
 **Not notarized yet.** If macOS says it cannot verify VHSpaces, open System Settings → Privacy & Security
-and click **Open Anyway**. Details: https://vasylherman.github.io/VHSpaces/getting-started/installation/
+and click **Open Anyway**, or run \`xattr -dr com.apple.quarantine /Applications/VHSpaces.app\`.
 NOTES
 fi
 
