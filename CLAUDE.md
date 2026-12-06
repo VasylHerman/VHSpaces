@@ -18,7 +18,8 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
 - `mise run release:prepare` → PR bumping `Version.swift` + `CHANGELOG.md` (git-cliff);
   after merge `mise run release:publish [--final]` → GitHub Release (draft unless `--final`) and,
   with `--final`, the cask in `VasylHerman/homebrew-tap`. `release:build` = universal zip in `dist/`.
-  No public release before the MVP works (after M3).
+  Release along the way: after user-visible changes land (and at least per milestone), so GitHub
+  Releases, tags and the Homebrew cask stay in step.
 - `mise run docs:dev` / `docs:build` / `docs:deploy` – user docs (Astro Starlight in `docs/`),
   published to GitHub Pages from the `gh-pages` branch
 
