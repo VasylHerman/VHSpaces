@@ -19,6 +19,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case workspace(Int)
     case moveNodeToWorkspace(Int)
     case layout(LayoutChange)
+    case resize(ResizeDimension, Int)
+    case balance
     case toggleFloating
     case reloadConfig
     case enable
@@ -38,6 +40,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .workspace: "workspace"
         case .moveNodeToWorkspace: "move-node-to-workspace"
         case .layout: "layout"
+        case .resize: "resize"
+        case .balance: "balance"
         case .toggleFloating: "toggle-floating"
         case .reloadConfig: "reload-config"
         case .enable: "enable"
@@ -55,6 +59,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .workspace(let number), .moveNodeToWorkspace(let number): [String(number)]
         case .layout(.set(let orientation)): [orientation.rawValue]
         case .layout(.toggle): ["toggle"]
+        case .resize(let dimension, let amount):
+            [dimension.rawValue, amount > 0 ? "+\(amount)" : String(amount)]
         default: []
         }
     }
@@ -103,6 +109,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
                 try value(0) { word in
                     word == "toggle" ? .toggle : Orientation(rawValue: word).map(LayoutChange.set)
                 })
+        case "resize":
+            return .resize(
+                try value(0) { ResizeDimension(rawValue: $0) }, try value(1) { ArgumentSpec.amount($0) })
+        case "balance": return .balance
         case "toggle-floating": return .toggleFloating
         case "reload-config": return .reloadConfig
         case "enable": return .enable

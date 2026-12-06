@@ -14,6 +14,8 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `workspace <1-9>` | Switch to that workspace. |
 | `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
 | `layout <h\|v\|toggle>` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). |
+| `resize <width\|height> <+N\|-N>` | Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead. |
+| `balance` | Give the windows of the current workspace equal sizes again. |
 | `toggle-floating` | Take the focused window out of the tiling, or put it back. |
 | `reload-config` | Read the config file again. |
 | `enable` | Start managing windows again, like **Enabled** in the menu. |

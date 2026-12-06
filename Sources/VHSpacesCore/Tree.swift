@@ -21,6 +21,9 @@ public enum Orientation: String, Hashable, Sendable, Codable {
 public class TreeNode {
     /// The container holding this node; nil for the root and for detached nodes.
     public internal(set) weak var parent: Container?
+    /// The node's share of its container, relative to its siblings: two siblings with weights 2
+    /// and 1 get two thirds and one third. Every node starts at 1; `resize` changes it.
+    public internal(set) var weight: Double = 1
 
     init() {}
 
@@ -60,6 +63,11 @@ public final class Container: TreeNode {
         for node in nodes {
             node.parent = self
         }
+    }
+
+    /// The average weight of the children: what a newcomer gets, so it takes an equal share.
+    var averageWeight: Double {
+        children.isEmpty ? 1 : children.reduce(0) { $0 + $1.weight } / Double(children.count)
     }
 
     func insert(_ node: TreeNode, at index: Int) {
@@ -142,8 +150,10 @@ public final class Workspace {
             let parent = neighbourNode.parent,
             let position = neighbourNode.indexInParent
         {
+            node.weight = parent.averageWeight
             parent.insert(node, at: position + 1)
         } else {
+            node.weight = root.averageWeight
             root.insert(node, at: root.children.count)
         }
         normalize()
@@ -165,7 +175,11 @@ public final class Workspace {
         if node.parent === container, let current = node.indexInParent, current < target {
             adjusted -= 1  // removing the node first shifts later positions left
         }
+        let wasSibling = node.parent === container
         node.parent?.removeChild(node)
+        if !wasSibling {
+            node.weight = container.averageWeight
+        }
         container.insert(node, at: min(adjusted, container.children.count))
         normalize()
     }
@@ -203,6 +217,7 @@ public final class Workspace {
         // orientation, so the root is never a needless wrapper.
         while root.children.count == 1, let only = root.children.first as? Container {
             root.orientation = only.orientation
+
             root.setChildren(only.children)
         }
     }
@@ -231,10 +246,15 @@ public final class Workspace {
         case 0:
             return
         case 1:
+            // The child takes the container's place, and its share.
+            container.children[0].weight = container.weight
             appendFlattened(container.children[0], to: &list, parentOrientation: parentOrientation)
         default:
             if container.orientation == parentOrientation {
+                // The children split the container's share among them, in their proportions.
+                let total = container.children.reduce(0) { $0 + $1.weight }
                 for child in container.children {
+                    child.weight = total > 0 ? container.weight * child.weight / total : container.weight
                     appendFlattened(child, to: &list, parentOrientation: parentOrientation)
                 }
             } else {
@@ -262,6 +282,7 @@ public final class Workspace {
         guard let first = nodes.first, let parent = first.parent, let position = first.indexInParent
         else { return nil }
         let container = Container(orientation: orientation)
+        container.weight = nodes.reduce(0) { $0 + $1.weight } / Double(nodes.count)
         parent.insert(container, at: position)
         for node in nodes {
             node.parent?.removeChild(node)

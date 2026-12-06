@@ -84,6 +84,7 @@ extension Workspace {
         node.parent?.removeChild(node)
         let rest = Container(orientation: root.orientation, children: root.children)
         root.orientation = direction.axis
+        node.weight = 1  // half the screen next to the rest
         root.setChildren(direction.isForward ? [rest, node] : [node, rest])
         normalize()
         return notation != before
