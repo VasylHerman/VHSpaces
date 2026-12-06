@@ -16,8 +16,12 @@ sidebar:
 ## Через Homebrew
 
 ```sh
+brew trust --cask vasylherman/tap/vhspaces
 brew install --cask vasylherman/tap/vhspaces
 ```
+
+Homebrew встановлює програми зі сторонніх репозиторіїв (tap) лише після того, як ви їм
+довіритеся; перший рядок довіряє лише цій програмі, а не всьому репозиторію.
 
 Команда встановлює `VHSpaces.app` у `/Applications` і консольний інструмент `vhspaces`.
 

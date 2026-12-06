@@ -8,7 +8,8 @@ and when reporting a bug.
 
 ## Install
 
-- **Homebrew:** `brew install --cask vasylherman/tap/vhspaces` puts `vhspaces` on your `PATH`.
+- **Homebrew:** `brew trust --cask vasylherman/tap/vhspaces` and
+  `brew install --cask vasylherman/tap/vhspaces` put `vhspaces` on your `PATH`.
 - **Manual install or a build from source:** the CLI is inside the app. Link it into a folder on
   your `PATH`:
 

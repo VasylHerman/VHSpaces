@@ -20,6 +20,7 @@ macOS 15 or later, Apple Silicon or Intel. No developer tools needed. Releases a
 previews (0.x) for now.
 
 ```sh
+brew trust --cask vasylherman/tap/vhspaces
 brew install --cask vasylherman/tap/vhspaces
 ```
 
