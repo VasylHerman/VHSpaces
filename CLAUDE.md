@@ -19,14 +19,12 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `~/Applications/VHSpaces.app/Contents/Resources/bin/vhspaces debug-state | jq .`
   (`list-windows`, `enable`, `disable`, `restore-windows`). Each reconcile logs `latency=…ms`
   (event → frames written); keep it under 100 ms. Test with TextEdit documents.
-- Look at UI on the test Mac: `open -n -W ~/Applications/VHSpaces.app --args --screenshot
-  /tmp/x.png [x,y,w,h]` (VHSpaces has Screen Recording there; SSH does not) and open/close the
-  menu with `echo '{"command":"_dev-menu","args":["open"]}' | nc -U -w 2 <socket>`.
-- Test the missing-permission state with an ad-hoc signed copy (`codesign --force --deep -s -`)
-  started with `--args --no-prompt`, so it adds no entry to System Settings.
-- Dev modes act like the user: `--close-window <id>`, `--minimize-window <id>`,
-  `--move-window <id> <x> <y>` (e.g. park it off screen), `--press-panic-hotkey`.
-  `--restore-windows --allow …` brings off-screen windows back (what a crash turns into).
+- **No test hooks in the app.** Drive the test Mac from outside with `scripts/test-mac.sh`
+  (`screencapture`, `osascript` + System Events: move/minimize/close a window by title, open the
+  menu, press keys, an untrusted copy with its own bundle ID). `mise run remote:shot [--menu]`
+  copies a screenshot to `.build/shots/`. SSH has Accessibility (`sshd-session`) and Screen
+  Recording (`sshd-keygen-wrapper`) on the test Mac. `check` and `release:build` fail on hooks.
+- `--restore-windows [--allow …]` (what a crash turns into) brings off-screen windows back.
   Start every mode with `open`: run from a shell, macOS checks the shell's permission.
 - Every new way to stop or crash must still restore windows (`WindowRescue`); `mise run kill`
   escalates SIGTERM → SIGABRT → SIGKILL + `--restore-windows`.

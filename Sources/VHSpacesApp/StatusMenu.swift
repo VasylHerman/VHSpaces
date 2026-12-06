@@ -69,22 +69,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(action("Quit VHSpaces", #selector(quit), key: "q"))
     }
 
-    /// Dev: `open` or `close` the menu, for screenshots on the test Mac. Opening runs a modal
-    /// tracking loop until the menu closes. Started from a run loop block, like a real click: from
-    /// a main queue block it would hold the main queue (and every main actor job) until then.
-    func dev(_ action: String) {
-        switch action {
-        case "open":
-            RunLoop.main.perform(inModes: [.default]) {
-                MainActor.assumeIsolated { [weak self] in self?.item?.button?.performClick(nil) }
-            }
-        case "close":
-            menu.cancelTracking()
-        default:
-            break
-        }
-    }
-
     // MARK: - Actions
 
     @objc private func toggleEnabled() {

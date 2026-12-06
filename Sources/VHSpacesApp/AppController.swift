@@ -239,16 +239,7 @@ final class AppController: AppControl {
     private func startServer() {
         let commands = commands
         let ipc = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ipc")
-        let menu = menu
-        let server = IPCServer { request in
-            // Dev only: open or close the menu for screenshots on the test Mac. Not a command,
-            // so the CLI does not offer it; send the raw JSON line to the socket.
-            if request.command == "_dev-menu" {
-                await menu.dev(request.args.first ?? "")
-                return .success()
-            }
-            return await commands.handle(request)
-        }
+        let server = IPCServer { request in await commands.handle(request) }
         do {
             try server.start()
         } catch {

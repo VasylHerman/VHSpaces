@@ -39,6 +39,7 @@ export default defineConfig({
                     translations: { uk: 'Довідник' },
                     items: [{ autogenerate: { directory: 'reference' } }],
                 },
+                'privacy',
                 'troubleshooting',
             ],
         }),
