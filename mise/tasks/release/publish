@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#MISE description="Build and create the GitHub Release (draft by default); --final publishes it and updates the Homebrew cask"
+#USAGE flag "--final" help="Publish publicly, push the tag and update the cask in the tap"
+set -euo pipefail
+source scripts/version.sh
+source scripts/signing-env.sh
+
+final="${usage_final:-false}"
+repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+[[ -z "$(git status --porcelain)" ]] || { echo "error: working tree is not clean" >&2; exit 1; }
+sha="$(git rev-parse HEAD)"
+version="$(vhs_version "$sha")"
+tag="v$version"
+
+if [[ "$final" == "true" ]]; then
+    git fetch -q origin main
+    [[ "$sha" == "$(git rev-parse origin/main)" ]] \
+        || { echo "error: --final only from main, up to date with origin/main" >&2; exit 1; }
+    grep -q "^## \[$version\]" CHANGELOG.md \
+        || { echo "error: CHANGELOG.md has no $version section; run mise run release:prepare" >&2; exit 1; }
+else
+    echo "note: draft release from $(git rev-parse --abbrev-ref HEAD) ${sha:0:7}; only you can see it"
+fi
+if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+    echo "error: release $tag already exists" >&2
+    exit 1
+fi
+
+mise run release:build --ref "$sha"
+zip="dist/VHSpaces-${version}.zip"
+
+notes="$(mktemp)"
+trap 'rm -f "$notes"' EXIT
+mise run -q release:notes --version "$version" >"$notes"
+prerelease=()
+if [[ "$VHS_SIGN_IDENTITY" != "Developer ID Application"* ]]; then
+    prerelease=(--prerelease)
+    cat >>"$notes" <<NOTES
+
+---
+**Not notarized yet.** If macOS says it cannot verify VHSpaces, open System Settings → Privacy & Security
+and click **Open Anyway**. Details: https://vasylherman.github.io/VHSpaces/getting-started/installation/
+NOTES
+fi
+
+draft=(--draft)
+if [[ "$final" == "true" ]]; then
+    draft=()
+    git tag -a "$tag" -m "VHSpaces $version" "$sha"
+    git push -q origin "$tag"
+fi
+url="$(gh release create "$tag" "$zip" "$zip.sha256" -R "$repo" --target "$sha" \
+    --title "VHSpaces $version" --notes-file "$notes" "${draft[@]}" "${prerelease[@]}")"
+echo "==> release: $url"
+
+if [[ "$final" == "true" ]]; then
+    mise run release:cask --version "$version" --sha256 "$(cut -d' ' -f1 "$zip.sha256")" --push
+fi

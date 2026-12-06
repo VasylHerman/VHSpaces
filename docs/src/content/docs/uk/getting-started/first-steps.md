@@ -1,6 +1,8 @@
 ---
 title: Перші кроки
 description: Перші п'ять хвилин з VHSpaces.
+sidebar:
+  order: 2
 ---
 
 :::note[Запланована поведінка]

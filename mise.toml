@@ -1,3 +1,4 @@
 # Tools pinned for this repo. Swift comes from Apple's Command Line Tools, not from mise.
 [tools]
-node = "26"  # docs site (Astro Starlight)
+node = "26"           # docs site (Astro Starlight)
+git-cliff = "2.14.2"  # changelog and next version from conventional commits

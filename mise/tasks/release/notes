@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Print the release notes for the next version from conventional commits"
+#USAGE flag "--version <version>" help="Version to title the notes with (default: Version.swift)"
+set -euo pipefail
+source scripts/version.sh
+version="${usage_version:-$(vhs_version HEAD)}"
+if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+    git cliff --latest --strip all 2>/dev/null
+else
+    git cliff --unreleased --tag "v$version" --strip all 2>/dev/null
+fi

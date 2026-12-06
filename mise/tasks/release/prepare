@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Open a release PR: bump Version.swift and CHANGELOG.md to the next SemVer version"
+#USAGE flag "--version <version>" help="Override the version git-cliff computes from the commits"
+set -euo pipefail
+source scripts/version.sh
+
+[[ -z "$(git status --porcelain)" ]] || { echo "error: working tree is not clean" >&2; exit 1; }
+git fetch -q origin main
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] \
+    || { echo "error: run this on main, up to date with origin/main" >&2; exit 1; }
+
+next="${usage_version:-$(git cliff --bumped-version 2>/dev/null)}"
+next="${next#v}"
+[[ "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: bad version '$next'" >&2; exit 1; }
+current="$(vhs_version HEAD)"
+echo "==> release $current → $next"
+
+git switch -q -c "release/v$next"
+sed -i '' -E "s/(static let version = \")[0-9]+\.[0-9]+\.[0-9]+(\")/\1${next}\2/" \
+    Sources/VHSpacesCore/Version.swift
+git cliff --tag "v$next" -o CHANGELOG.md 2>/dev/null
+git add Sources/VHSpacesCore/Version.swift CHANGELOG.md
+git commit -q -m "chore(release): v$next"
+git push -q -u origin "release/v$next"
+gh pr create --base main --title "chore(release): v$next" \
+    --body "Release v$next. After merging, run \`mise run release:publish\` on main."$'\n\n'"$(mise run -q release:notes --version "$next")"
