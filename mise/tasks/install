@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Install VHSpaces.app into ~/Applications"
+#MISE depends=["bundle"]
+set -euo pipefail
+dest="$HOME/Applications/VHSpaces.app"
+mkdir -p "$HOME/Applications"
+rsync -a --delete .build/VHSpaces.app/ "$dest/"
+echo "installed $dest"

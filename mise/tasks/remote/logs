@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Show recent VHSpaces logs from the test Mac"
+#USAGE flag "--host <host>" help="SSH destination (default: \$VHSPACES_TEST_HOST)"
+#USAGE flag "--last <duration>" help="How far back, e.g. 5m or 1h" default="10m"
+set -euo pipefail
+host="${usage_host:-${VHSPACES_TEST_HOST:-}}"
+[[ -n "$host" ]] || { echo "error: set VHSPACES_TEST_HOST in mise.local.toml or pass --host" >&2; exit 1; }
+ssh -o BatchMode=yes "$host" bash -s -- "${usage_last:-10m}" <<'REMOTE'
+log show --last "$1" --style compact --info --debug \
+    --predicate 'subsystem == "com.vasylherman.vhspaces"' | tail -n 50
+REMOTE
