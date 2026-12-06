@@ -58,11 +58,11 @@ fi
 draft=(--draft)
 if [[ "$final" == "true" ]]; then
     draft=()
-    git tag -a "$tag" -m "VHSpaces $version" "$sha"
+    git tag -a "$tag" -m "$tag" "$sha"
     git push -q origin "$tag"
 fi
 url="$(gh release create "$tag" "$zip" "$zip.sha256" -R "$repo" --target "$sha" \
-    --title "VHSpaces $version" --notes-file "$notes" "${draft[@]}" "${prerelease[@]}")"
+    --title "$tag" --notes-file "$notes" "${draft[@]}" "${prerelease[@]}")"
 echo "==> release: $url"
 
 if [[ "$final" == "true" ]]; then
