@@ -1,0 +1,37 @@
+---
+title: VHSpaces
+description: Тайловий віконний менеджер для macOS у стилі i3.
+template: splash
+hero:
+  tagline: Тайловий віконний менеджер для macOS у стилі i3. Вікна розставляються самі, а керуєте всім з клавіатури.
+  actions:
+    - text: Почати
+      link: getting-started/installation/
+      icon: right-arrow
+    - text: Відкрити на GitHub
+      link: https://github.com/VasylHerman/VHSpaces
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Ранній етап розробки">
+VHSpaces ще не готовий до використання. Ця документація описує заплановану поведінку й доповнюється з кожним релізом.
+Стежте за прогресом у [issues](https://github.com/VasylHerman/VHSpaces/issues).
+</Aside>
+
+<CardGrid>
+  <Card title="Автоматичний тайлінг" icon="seti:layout">
+    Нове вікно займає частину екрана. Нічого не перекривається, нічого не треба перетягувати.
+  </Card>
+  <Card title="Спершу клавіатура" icon="seti:shell">
+    Перемикайте фокус і переміщуйте вікна клавішами `alt-h/j/k/l`. Кожна дія має гарячу клавішу.
+  </Card>
+  <Card title="Миттєві робочі простори" icon="list-format">
+    Робочі простори 1–9 перемикаються миттєво, без анімації macOS Spaces.
+  </Card>
+  <Card title="Текстова конфігурація" icon="setting">
+    Один TOML-файл для відступів, гарячих клавіш і правил для застосунків, а також CLI `vhspaces`.
+  </Card>
+</CardGrid>

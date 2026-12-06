@@ -17,13 +17,28 @@ export default defineConfig({
                 baseUrl: 'https://github.com/VasylHerman/VHSpaces/edit/main/docs/',
             },
             lastUpdated: true,
+            // English at the root (/VHSpaces/...), Ukrainian under /VHSpaces/uk/...
+            defaultLocale: 'root',
+            locales: {
+                root: { label: 'English', lang: 'en' },
+                uk: { label: 'Українська', lang: 'uk' },
+            },
             sidebar: [
                 {
                     label: 'Getting started',
+                    translations: { uk: 'Початок роботи' },
                     items: ['getting-started/installation', 'getting-started/first-steps'],
                 },
-                { label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
-                { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
+                {
+                    label: 'Guides',
+                    translations: { uk: 'Посібники' },
+                    items: [{ autogenerate: { directory: 'guides' } }],
+                },
+                {
+                    label: 'Reference',
+                    translations: { uk: 'Довідник' },
+                    items: [{ autogenerate: { directory: 'reference' } }],
+                },
                 'troubleshooting',
             ],
         }),

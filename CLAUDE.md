@@ -52,8 +52,10 @@ A bug here can rearrange or hide every window the user has.
 
 ## Docs
 
-- User docs live in `docs/src/content/docs/`. **Every PR that changes user-visible behaviour
-  updates the matching page** (keys, commands, config, permissions, troubleshooting).
+- User docs live in `docs/src/content/docs/` in **English** (root) and **Ukrainian** (`uk/`).
+  **Every PR that changes user-visible behaviour updates the matching page in both languages**
+  (keys, commands, config, permissions, troubleshooting). Each English page has a `uk/` twin at
+  the same path; use the macOS Ukrainian names for system settings.
 - Describe only what ships; mark planned behaviour as planned.
 - Reference pages for commands, keybindings and config are generated from Core code.
 

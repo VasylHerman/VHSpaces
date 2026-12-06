@@ -25,3 +25,6 @@ xcuserdata/
 docs/node_modules/
 docs/dist/
 docs/.astro/
+
+# Tracked here even though the global git ignore excludes it
+!mise.toml
