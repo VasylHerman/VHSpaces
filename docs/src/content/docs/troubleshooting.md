@@ -5,9 +5,14 @@ description: Fixes for common problems.
 
 ## Windows disappeared
 
-Windows of hidden workspaces are parked just off the edge of the screen. VHSpaces brings every
-window it manages back on screen whenever it stops:
+A window you cannot see is most likely on another [workspace](../guides/workspaces/). Click its
+app in the Dock, or switch to it with `cmd-tab`, and VHSpaces shows that workspace.
+`vhspaces debug-state` says which workspace each window is on.
 
+Windows of hidden workspaces wait in the bottom-right corner of the screen, with a single point
+showing. VHSpaces brings every window it manages back on screen whenever it stops managing them:
+
+- when you turn it off: **Enabled** in the menu, or `vhspaces disable`
 - when you quit it, or it is stopped with `kill` (SIGTERM, SIGINT or SIGHUP)
 - when you press the **panic key `ctrl-alt-cmd-escape`**: it restores every window and quits,
   whatever state VHSpaces is in
@@ -17,7 +22,8 @@ Windows on other displays stay where they are. Only windows whose title bar you 
 moved, onto the main display.
 
 Only a forced stop (`kill -9`, Activity Monitor's **Force Quit**) gives VHSpaces no chance. Then
-start VHSpaces again and quit it, or bring a window back yourself: click its app in the Dock and
+start VHSpaces again: it tiles every window it finds on the workspace on screen. Or bring a
+window back yourself: click its app in the Dock and
 choose **Window → Fill & Arrange → Fill**.
 
 ## The Accessibility permission keeps resetting

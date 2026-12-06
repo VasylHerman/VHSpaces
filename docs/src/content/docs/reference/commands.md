@@ -11,8 +11,8 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | --- | --- |
 | `focus <left\|right\|up\|down>` | Focus the nearest window in that direction. At the edge of the screen it does nothing. |
 | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. |
-| `workspace <1-9>` | Switch to that workspace. *Planned ([#14](https://github.com/VasylHerman/VHSpaces/issues/14)).* |
-| `move-node-to-workspace <1-9>` | Send the focused window to that workspace. *Planned ([#14](https://github.com/VasylHerman/VHSpaces/issues/14)).* |
+| `workspace <1-9>` | Switch to that workspace. |
+| `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
 | `layout <h\|v\|toggle>` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). |
 | `toggle-floating` | Take the focused window out of the tiling, or put it back. *Planned ([#39](https://github.com/VasylHerman/VHSpaces/issues/39)).* |
 | `reload-config` | Read the config file again. *Planned ([#15](https://github.com/VasylHerman/VHSpaces/issues/15)).* |
