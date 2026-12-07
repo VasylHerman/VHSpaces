@@ -191,4 +191,44 @@ struct WindowCommandTests {
         #expect(fake.windows().first { $0.id == windows[0] }?.isFullscreen == false)
         #expect(reconciler.workspace.contains(windows[0]))
     }
+
+    @Test("focus --boundaries and --boundaries-action")
+    func focusBoundaries() throws {
+        let (fake, handler, windows) = setUp(displays: 2, windows: 2)
+        let reconciler = handler.reconciler
+        fake.userFocus(windows[1])
+        settle(fake, handler)
+        #expect(handler.execute(try Command.parse("move-node-to-monitor right")).ok)
+        settle(fake, handler)
+        let other = fake.openWindow(app: .textEdit, frame: Rect(x: 1300, y: 100, width: 400, height: 300))
+        settle(fake, handler)
+        let onRight = Set(reconciler.workspace(named: "2")?.windowIDs ?? [])
+        #expect(onRight == [windows[1], other])
+        fake.userFocus(windows[0])
+        settle(fake, handler)
+        // windows[0] alone on the left display, two windows side by side on the right one.
+        #expect(handler.execute(try Command.parse("focus --boundaries workspace right")).ok)
+        settle(fake, handler)
+        #expect(fake.focusedWindowID() == windows[0], "the workspace has no other window")
+        #expect(
+            !handler.execute(try Command.parse("focus --boundaries workspace --boundaries-action fail right"))
+                .ok)
+        #expect(
+            handler.execute(try Command.parse("focus --boundaries-action wrap-around-all-monitors left")).ok)
+        settle(fake, handler)
+        let rightmost = reconciler.layoutFrames().filter { onRight.contains($0.key) }.max {
+            $0.value.minX < $1.value.minX
+        }?.key
+        #expect(fake.focusedWindowID() == rightmost)
+        #expect(
+            handler.execute(try Command.parse("focus --boundaries-action wrap-around-the-workspace right")).ok
+        )
+        settle(fake, handler)
+        #expect(
+            fake.focusedWindowID() != rightmost && onRight.contains(fake.focusedWindowID() ?? windows[0]),
+            "wraps to the left of its own workspace, not to the other display")
+        #expect(handler.execute(try Command.parse("focus left")).ok)
+        settle(fake, handler)
+        #expect(fake.focusedWindowID() == windows[0], "without options focus crosses displays")
+    }
 }

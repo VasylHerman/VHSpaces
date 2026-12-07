@@ -9,7 +9,7 @@ description: Усі команди, які розуміє VHSpaces.
 
 | Команда | Що робить |
 | --- | --- |
-| `focus <left\|right\|up\|down>` | Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї. За останнім дисплеєм нічого не робить. |
+| `focus [--boundaries workspace\|all-monitors-outer-frame] [--boundaries-action stop\|fail\|wrap-around-the-workspace\|wrap-around-all-monitors] <left\|right\|up\|down>` | Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї. За останнім дисплеєм нічого не робить. `--boundaries workspace` лишає фокус у поточному просторі; `--boundaries-action` каже, що робити, коли вікна в тому напрямку немає: `stop` (типово), `fail` або перейти по колу на інший бік простору чи всіх дисплеїв. |
 | `move <left\|right\|up\|down>` | Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім вікном, переносить у сусідній контейнер або виносить зі свого контейнера. На краю дисплея переносить його на сусідній дисплей разом із фокусом. |
 | `workspace [--wrap-around] <name>` | Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі. Назва на зразок `1` чи `S`; нова назва створює простір. `next` і `prev` переходять до простору після чи перед цим у списку меню (`--wrap-around` іде по колу). |
 | `workspace-back-and-forth` | Перемикає на робочий простір, який був поточним перед цим; ще раз — щоб повернутися. Якщо він на іншому дисплеї, фокус переходить туди. |
@@ -50,7 +50,7 @@ VHSpaces відхиляє команду, якої не розуміє, і по�
 $ vhspaces focsu left
 vhspaces: unknown command 'focsu'; did you mean 'focus'?
 $ vhspaces focus
-vhspaces: focus takes 1 argument, got 0; usage: focus <left|right|up|down>
+vhspaces: focus takes 1 argument, got 0; usage: focus [--boundaries workspace|all-monitors-outer-frame] [--boundaries-action stop|fail|wrap-around-the-workspace|wrap-around-all-monitors] <left|right|up|down>
 $ vhspaces focus west
 vhspaces: focus: 'west' is not a valid direction; use left, right, up or down
 $ vhspaces workspace 10

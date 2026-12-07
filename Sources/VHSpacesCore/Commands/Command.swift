@@ -108,8 +108,26 @@ public enum LayoutChange: Hashable, Sendable {
     }
 }
 
+/// `focus --boundaries`: where directional focus looks for the next window.
+public enum FocusBoundaries: String, CaseIterable, Hashable, Sendable {
+    /// The windows of the current workspace only.
+    case workspace
+    /// The windows of every display: focus crosses to the next display at the edge.
+    case allMonitorsOuterFrame = "all-monitors-outer-frame"
+}
+
+/// `focus --boundaries-action`: what focus does with no window that way.
+public enum FocusBoundariesAction: String, CaseIterable, Hashable, Sendable {
+    case stop
+    case fail
+    case wrapAroundTheWorkspace = "wrap-around-the-workspace"
+    case wrapAroundAllMonitors = "wrap-around-all-monitors"
+}
+
 public enum Command: Hashable, Sendable, CustomStringConvertible {
     case focus(Direction)
+    /// `focus` with `--boundaries` or `--boundaries-action`.
+    case focusWithin(Direction, boundaries: FocusBoundaries, action: FocusBoundariesAction)
     case move(Direction)
     case workspace(WorkspaceName)
     case workspaceBackAndForth
@@ -157,7 +175,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
 
     public var name: String {
         switch self {
-        case .focus: "focus"
+        case .focus, .focusWithin: "focus"
         case .move: "move"
         case .workspace: "workspace"
         case .workspaceBackAndForth: "workspace-back-and-forth"
@@ -197,6 +215,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     public var arguments: [String] {
         switch self {
         case .focus(let direction), .move(let direction), .joinWith(let direction): [direction.rawValue]
+        case .focusWithin(let direction, _, _): [direction.rawValue]
         case .mode(let name): [name]
         case .execAndForget(let text): [text]
         case .moveMouse(let target): [target.rawValue]
@@ -224,7 +243,16 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    public var words: [String] { [name] + arguments }
+    public var words: [String] { [name] + options + arguments }
+
+    /// Options with a value, such as `--boundaries workspace`, written before the arguments.
+    public var options: [String] {
+        switch self {
+        case .focusWithin(_, let boundaries, let action):
+            ["--boundaries", boundaries.rawValue, "--boundaries-action", action.rawValue]
+        default: []
+        }
+    }
 
     public var description: String { words.joined(separator: " ") }
 
@@ -255,6 +283,14 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
             throw .unknownCommand(name, suggestion: CommandSpec.closestName(to: name))
         }
         var arguments = Array(words.dropFirst())
+        var options: [String: String] = [:]
+        for option in spec.options {
+            guard let index = arguments.firstIndex(of: option.name) else { continue }
+            let value = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
+            guard option.accepts(value) else { throw .invalidArgument(spec, argument: option, value: value) }
+            options[option.name] = value
+            arguments.removeSubrange(index...min(index + 1, arguments.count - 1))
+        }
         let flags = Set(arguments.filter { spec.flags.contains($0) })
         arguments.removeAll { spec.flags.contains($0) }
         let countFits =
@@ -273,7 +309,13 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         let direction = { (word: String) in Direction(rawValue: word) }
         let workspace = { (word: String) in WorkspaceName(validating: word) }
         switch name {
-        case "focus": return .focus(try value(0, direction))
+        case "focus":
+            let direction = try value(0, direction)
+            guard !options.isEmpty else { return .focus(direction) }
+            return .focusWithin(
+                direction,
+                boundaries: options["--boundaries"].flatMap(FocusBoundaries.init) ?? .allMonitorsOuterFrame,
+                action: options["--boundaries-action"].flatMap(FocusBoundariesAction.init) ?? .stop)
         case "move": return .move(try value(0, direction))
         case "workspace":
             if let word = arguments.first, word == "next" || word == "prev" {

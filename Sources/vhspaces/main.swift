@@ -58,7 +58,7 @@ case let command?:
     }
     let response: IPCResponse
     do {
-        response = try IPCClient.send(IPCRequest(command: parsed.name, args: parsed.arguments))
+        response = try IPCClient.send(IPCRequest(parsed))
     } catch .notRunning(let path) {
         fail("VHSpaces is not running (nothing listens on \(path))", code: 69)
     } catch {
