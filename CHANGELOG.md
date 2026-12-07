@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.15.0] - 2026-12-07
+
+### Features
+
+- **core:** [#78](https://github.com/VasylHerman/VHSpaces/issues/78) add workspace-back-and-forth on alt-tab
+
 ## [0.14.0] - 2026-12-07
 
 ### Features
