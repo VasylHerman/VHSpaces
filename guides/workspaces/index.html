@@ -135,30 +135,55 @@ one display it shows just its workspace. Names are in a fixed-width font, so <co
 easy to tell apart and the title keeps its width. The menu lists every workspace with its apps
 (<code dir="auto">S – Slack</code>): the ones in <code dir="auto">persistent-workspaces</code> first, then the others by name. Click one to switch to it.</p>
 <ul>
-<li><code dir="auto">workspace &lt;name&gt;</code> for a workspace on another display moves focus there. A hidden workspace
+<li>
+<p><code dir="auto">workspace &lt;name&gt;</code> for a workspace on another display moves focus there. A hidden workspace
 comes back on the display it was last shown on, and focus goes there; one never shown before
-(or whose display is gone) opens on the main display.</li>
-<li>Clicking a window on another display makes its workspace the current one.</li>
-<li><code dir="auto">focus</code> (<code dir="auto">alt-h/j/k/l</code>) crosses to the next display at the edge of this one.</li>
-<li><code dir="auto">move</code> (<code dir="auto">alt-shift-h/j/k/l</code>) takes the window to the next display when it cannot move further
-on this one, and focus goes with it.</li>
-<li><code dir="auto">move-workspace-to-monitor</code> (<code dir="auto">alt-ctrl-shift-h/j/k/l</code>, or <code dir="auto">alt-shift-tab</code> for the next display
+(or whose display is gone) opens on the main display.</p>
+</li>
+<li>
+<p>Clicking a window on another display makes its workspace the current one.</p>
+</li>
+<li>
+<p><code dir="auto">focus</code> (<code dir="auto">alt-h/j/k/l</code>) crosses to the next display at the edge of this one.</p>
+</li>
+<li>
+<p><code dir="auto">move</code> (<code dir="auto">alt-shift-h/j/k/l</code>) takes the window to the next display when it cannot move further
+on this one, and focus goes with it.</p>
+</li>
+<li>
+<p><code dir="auto">move-workspace-to-monitor</code> (<code dir="auto">alt-ctrl-shift-h/j/k/l</code>, or <code dir="auto">alt-shift-tab</code> for the next display
 left to right, going round) moves the whole current workspace to another display; it stays current. The
 workspace that display showed is hidden, and the display left behind shows the first empty
-workspace.</li>
-<li><code dir="auto">summon-workspace &lt;name&gt;</code> (<code dir="auto">alt-ctrl-1</code> … <code dir="auto">alt-ctrl-9</code>) brings a workspace to the display with
-focus, also from another display, which then shows the first empty workspace.</li>
-<li><code dir="auto">focus-monitor</code> (<code dir="auto">alt-ctrl-h/j/k/l</code>) moves focus to another display, also one whose workspace
-has no windows. Typing still goes to the last window until you click or open another.</li>
-<li><strong>The mouse pointer can follow focus.</strong> With
+workspace.</p>
+</li>
+<li>
+<p><code dir="auto">summon-workspace &lt;name&gt;</code> (<code dir="auto">alt-ctrl-1</code> … <code dir="auto">alt-ctrl-9</code>) brings a workspace to the display with
+focus, also from another display, which then shows the first empty workspace.</p>
+</li>
+<li>
+<p><code dir="auto">focus-monitor</code> (<code dir="auto">alt-ctrl-h/j/k/l</code>) moves focus to another display, also one whose workspace
+has no windows. Typing still goes to the last window until you click or open another.</p>
+</li>
+<li>
+<p><strong>The mouse pointer can follow focus.</strong> With
 <code dir="auto">on-focused-monitor-changed = ['move-mouse monitor-lazy-center']</code> in the
 <a href="../configuration/">config</a>, a key or command that moves focus to another display also moves the
 pointer to the middle of it, so the next click or scroll lands there. A pointer already on that
-display stays where it is, and clicks never move it. Off by default.</li>
-<li><strong>Unplugging a display</strong> hides its workspace: its windows wait like those of any hidden
+display stays where it is, and clicks never move it. Off by default.</p>
+</li>
+<li>
+<p><strong>Pinning a workspace to a display</strong> keeps it there: <code dir="auto">workspace</code> shows it on that display, and
+<code dir="auto">move-workspace-to-monitor</code> and <code dir="auto">summon-workspace</code> leave it in place. Pin by role, number (left
+to right, from 1) or name, the first that is connected wins; while none is, the workspace
+behaves like any other:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="toml"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[workspace-to-monitor-force-assignment]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">1</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#ECC48D;--1:#984E4D">main</span><span style="--0:#D9F5DD;--1:#111111">'</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">C</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#ECC48D;--1:#984E4D">secondary</span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#D6DEEB;--1:#403F53">              </span><span style="--0:#919F9F;--1:#5F636F"># the first other display, left to right</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">S</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#F78C6C;--1:#AA0982">2</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">M</span><span style="--0:#D6DEEB;--1:#403F53"> = [</span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#ECC48D;--1:#984E4D">DELL</span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#ECC48D;--1:#984E4D">main</span><span style="--0:#D9F5DD;--1:#111111">'</span><span style="--0:#D6DEEB;--1:#403F53">]         </span><span style="--0:#919F9F;--1:#5F636F"># a display whose name contains DELL, else the main one</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="[workspace-to-monitor-force-assignment]1 = &#x27;main&#x27;C = &#x27;secondary&#x27;              # the first other display, left to rightS = 2M = [&#x27;DELL&#x27;, &#x27;main&#x27;]         # a display whose name contains DELL, else the main one"><div></div></button></div></figure></div>
+</li>
+<li>
+<p><strong>Unplugging a display</strong> hides its workspace: its windows wait like those of any hidden
 workspace, and <code dir="auto">workspace &lt;name&gt;</code> shows them on another display. <strong>Plugging it back in</strong>
 brings the same workspace back to it, unless that workspace is now shown on another display:
-then the display gets the first empty workspace.</li>
+then the display gets the first empty workspace.</p>
+</li>
 </ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="where-hidden-windows-go">Where hidden windows go</h2><a class="sl-anchor-link" href="#where-hidden-windows-go"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where hidden windows go”</span></a></div>
 <p>macOS cannot hide a single window of an app, so VHSpaces moves the windows of other workspaces
@@ -171,4 +196,4 @@ it crashes. See <a href="../../troubleshooting/#windows-disappeared">Troubleshoo
 still missing.</p>
 <p><code dir="auto">vhspaces debug-state</code> lists every workspace with windows, each display and its workspace under
 <code dir="auto">displays</code>, the current workspace under <code dir="auto">currentWorkspace</code>, and each window’s <code dir="auto">workspace</code>.</p>
-</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/VasylHerman/VHSpaces/edit/main/docs/src/content/docs/guides/workspaces.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a><p>Last updated: <time datetime="2026-12-07T18:06:26.000Z">Dec 7, 2026</time></p></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/VHSpaces/guides/tiling/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Tiling and splits</span></span></a><a href="/VHSpaces/guides/configuration/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Configuration</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/VasylHerman/VHSpaces/edit/main/docs/src/content/docs/guides/workspaces.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a><p>Last updated: <time datetime="2026-12-07T18:35:17.000Z">Dec 7, 2026</time></p></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/VHSpaces/guides/tiling/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Tiling and splits</span></span></a><a href="/VHSpaces/guides/configuration/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Configuration</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
