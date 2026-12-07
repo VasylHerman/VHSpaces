@@ -69,6 +69,11 @@ public struct Rect: Hashable, Sendable, Codable, CustomStringConvertible {
 
     public var area: Double { width * height }
 
+    /// Whether the point is inside the rect: the top and left edges count, the others do not.
+    public func contains(_ point: Point) -> Bool {
+        minX <= point.x && point.x < maxX && minY <= point.y && point.y < maxY
+    }
+
     /// Whether the two rects share any area. Touching edges do not count.
     public func intersects(_ other: Rect) -> Bool {
         minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY

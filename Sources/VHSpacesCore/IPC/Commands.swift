@@ -172,14 +172,16 @@ public final class CommandHandler {
 
     // MARK: - Window commands
 
-    /// The window the command acts on: the focused one if it is on the workspace on screen
-    /// (tiled or floating), else the last focused tiled one.
+    /// The window the command acts on: the focused one if it is on the current workspace (tiled
+    /// or floating), else the last focused tiled one there, else the window macOS focuses on
+    /// another display, whose workspace then becomes the current one.
     private func targetWindow() -> WindowID? {
         let workspace = reconciler.workspace
         if let focused = reconciler.system.focusedWindowID(), workspace.holds(focused) {
             return focused
         }
         return reconciler.lastFocused.flatMap { workspace.contains($0) ? $0 : nil }
+            ?? reconciler.followSystemFocus()
     }
 
     static let notManaging = "VHSpaces is not managing windows right now (disabled or no permission)"

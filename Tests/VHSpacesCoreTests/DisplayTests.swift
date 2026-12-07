@@ -131,6 +131,65 @@ struct DisplayTests {
         #expect(reconciler.workspace(named: "2")?.windowIDs == [c, b])
     }
 
+    @Test("moving the last window to another display: its workspace becomes current, and back")
+    func lastWindowAcross() {
+        let (fake, handler, a, b, c) = twoDisplays()
+        let reconciler = handler.reconciler
+        #expect(handler.execute(.moveNodeToWorkspace(2)).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace.name == "1")
+        #expect(fake.focusedWindowID() == b)
+        // The last one: macOS keeps it focused, so workspace 2 is current now.
+        #expect(handler.execute(.moveNodeToWorkspace(2)).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace(named: "1")?.hasNoWindows == true)
+        #expect(reconciler.workspace.name == "2")
+        #expect(fake.focusedWindowID() == b)
+        // And back again.
+        #expect(handler.execute(.moveNodeToWorkspace(1)).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace(named: "1")?.windowIDs == [b])
+        #expect(reconciler.workspace(named: "2")?.windowIDs == [c, a])
+    }
+
+    @Test("with no window of the current workspace focused, commands act on the one macOS focuses")
+    func systemFocusCounts() {
+        let (fake, handler, a, b, c) = twoDisplays()
+        let reconciler = handler.reconciler
+        fake.userFocus(c)
+        settle(fake, handler)
+        reconciler.move(a, toWorkspace: "5")
+        reconciler.move(b, toWorkspace: "5")
+        settle(fake, handler)
+        // Workspace 1 is current and empty; macOS still focuses c on the right display.
+        #expect(handler.execute(.focusDisplay(.direction(.left))).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace.name == "1")
+        #expect(fake.focusedWindowID() == c)
+        #expect(handler.execute(.moveNodeToWorkspace(1)).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace(named: "1")?.windowIDs == [c])
+    }
+
+    @Test("a click on a display makes its workspace current, also on a focused window or the desktop")
+    func click() {
+        let (fake, handler, a, _, _) = twoDisplays()
+        let reconciler = handler.reconciler
+        #expect(fake.focusedWindowID() == a)
+        // The desktop of the right display: focus stays where it is.
+        reconciler.click(at: Point(x: 3000, y: 800))
+        settle(fake, handler)
+        #expect(reconciler.workspace.name == "2")
+        #expect(fake.focusedWindowID() == a)
+        // The window that already has focus: macOS sends nothing, the click still counts.
+        reconciler.click(at: Point(x: 100, y: 300))
+        settle(fake, handler)
+        #expect(reconciler.workspace.name == "1")
+        // Outside every display's area (the menu bar): nothing changes.
+        reconciler.click(at: Point(x: 2000, y: -110))
+        #expect(reconciler.workspace.name == "1")
+    }
+
     @Test("a new window joins the workspace of the display it opens on")
     func newWindowOnItsDisplay() {
         let (fake, handler, _, _, c) = twoDisplays()

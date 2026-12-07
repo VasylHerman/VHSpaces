@@ -96,6 +96,8 @@ final class AppController: AppControl {
     private var nowScheduled = false
     private var settleTask: Task<Void, Never>?
     private var trustTimer: Timer?
+    /// Watches clicks in other apps: a click on a display makes its workspace the current one.
+    private var clickMonitor: Any?
     private var signalSources: [DispatchSourceSignal] = []
     private var terminationToken: (any NSObjectProtocol)?
     private var panicHotKey: HotKey?
@@ -153,6 +155,7 @@ final class AppController: AppControl {
         handleSignals()
         registerPanicHotKey()
         menu.install()
+        watchClicks()
         checkTrust()
         trustTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             MainActor.assumeIsolated { [weak self] in
@@ -350,6 +353,21 @@ final class AppController: AppControl {
                 try? await Task.sleep(for: settleDelay)
                 guard !Task.isCancelled, let self else { return }
                 reconciler.reconcileIfNeeded()
+            }
+        }
+    }
+
+    // MARK: - Clicks
+
+    /// A click on a window that already has focus, or on the desktop, sends no window event, so
+    /// mouse-up events tell which display the user is working on.
+    private func watchClicks() {
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
+            MainActor.assumeIsolated { [weak self] in
+                guard let self else { return }
+                let location = NSEvent.mouseLocation
+                let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+                reconciler.click(at: Point(x: location.x, y: primaryHeight - location.y))
             }
         }
     }
