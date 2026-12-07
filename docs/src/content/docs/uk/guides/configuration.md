@@ -129,6 +129,25 @@ if.app-id = 'com.apple.Music'
 run = 'move-node-to-workspace 9'
 ```
 
+Окрім `if.app-id`, правило може перевіряти назву програми чи заголовок вікна регулярним виразом
+(збіг будь-де, без огляду на регістр) і простір, у якому вікно відкривається. Мають справджуватися
+всі умови правила:
+
+```toml
+# Вікна всіх месенджерів ідуть у простір C
+[[on-window-detected]]
+if.app-name-regex-substring = 'slack|telegram|whatsapp'
+run = 'move-node-to-workspace C'
+
+# «Картинка в картинці» плаває
+[[on-window-detected]]
+if.window-title-regex-substring = '^picture.in.picture$'
+run = 'layout floating'
+```
+
+Діє перше правило, що підходить. Якщо в ньому є `check-further-callbacks = true`, діють і наступні
+правила, що підходять: будь-яке з них може зробити вікно плаваючим, а простір бере останнє.
+
 Правило діє, коли VHSpaces уперше бачить вікно. Щоб повернути вже відкриті вікна туди, куди
 кажуть правила, виконайте `vhspaces run-callback --for-every-window on-window-detected` або
 призначте це клавіші:

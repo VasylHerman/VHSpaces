@@ -8,17 +8,49 @@
 
 /// A rule for the windows of one app, from an `[[on-window-detected]]` table.
 public struct WindowRule: Hashable, Sendable {
-    /// Bundle ID, e.g. `com.apple.TextEdit`.
-    public var app: String
+    /// `if.app-id`: bundle ID, e.g. `com.apple.TextEdit`.
+    public var app: String?
+    /// `if.app-name-regex-substring`: a regular expression found in the app's name, case ignored.
+    public var appName: String?
+    /// `if.window-title-regex-substring`: a regular expression found in the window's title.
+    public var title: String?
+    /// `if.workspace`: the workspace the window opens on.
+    public var onWorkspace: String?
+    /// `check-further-callbacks`: the rules after this one that match apply too.
+    public var checkFurther = false
     /// Do not tile its windows (`layout floating`).
     public var float = false
     /// Open its windows on this workspace (`move-node-to-workspace S`).
     public var workspace: String?
 
-    public init(app: String, float: Bool = false, workspace: String? = nil) {
+    public init(
+        app: String? = nil, appName: String? = nil, title: String? = nil, onWorkspace: String? = nil,
+        checkFurther: Bool = false, float: Bool = false, workspace: String? = nil
+    ) {
         self.app = app
+        self.appName = appName
+        self.title = title
+        self.onWorkspace = onWorkspace
+        self.checkFurther = checkFurther
         self.float = float
         self.workspace = workspace
+    }
+
+    var hasCondition: Bool { app != nil || appName != nil || title != nil || onWorkspace != nil }
+
+    /// Whether every condition holds for `window` opening on workspace `space`.
+    public func matches(_ window: WindowInfo, on space: String) -> Bool {
+        if let app, window.app.bundleID != app { return false }
+        if let appName, !Self.contains(window.app.name, pattern: appName) { return false }
+        if let title, !Self.contains(window.title, pattern: title) { return false }
+        if let onWorkspace, onWorkspace.caseInsensitiveCompare(space) != .orderedSame { return false }
+        return true
+    }
+
+    /// Whether `text` has a match of the regular expression, case ignored.
+    static func contains(_ text: String, pattern: String) -> Bool {
+        guard let regex = try? Regex(pattern).ignoresCase() else { return false }
+        return text.contains(regex)
     }
 }
 
@@ -53,9 +85,19 @@ public struct Config: Hashable, Sendable {
     public static let defaults = Config()
 
     /// The first rule for the window's app, if any.
-    public func rule(for window: WindowInfo) -> WindowRule? {
-        guard let bundleID = window.app.bundleID else { return nil }
-        return rules.first { $0.app == bundleID }
+    /// What the rules say about `window` opening on workspace `space`: the first rule that
+    /// matches, and the ones after it while a matching rule has `check-further-callbacks`. A later
+    /// rule's workspace wins; any of them can float the window.
+    public func rule(for window: WindowInfo, on space: String) -> WindowRule? {
+        var result: WindowRule?
+        for rule in rules where rule.matches(window, on: space) {
+            var merged = result ?? rule
+            merged.float = merged.float || rule.float
+            merged.workspace = rule.workspace ?? merged.workspace
+            result = merged
+            if !rule.checkFurther { break }
+        }
+        return result
     }
 
     // MARK: - Parsing
@@ -222,25 +264,33 @@ public struct Config: Hashable, Sendable {
     /// or `layout floating`. Nil, and the reason in `ignored`, for one VHSpaces cannot follow.
     private static func rule(_ table: TOMLTable, ignored: inout [String]) throws(ConfigError) -> WindowRule? {
         let place = "line \(table.line): [[on-window-detected]]"
-        var rule = WindowRule(app: "")
+        var rule = WindowRule()
         var commands: [String] = []
         for entry in table.entries {
             switch entry.path {
             case "if.app-id": rule.app = try string(entry)
+            case "if.app-name-regex-substring": rule.appName = try pattern(entry)
+            case "if.window-title-regex-substring": rule.title = try pattern(entry)
+            case "if.workspace":
+                let name = try string(entry)
+                guard WorkspaceName.isValid(name) else {
+                    throw ConfigError(line: entry.line, message: "\"\(name)\" is not a workspace name")
+                }
+                rule.onWorkspace = name
             case "run":
                 switch entry.value {
                 case .string(let text): commands = [text]
                 case .array: commands = try strings(entry)
                 default: throw wrongType(entry, "a command in quotes or a list of them")
                 }
-            case "check-further-callbacks": _ = try boolean(entry)
+            case "check-further-callbacks": rule.checkFurther = try boolean(entry)
             default:
                 ignored.append("\(place): \(entry.path), so the whole rule")
                 return nil
             }
         }
-        guard !rule.app.isEmpty else {
-            ignored.append("\(place): no if.app-id, so the whole rule")
+        guard rule.hasCondition else {
+            ignored.append("\(place): no condition (if.app-id or another), so the whole rule")
             return nil
         }
         for command in commands {
@@ -267,6 +317,15 @@ public struct Config: Hashable, Sendable {
 
     private static func string(_ entry: TOMLEntry) throws(ConfigError) -> String {
         guard case .string(let text) = entry.value else { throw wrongType(entry, "text in quotes") }
+        return text
+    }
+
+    /// A regular expression; one that does not compile is an error on its line.
+    private static func pattern(_ entry: TOMLEntry) throws(ConfigError) -> String {
+        let text = try string(entry)
+        guard (try? Regex(text)) != nil else {
+            throw ConfigError(line: entry.line, message: "`\(entry.path)` is not a valid regular expression")
+        }
         return text
     }
 
@@ -460,9 +519,9 @@ public struct ConfigOption: Hashable, Sendable {
             defaultValue: "",
             summary: Localized(
                 en:
-                    "A rule for one app's new windows: `if.app-id` (bundle ID) and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them.",
+                    "A rule for new windows: conditions `if.app-id` (bundle ID), `if.app-name-regex-substring`, `if.window-title-regex-substring` and `if.workspace`, all of which must hold, and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them. The first matching rule applies; with `check-further-callbacks = true` the matching rules after it too.",
                 uk:
-                    "Правило для нових вікон однієї програми: `if.app-id` (ідентифікатор програми) і `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх."
+                    "Правило для нових вікон: умови `if.app-id` (ідентифікатор програми), `if.app-name-regex-substring`, `if.window-title-regex-substring` і `if.workspace`, які мають справджуватися всі, та `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх. Діє перше правило, що підходить; з `check-further-callbacks = true` — і наступні, що підходять."
             )),
         ConfigOption(
             key: "on-focused-monitor-changed",
