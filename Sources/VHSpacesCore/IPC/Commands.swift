@@ -112,6 +112,11 @@ public final class CommandHandler {
                 return changeLayout(changes)
             case .resize(let dimension, let amount):
                 return resize(dimension, by: amount)
+            case .runCallback(let every):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                let windows = every ? nil : reconciler.system.focusedWindowID().map { [$0] } ?? []
+                let changed = reconciler.applyRules(to: windows)
+                return .success(.string("rules moved \(changed) window\(changed == 1 ? "" : "s")"))
             case .balance:
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 if reconciler.workspace.balance() {

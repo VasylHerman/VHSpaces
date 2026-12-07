@@ -673,6 +673,27 @@ public final class Reconciler {
         return switchTo(space, keepFocus: false)
     }
 
+    /// Apply the window rules again to `windows` (every window when nil), as when they opened:
+    /// each goes to its rule's workspace (hidden, like a new window), or floats. Returns how many
+    /// changed.
+    @discardableResult
+    public func applyRules(to windows: [WindowID]? = nil) -> Int {
+        guard !isPaused else { return 0 }
+        var changed = 0
+        for id in windows ?? known.keys.sorted() {
+            guard let info = known[id], let rule = rule(info), let space = workspaceOf(id) else { continue }
+            if rule.float, space.contains(id) {
+                toggleFloating(id)
+                changed += 1
+            }
+            if let name = rule.workspace, !Self.sameName(name, space.name) {
+                move(id, toWorkspace: name)
+                changed += 1
+            }
+        }
+        return changed
+    }
+
     /// The workspace that was current before this one, for `workspace-back-and-forth`.
     public private(set) var previousWorkspace: String?
 

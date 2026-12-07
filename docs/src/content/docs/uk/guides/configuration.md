@@ -106,8 +106,14 @@ if.app-id = 'com.apple.Music'
 run = 'move-node-to-workspace 9'
 ```
 
-Правило діє, коли VHSpaces уперше бачить вікно, тож уже відкритих вікон воно не переносить;
-перезапустіть VHSpaces, щоб застосувати його до них.
+Правило діє, коли VHSpaces уперше бачить вікно. Щоб повернути вже відкриті вікна туди, куди
+кажуть правила, виконайте `vhspaces run-callback --for-every-window on-window-detected` або
+призначте це клавіші:
+
+```toml
+[mode.main.binding]
+ctrl-alt-r = 'run-callback --for-every-window on-window-detected'
+```
 
 ## Спробувати VHSpaces лише на кількох програмах
 
