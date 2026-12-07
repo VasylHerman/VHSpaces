@@ -7,6 +7,29 @@ public enum Direction: String, CaseIterable, Hashable, Sendable, Codable {
     case left, right, up, down
 }
 
+/// A display named from the one with focus: by direction, or the next one left to right.
+public enum DisplayTarget: Hashable, Sendable, CustomStringConvertible {
+    case direction(Direction)
+    case next
+
+    public init?(rawValue: String) {
+        if rawValue == "next" {
+            self = .next
+        } else if let direction = Direction(rawValue: rawValue) {
+            self = .direction(direction)
+        } else {
+            return nil
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .direction(let direction): direction.rawValue
+        case .next: "next"
+        }
+    }
+}
+
 /// The argument of `layout`.
 public enum LayoutChange: Hashable, Sendable {
     case set(Orientation)
@@ -22,6 +45,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case move(Direction)
     case workspace(Int)
     case moveNodeToWorkspace(Int)
+    case moveWorkspaceToDisplay(DisplayTarget)
+    case summonWorkspace(Int)
+    case focusDisplay(DisplayTarget)
     case layout(LayoutChange)
     case resize(ResizeDimension, Int)
     case balance
@@ -43,6 +69,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .move: "move"
         case .workspace: "workspace"
         case .moveNodeToWorkspace: "move-node-to-workspace"
+        case .moveWorkspaceToDisplay: "move-workspace-to-display"
+        case .summonWorkspace: "summon-workspace"
+        case .focusDisplay: "focus-display"
         case .layout: "layout"
         case .resize: "resize"
         case .balance: "balance"
@@ -60,7 +89,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     public var arguments: [String] {
         switch self {
         case .focus(let direction), .move(let direction): [direction.rawValue]
-        case .workspace(let number), .moveNodeToWorkspace(let number): [String(number)]
+        case .workspace(let number), .moveNodeToWorkspace(let number), .summonWorkspace(let number):
+            [String(number)]
+        case .moveWorkspaceToDisplay(let target), .focusDisplay(let target): [target.description]
         case .layout(.set(let orientation)): [orientation.rawValue]
         case .layout(.toggle): ["toggle"]
         case .layout(.accordion): ["accordion"]
@@ -110,6 +141,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "move": return .move(try value(0, direction))
         case "workspace": return .workspace(try value(0, workspace))
         case "move-node-to-workspace": return .moveNodeToWorkspace(try value(0, workspace))
+        case "move-workspace-to-display": return .moveWorkspaceToDisplay(try value(0, DisplayTarget.init))
+        case "summon-workspace": return .summonWorkspace(try value(0, workspace))
+        case "focus-display": return .focusDisplay(try value(0, DisplayTarget.init))
         case "layout":
             return .layout(
                 try value(0) { word in

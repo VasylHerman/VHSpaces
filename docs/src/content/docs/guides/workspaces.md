@@ -45,6 +45,14 @@ With one display it shows just its number. The menu names each display and its w
 - `focus` (`alt-h/j/k/l`) crosses to the next display at the edge of this one.
 - `move` (`alt-shift-h/j/k/l`) takes the window to the next display when it cannot move further
   on this one, and focus goes with it.
+- `move-workspace-to-display` (`alt-ctrl-shift-h/j/k/l`, or `alt-shift-tab` for the next display
+  left to right) moves the whole current workspace to another display; it stays current. The
+  workspace that display showed is hidden, and the display left behind shows the first empty
+  workspace.
+- `summon-workspace <1-9>` (`alt-ctrl-1` … `alt-ctrl-9`) brings a workspace to the display with
+  focus, also from another display, which then shows the first empty workspace.
+- `focus-display` (`alt-ctrl-h/j/k/l`) moves focus to another display, also one whose workspace
+  has no windows. Typing still goes to the last window until you click or open another.
 - **Unplugging a display** hides its workspace: its windows wait like those of any hidden
   workspace, and `workspace <1-9>` shows them on another display. **Plugging it back in**
   brings the same workspace back to it, unless that workspace is now shown on another display:

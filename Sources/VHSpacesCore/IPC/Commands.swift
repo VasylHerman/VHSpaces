@@ -123,6 +123,22 @@ public final class CommandHandler {
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.show(String(number))
                 return .success()
+            case .summonWorkspace(let number):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                reconciler.summon(String(number))
+                return .success()
+            case .moveWorkspaceToDisplay(let target):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                guard let index = reconciler.displayIndex(target) else {
+                    return .success()  // no display there: nothing to do, like focus at the edge
+                }
+                reconciler.moveWorkspace(toDisplay: index)
+                return .success()
+            case .focusDisplay(let target):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                guard let index = reconciler.displayIndex(target) else { return .success() }
+                reconciler.focusDisplay(index)
+                return .success()
             case .reloadConfig:
                 guard let control else { return .failure("\(command.name) is not available") }
                 let status = control.reloadConfig()

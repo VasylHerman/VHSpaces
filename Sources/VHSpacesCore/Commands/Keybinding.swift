@@ -118,6 +118,14 @@ public struct Keybinding: Hashable, Sendable {
             + Command.workspaces.map {
                 Keybinding(KeyCombo([.alt, .shift], String($0)), .moveNodeToWorkspace($0))
             }
+            + vim.map {
+                Keybinding(KeyCombo([.alt, .ctrl, .shift], $0.0), .moveWorkspaceToDisplay(.direction($0.1)))
+            }
+            + [Keybinding(KeyCombo([.alt, .shift], "tab"), .moveWorkspaceToDisplay(.next))]
+            + Command.workspaces.map {
+                Keybinding(KeyCombo([.alt, .ctrl], String($0)), .summonWorkspace($0))
+            }
+            + vim.map { Keybinding(KeyCombo([.alt, .ctrl], $0.0), .focusDisplay(.direction($0.1))) }
             + [
                 Keybinding(KeyCombo([.alt], "slash"), .layout(.toggle)),
                 Keybinding(KeyCombo([.alt], "w"), .layout(.accordion)),
