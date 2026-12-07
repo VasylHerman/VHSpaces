@@ -45,8 +45,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
     }
 
-    /// The workspace numbers of the displays, left to right: the current one bold, the others
-    /// dimmed. With one display, just its number.
+    /// The workspaces of the displays, left to right, separated by a bar: the current one bold,
+    /// the others dimmed. With one display, just its workspace.
     static func title(_ status: [DisplayStatus]) -> NSAttributedString {
         let size = NSFont.systemFontSize
         let title = NSMutableAttributedString()
@@ -54,7 +54,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             if index > 0 {
                 title.append(
                     NSAttributedString(
-                        string: " ", attributes: [.font: NSFont.systemFont(ofSize: size), .kern: 3]))
+                        string: " \u{2502} ",
+                        attributes: [
+                            .font: NSFont.systemFont(ofSize: size),
+                            .foregroundColor: NSColor.tertiaryLabelColor,
+                        ]))
             }
             let current = display.isCurrent || status.count == 1
             title.append(

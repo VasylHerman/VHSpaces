@@ -65,8 +65,8 @@ commands and keys act on it. When VHSpaces starts, the main display shows worksp
 other display the next empty workspace.
 
 The menu bar shows the workspace of every display, left to right as the displays are arranged,
-the current one in bold: `1 2` with **2** bold means two displays, and the right one has focus.
-With one display it shows just its number. The menu names each display and its workspace.
+the current one in bold: `1 │ 2` with **2** bold means two displays, and the right one has focus.
+With one display it shows just its workspace. The menu names each display and its workspace.
 
 - `workspace <name>` for a workspace on another display moves focus there. A hidden workspace
   takes the place of the current one on its display.
