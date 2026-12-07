@@ -6,9 +6,8 @@ sidebar:
 ---
 
 VHSpaces has nine workspaces, numbered 1 to 9, each with its own [tree](../tiling/) of windows.
-Each display shows one; the number of the current one, on the display with focus, is in the
-menu bar. VHSpaces manages them itself instead
-of macOS Spaces, so switching has no animation and takes a fraction of a second.
+Each display shows one. VHSpaces manages them itself instead of macOS Spaces, so switching has no
+animation and takes a fraction of a second.
 
 | Keys | Command | Does |
 | --- | --- | --- |
@@ -35,6 +34,10 @@ of macOS Spaces, so switching has no animation and takes a fraction of a second.
 Each display shows its own workspace, and the one with focus is the **current** workspace:
 commands and keys act on it. When VHSpaces starts, the main display shows workspace 1 and every
 other display the next empty workspace.
+
+The menu bar shows the workspace of every display, left to right as the displays are arranged,
+the current one in bold: `1 2` with **2** bold means two displays, and the right one has focus.
+With one display it shows just its number. The menu names each display and its workspace.
 
 - `workspace <1-9>` for a workspace on another display moves focus there. A hidden workspace
   takes the place of the current one on its display.

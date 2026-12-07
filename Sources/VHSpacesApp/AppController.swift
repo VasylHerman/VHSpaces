@@ -111,6 +111,8 @@ final class AppController: AppControl {
     /// Managing windows right now.
     var isActive: Bool { isEnabled && isTrusted }
     var workspaceName: String { reconciler.workspace.name }
+    /// Every display's workspace, left to right, the current one marked.
+    var displayStatus: [DisplayStatus] { reconciler.status }
     var allowlist: [String] { options.allow.sorted() }
 
     /// How long moves and resizes must pause before VHSpaces snaps windows back.
@@ -141,7 +143,7 @@ final class AppController: AppControl {
         loadConfig()
         reconciler.requestReconcile = { [weak self] urgency in self?.schedule(urgency) }
         reconciler.onReconcile = { [weak self] result in self?.report(result) }
-        reconciler.onWorkspaceChange = { [weak self] _ in self?.menu.update() }
+        reconciler.onStatusChange = { [weak self] _ in self?.menu.update() }
         let allow = options.allow.isEmpty ? "every app" : options.allow.sorted().joined(separator: ",")
         logger.notice(
             "\(VHSpacesInfo.versionLine, privacy: .public) starting: manages \(allow, privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"

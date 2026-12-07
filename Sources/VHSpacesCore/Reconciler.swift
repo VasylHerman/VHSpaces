@@ -56,6 +56,19 @@ public struct Display: Hashable, Sendable, Codable {
     }
 }
 
+/// What the menu bar shows for one display: its workspace, and whether it is the current one.
+public struct DisplayStatus: Hashable, Sendable {
+    public var frame: Rect
+    public var workspace: String
+    public var isCurrent: Bool
+
+    public init(frame: Rect, workspace: String, isCurrent: Bool) {
+        self.frame = frame
+        self.workspace = workspace
+        self.isCurrent = isCurrent
+    }
+}
+
 @MainActor
 public final class Reconciler {
     public let system: any WindowSystem
@@ -64,12 +77,12 @@ public final class Reconciler {
     public let workspaces: [Workspace]
     /// The current workspace: the one on the display with focus. Commands act on it.
     public private(set) var workspace: Workspace {
-        didSet {
-            if workspace !== oldValue { onWorkspaceChange?(workspace.name) }
-        }
+        didSet { statusMayHaveChanged() }
     }
     /// Every display and the workspace on it, main display first, as of the last reconcile.
-    public private(set) var displays: [Display] = []
+    public private(set) var displays: [Display] = [] {
+        didSet { statusMayHaveChanged() }
+    }
     /// The display other than the main one each workspace was last shown on, so a display that
     /// comes back gets its workspace back.
     private var homes: [String: Rect] = [:]
@@ -86,9 +99,33 @@ public final class Reconciler {
     public var requestReconcile: ((ReconcileUrgency) -> Void)?
     /// Called after each reconcile that changed something.
     public var onReconcile: ((ReconcileResult) -> Void)?
-    /// Called with the name of the new current workspace whenever it changes: a command, focus
-    /// moving to another display or a hidden workspace, a display coming or going.
-    public var onWorkspaceChange: ((String) -> Void)?
+    /// Called with the new `status` whenever it changes: a command, focus moving to another
+    /// display or a hidden workspace, a display coming or going.
+    public var onStatusChange: (([DisplayStatus]) -> Void)?
+    private var lastStatus: [DisplayStatus] = []
+
+    /// Every display's workspace, left to right (then top to bottom), the current one marked.
+    /// Before the first reconcile, just the current workspace.
+    public var status: [DisplayStatus] {
+        guard !displays.isEmpty else {
+            return [DisplayStatus(frame: .zero, workspace: workspace.name, isCurrent: true)]
+        }
+        return
+            displays
+            .sorted { ($0.frame.minX, $0.frame.minY) < ($1.frame.minX, $1.frame.minY) }
+            .map {
+                DisplayStatus(
+                    frame: $0.frame, workspace: $0.workspace, isCurrent: $0.workspace == workspace.name)
+            }
+    }
+
+    /// Skips the moment within a switch when the current workspace is set but its display not yet.
+    private func statusMayHaveChanged() {
+        let now = status
+        guard now != lastStatus, now.contains(where: \.isCurrent) else { return }
+        lastStatus = now
+        onStatusChange?(now)
+    }
 
     public private(set) var reconcileCount = 0
     /// While paused (VHSpaces disabled, or no Accessibility permission) events are ignored and

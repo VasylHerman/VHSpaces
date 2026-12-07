@@ -188,7 +188,9 @@ struct DisplayTests {
         let (fake, handler, _, b, c) = twoDisplays()
         let reconciler = handler.reconciler
         var reported: [String] = []
-        reconciler.onWorkspaceChange = { reported.append($0) }
+        reconciler.onStatusChange = { status in
+            reported.append(status.first { $0.isCurrent }?.workspace ?? "-")
+        }
 
         fake.userFocus(c)  // a click on the other display
         settle(fake, handler)
@@ -207,7 +209,29 @@ struct DisplayTests {
         fake.changeScreens(main: main, others: [])  // the display with focus goes away
         settle(fake, handler)
         #expect(reported == ["2", "1", "2", "3", "1", "3", "1"])
+        #expect(reconciler.status.map(\.workspace) == ["1"])
         #expect(reported.last == reconciler.workspace.name)
+    }
+
+    @Test("status lists the displays left to right, the current one marked")
+    func statusOrder() {
+        let left = Rect(x: -1920, y: 0, width: 1920, height: 1080)
+        let fake = FakeWindowSystem(screen: main)
+        fake.otherScreens = [right, left]
+        let handler = CommandHandler(
+            reconciler: Reconciler(system: fake, workspace: Workspace(name: "1")),
+            settings: RuntimeSettings(trusted: true, allowlist: [], dryRun: false))
+        let reconciler = handler.reconciler
+        #expect(reconciler.status.map(\.workspace) == ["1"])
+        _ = fake.openWindow(app: .terminal, frame: Rect(x: 100, y: 100, width: 600, height: 400))
+        reconciler.start()
+        settle(fake, handler)
+        // Main display: 1; right: 2; left: 3.
+        #expect(reconciler.status.map(\.workspace) == ["3", "1", "2"])
+        #expect(reconciler.status.map(\.isCurrent) == [false, true, false])
+        #expect(handler.execute(.workspace(2)).ok)
+        settle(fake, handler)
+        #expect(reconciler.status.map(\.isCurrent) == [false, false, true])
     }
 
     @Test("a new display gets the first empty workspace")
