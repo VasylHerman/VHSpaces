@@ -3,9 +3,15 @@
 /// What `resize` changes.
 public enum ResizeDimension: String, CaseIterable, Hashable, Sendable, Codable {
     case width, height
+    /// Along the direction of the window's container: width among windows side by side, height
+    /// among stacked ones.
+    case smart
+    /// Across it.
+    case smartOpposite = "smart-opposite"
 
-    /// The orientation of a container that splits this dimension among its children.
-    public var axis: Orientation { self == .width ? .horizontal : .vertical }
+    /// The orientation of a container that splits this dimension among its children; `smart`
+    /// and `smart-opposite` are resolved to width or height first.
+    public var axis: Orientation { self == .height ? .vertical : .horizontal }
 }
 
 extension Workspace {
@@ -23,6 +29,7 @@ extension Workspace {
         _ window: WindowID, _ dimension: ResizeDimension, by delta: Double, frames: [WindowID: Rect]
     ) -> Bool {
         guard var node: TreeNode = node(of: window) else { return false }
+        let dimension = resolved(dimension, around: window)
         // An accordion gives every child the whole length: nothing to resize there.
         while let parent = node.parent, parent.orientation != dimension.axis || parent.isAccordion {
             node = parent
@@ -47,6 +54,15 @@ extension Workspace {
             child.weight = newLength / total * count
         }
         return true
+    }
+
+    /// Width or height for `smart` (the direction of the window's container) and `smart-opposite`.
+    public func resolved(_ dimension: ResizeDimension, around window: WindowID) -> ResizeDimension {
+        guard dimension == .smart || dimension == .smartOpposite else { return dimension }
+        let along: ResizeDimension =
+            (node(of: window)?.parent ?? root).orientation == .horizontal ? .width : .height
+        guard dimension == .smartOpposite else { return along }
+        return along == .width ? .height : .width
     }
 
     /// Give every node of the tree the same weight again, so siblings share space equally.

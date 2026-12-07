@@ -35,6 +35,32 @@ struct ResizeTests {
         #expect(workspace.invariantViolations().isEmpty)
     }
 
+    @Test("smart resizes along the container's direction, smart-opposite across it")
+    func smart() throws {
+        let workspace = try Workspace.make("h[1 v[2 3]]")
+        #expect(workspace.resolved(.smart, around: id(1)) == .width)
+        #expect(workspace.resolved(.smart, around: id(2)) == .height)
+        #expect(workspace.resolved(.smartOpposite, around: id(2)) == .width)
+        #expect(workspace.resolved(.height, around: id(2)) == .height)
+        let wider = resize(workspace, 1, .smart, 100).frames
+        #expect(wider[id(1)]?.width == 600)
+        let taller = resize(workspace, 2, .smart, 100).frames
+        #expect(taller[id(2)]?.height == 400)
+        let across = resize(workspace, 2, .smartOpposite, -100).frames
+        #expect(across[id(2)]?.width == 300)
+    }
+
+    @Test("in an accordion, smart follows the accordion's direction")
+    func smartAccordion() throws {
+        let workspace = try Workspace.make("h[1 v[2 3]]")
+        workspace.setAccordion(true, around: id(2))
+        #expect(workspace.notation == "h[1 av[2 3]]")
+        #expect(workspace.resolved(.smart, around: id(2)) == .height)
+        // Nothing splits the height above the accordion: nothing changes.
+        #expect(!resize(workspace, 2, .smart, 100).changed)
+        #expect(resize(workspace, 2, .smartOpposite, 100).changed)
+    }
+
     @Test("the space comes from the siblings in proportion to their sizes")
     func proportional() throws {
         let workspace = try Workspace.make("h[1 2 3]")

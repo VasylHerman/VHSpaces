@@ -82,7 +82,8 @@ struct ConfigTests {
         #expect(bindings["alt-shift-s"] == .moveNodeToWorkspace("S"))
         #expect(bindings["alt-tab"] == .workspaceBackAndForth)
         #expect(bindings["alt-shift-tab"] == .moveWorkspaceToMonitor(.next, wrapAround: true))
-        #expect(config.bindings.count == 7, "only these keys; the defaults are gone")
+        #expect(bindings["alt-minus"] == .resize(.smart, -50))
+        #expect(config.bindings.count == 8, "only these keys; the defaults are gone")
         #expect(
             config.rules == [
                 WindowRule(app: "com.googlecode.iterm2", workspace: "I"),
@@ -94,7 +95,6 @@ struct ConfigTests {
             config.ignored == [
                 "line 3: after-startup-command",
                 "line 18: gaps.outer.top: only a number is supported yet",
-                "line 25: alt-minus: resize smart -50: resize: 'smart' is not a valid dimension; use width or height",
                 "line 30: alt-shift-semicolon: mode service: unknown command 'mode'; did you mean 'move'?",
                 "line 31: alt-r: several commands on one key are not supported yet",
                 "line 34: [mode.service.binding]: binding modes are not supported yet",

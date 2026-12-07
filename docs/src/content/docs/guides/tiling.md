@@ -79,7 +79,9 @@ one. To start every workspace as an accordion, or always in one direction, set
 ## Resizing
 
 `vhspaces resize width +50` makes the focused window 50 points wider; `-50` makes it narrower,
-and `resize height` does the same up and down. The space comes from the windows next to it, in
+and `resize height` does the same up and down. `resize smart` picks the direction of the window's
+container: width among windows side by side, height among stacked ones; `resize smart-opposite`
+the other one. The space comes from the windows next to it, in
 proportion to their sizes, and no window gets smaller than 5% of its container.
 
 When the window already fills that dimension, its container is resized instead: in
@@ -112,8 +114,8 @@ While VHSpaces manages windows, these keys work in every app (`alt` is the Optio
 | `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | move the focused window left, down, up, right |
 | `alt-slash` | tiles: side by side ↔ stacked; from an accordion, back to tiles |
 | `alt-comma` | accordion; in an accordion, switch its direction |
-| `alt-minus` `alt-equal` | narrower, wider by 50 points |
-| `alt-shift-minus` `alt-shift-equal` | shorter, taller by 50 points |
+| `alt-minus` `alt-equal` | smaller, bigger by 50 points along the container (`resize smart`) |
+| `alt-shift-minus` `alt-shift-equal` | the same across it (`resize smart-opposite`) |
 | `ctrl-alt-b` | `balance` |
 | `alt-shift-space` | `toggle-floating` |
 
