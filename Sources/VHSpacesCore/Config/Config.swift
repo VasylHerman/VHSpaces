@@ -73,6 +73,8 @@ public struct Config: Hashable, Sendable {
     /// `on-focused-monitor-changed = ['move-mouse monitor-lazy-center']`: the mouse pointer goes
     /// to the display that gets focus by a key or command.
     public var mouseFollowsFocus = false
+    /// `[workspace-to-monitor-force-assignment]`: workspaces pinned to a display.
+    public var pins: [String: [DisplayPattern]] = [:]
     /// `start-at-login`, when the file sets it.
     public var startAtLogin: Bool?
     /// What the file has that VHSpaces does not support yet, such as
@@ -139,6 +141,15 @@ public struct Config: Hashable, Sendable {
                 case .success(let binding): config.modes[mode, default: []].append(binding)
                 case .failure(let skipped): config.ignored.append("line \(line): \(keys): \(skipped.reason)")
                 }
+                continue
+            }
+            let pinPrefix = "workspace-to-monitor-force-assignment."
+            if path.hasPrefix(pinPrefix) {
+                let name = String(path.dropFirst(pinPrefix.count))
+                guard WorkspaceName.isValid(name) else {
+                    throw ConfigError(line: line, message: "\"\(name)\" is not a workspace name")
+                }
+                config.pins[name] = try displayPatterns(entry)
                 continue
             }
             switch path {
@@ -318,6 +329,31 @@ public struct Config: Hashable, Sendable {
     private static func string(_ entry: TOMLEntry) throws(ConfigError) -> String {
         guard case .string(let text) = entry.value else { throw wrongType(entry, "text in quotes") }
         return text
+    }
+
+    /// `'main'`, `'secondary'`, a number from 1, a display name pattern, or a list of them.
+    private static func displayPatterns(_ entry: TOMLEntry) throws(ConfigError) -> [DisplayPattern] {
+        let values: [TOMLValue]
+        if case .array(let list) = entry.value { values = list } else { values = [entry.value] }
+        var patterns: [DisplayPattern] = []
+        for value in values {
+            switch value {
+            case .string("main"): patterns.append(.main)
+            case .string("secondary"): patterns.append(.secondary)
+            case .string(let text):
+                guard (try? Regex(text)) != nil else {
+                    throw ConfigError(
+                        line: entry.line, message: "'\(text)' is not a valid display name pattern")
+                }
+                patterns.append(.name(text))
+            case .integer(let number) where number >= 1: patterns.append(.number(number))
+            default:
+                throw wrongType(
+                    entry, "'main', 'secondary', a display number from 1, a name, or a list of them")
+            }
+        }
+        guard !patterns.isEmpty else { throw wrongType(entry, "at least one display") }
+        return patterns
     }
 
     /// A regular expression; one that does not compile is an error on its line.
@@ -534,6 +570,15 @@ public struct ConfigOption: Hashable, Sendable {
                     "When a key or command moves focus to another display, move the mouse pointer to the middle of it, unless it is on that display already. Clicks never move it.",
                 uk:
                     "Коли клавіша чи команда переводить фокус на інший дисплей, переносити вказівник миші в його центр, якщо він ще не на цьому дисплеї. Клацання мишею його не переносять."
+            )),
+        ConfigOption(
+            key: "[workspace-to-monitor-force-assignment]", type: Localized(en: "table", uk: "таблиця"),
+            defaultValue: "",
+            summary: Localized(
+                en:
+                    "Pin workspaces to a display: `<workspace> = 'main'`, `'secondary'`, a number from 1 (left to right), a display name pattern, or a list of them, the first connected one wins. A pinned workspace always shows there and does not move.",
+                uk:
+                    "Закріплює простори за дисплеями: `<workspace> = 'main'`, `'secondary'`, номер від 1 (зліва направо), шаблон назви дисплея або їх список; діє перший під'єднаний. Закріплений простір завжди показується там і не переноситься."
             )),
         ConfigOption(
             key: "start-at-login", type: Localized(en: "true or false", uk: "true або false"),

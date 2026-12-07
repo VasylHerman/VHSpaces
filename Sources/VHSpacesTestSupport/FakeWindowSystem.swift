@@ -74,6 +74,11 @@ public final class FakeWindowSystem: WindowSystem {
 
     public func visibleFrames() -> [Rect] { [screen] + otherScreens }
 
+    /// The displays' names, main first; empty unless a test sets them.
+    public var screenNames: [String] = []
+
+    public func displayNames() -> [String] { screenNames }
+
     @discardableResult
     public func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect {
         let index = try indexOf(window)

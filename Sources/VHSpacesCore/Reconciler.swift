@@ -45,6 +45,18 @@ public struct ReconcileResult: Hashable, Sendable {
 }
 
 /// A display and the workspace it shows.
+/// Which display a pinned workspace goes to (`workspace-to-monitor-force-assignment`).
+public enum DisplayPattern: Hashable, Sendable {
+    /// The main display.
+    case main
+    /// The first other display, left to right.
+    case secondary
+    /// Displays numbered left to right, from 1.
+    case number(Int)
+    /// A display whose name contains a match of this regular expression, case ignored.
+    case name(String)
+}
+
 public struct Display: Hashable, Sendable, Codable {
     /// The display's visible frame: without the menu bar and the Dock.
     public var frame: Rect
@@ -92,6 +104,38 @@ public final class Reconciler {
             statusMayHaveChanged()
         }
     }
+    /// Workspaces pinned to a display: the first pattern that names a connected display wins.
+    /// A pinned workspace shows only there while that display is connected.
+    public var pins: [String: [DisplayPattern]] = [:]
+    /// The names of the displays, in the order of `displays`.
+    private var displayNames: [String] = []
+
+    /// The display index `name` is pinned to among `frames` (the displays by default), nil when it
+    /// is not pinned or none of its displays is connected.
+    func pinnedDisplay(_ name: String, frames: [Rect]? = nil) -> Int? {
+        guard let patterns = pins.first(where: { Self.sameName($0.key, name) })?.value else { return nil }
+        let frames = frames ?? displays.map(\.frame)
+        let leftToRight = frames.indices.sorted {
+            (frames[$0].minX, frames[$0].minY) < (frames[$1].minX, frames[$1].minY)
+        }
+        for pattern in patterns {
+            switch pattern {
+            case .main where !frames.isEmpty: return 0
+            case .secondary: if let other = leftToRight.first(where: { $0 != 0 }) { return other }
+            case .number(let number) where leftToRight.indices.contains(number - 1):
+                return leftToRight[number - 1]
+            case .name(let regex):
+                if let index = frames.indices.first(where: {
+                    displayNames.indices.contains($0) && WindowRule.contains(displayNames[$0], pattern: regex)
+                }) {
+                    return index
+                }
+            default: break
+            }
+        }
+        return nil
+    }
+
     /// The display each workspace was last shown on, so a hidden workspace comes back there
     /// instead of on the display with focus.
     private var lastShownOn: [String: Rect] = [:]
@@ -317,6 +361,7 @@ public final class Reconciler {
             rescueIfParked(existing[id], screens: screens, into: &result)
         }
 
+        displayNames = system.displayNames()
         syncDisplays(screens)
 
         // Focus moved to a window on another display: its workspace becomes the current one.
@@ -666,7 +711,8 @@ public final class Reconciler {
     /// workspace (the hidden one if every other workspace has windows).
     @discardableResult
     public func moveWorkspace(toDisplay index: Int) -> ReconcileResult {
-        guard !isPaused, displays.indices.contains(index),
+        // A pinned workspace stays on its display.
+        guard !isPaused, displays.indices.contains(index), pinnedDisplay(workspace.name) == nil,
             let here = displays.firstIndex(where: { $0.workspace == workspace.name }), here != index
         else { return ReconcileResult() }
         let replaced = displays[index].workspace
@@ -684,6 +730,8 @@ public final class Reconciler {
     @discardableResult
     public func summon(_ name: String) -> ReconcileResult {
         guard !isPaused else { return ReconcileResult() }
+        // A pinned workspace is not pulled away from its display: it just gets focus there.
+        if pinnedDisplay(name) != nil { return show(name) }
         let space = workspace(creating: name)
         guard space !== workspace else { return ReconcileResult() }
         guard let here = displays.firstIndex(where: { $0.workspace == workspace.name }),
@@ -787,7 +835,9 @@ public final class Reconciler {
     /// `displays` does not show, else `fallback`.
     private func filler(for displays: [Display], otherwise fallback: String) -> String {
         let shown = Set(displays.map(\.workspace))
-        return workspaces.first { !shown.contains($0.name) && $0.hasNoWindows }?.name ?? fallback
+        return workspaces.first {
+            !shown.contains($0.name) && $0.hasNoWindows && pinnedDisplay($0.name) == nil
+        }?.name ?? fallback
     }
 
     /// Floating windows and dialogs stay where they are on screen: when their workspace moves to
@@ -845,7 +895,7 @@ public final class Reconciler {
         let home = lastShownOn[space.name].flatMap { frame in
             displays.firstIndex { $0.frame.isClose(to: frame) }
         }
-        let index = home ?? 0
+        let index = pinnedDisplay(space.name) ?? home ?? 0
         displays[index].workspace = space.name
     }
 
@@ -881,10 +931,15 @@ public final class Reconciler {
         }
         for index in screens.indices where assigned[index] == nil {
             let free = workspaces.filter { !assigned.contains($0.name) }
-            let returning = free.first { homes[$0.name]?.isClose(to: screens[index]) == true }
+            let unpinned = free.filter { pinnedDisplay($0.name, frames: screens) == nil }
+            let pinnedHere = free.first { pinnedDisplay($0.name, frames: screens) == index }
+            let returning = unpinned.first { homes[$0.name]?.isClose(to: screens[index]) == true }
+            let keepsCurrent =
+                displays.isEmpty && index == 0 && !assigned.contains(workspace.name)
+                && (pinnedDisplay(workspace.name, frames: screens) ?? 0) == 0
             let pick =
-                (displays.isEmpty && index == 0 && !assigned.contains(workspace.name) ? workspace : nil)
-                ?? returning ?? free.first { $0.hasNoWindows } ?? free.first
+                (keepsCurrent ? workspace : nil) ?? pinnedHere
+                ?? returning ?? unpinned.first { $0.hasNoWindows } ?? unpinned.first
             assigned[index] = (pick ?? newWorkspace(avoiding: assigned)).name
         }
         let before = displays
