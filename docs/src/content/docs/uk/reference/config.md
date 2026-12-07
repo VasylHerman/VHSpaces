@@ -17,6 +17,7 @@ description: Усі параметри у vhspaces.toml.
 | `accordion-padding` | число від 0 до 200 | `30` | На скільки пунктів кожне вікно акордеона зсунуте від попереднього, щоб було видно краї інших. На малому екрані менше, щоб кожне вікно мало більшу частину місця. |
 | `[mode.main.binding]` | таблиця |  | Клавіші й команди, які вони виконують, наприклад `alt-h = 'focus left'`. Діють лише ці клавіші: без файла налаштувань VHSpaces використовує свої типові. |
 | `[[on-window-detected]]` | список таблиць |  | Правило для нових вікон однієї програми: `if.app-id` (ідентифікатор програми) і `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх. |
+| `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` або `[]` | `[]` | Коли клавіша чи команда переводить фокус на інший дисплей, переносити вказівник миші в його центр, якщо він ще не на цьому дисплеї. Клацання мишею його не переносять. |
 | `start-at-login` | true або false |  | Запускати VHSpaces під час входу в систему, як Launch at Login у меню. |
 
 ## Приклад
@@ -25,6 +26,8 @@ description: Усі параметри у vhspaces.toml.
 # ~/.config/vhspaces/vhspaces.toml
 config-version = 2
 persistent-workspaces = ["1", "2", "3", "S"]   # always there, in this order
+# the mouse pointer follows focus to another display
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
 [gaps]
 inner.horizontal = 8

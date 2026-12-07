@@ -92,6 +92,11 @@ one display it shows just its workspace. The menu lists every workspace with its
   focus, also from another display, which then shows the first empty workspace.
 - `focus-monitor` (`alt-ctrl-h/j/k/l`) moves focus to another display, also one whose workspace
   has no windows. Typing still goes to the last window until you click or open another.
+- **The mouse pointer can follow focus.** With
+  `on-focused-monitor-changed = ['move-mouse monitor-lazy-center']` in the
+  [config](../configuration/), a key or command that moves focus to another display also moves the
+  pointer to the middle of it, so the next click or scroll lands there. A pointer already on that
+  display stays where it is, and clicks never move it. Off by default.
 - **Unplugging a display** hides its workspace: its windows wait like those of any hidden
   workspace, and `workspace <name>` shows them on another display. **Plugging it back in**
   brings the same workspace back to it, unless that workspace is now shown on another display:

@@ -103,6 +103,18 @@ public final class FakeWindowSystem: WindowSystem {
         setFocus(windowList[index])
     }
 
+    /// Where the mouse pointer is; the user moves it by setting this.
+    public var mouse = Point.zero
+    /// Every `moveMouse` call, oldest first.
+    public private(set) var mouseMoves: [Point] = []
+
+    public func mouseLocation() -> Point { mouse }
+
+    public func moveMouse(to point: Point) {
+        mouse = point
+        mouseMoves.append(point)
+    }
+
     // MARK: - Scripting what the user and apps do
 
     /// Open a window, like an app does. It gets focus unless `focus` is false.

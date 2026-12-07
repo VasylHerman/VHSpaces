@@ -220,6 +220,7 @@ final class AppController: AppControl {
         options = commandLine.applying(loaded)
         reconciler.gaps = options.gaps
         reconciler.accordionPadding = loaded.accordionPadding
+        reconciler.mouseFollowsFocus = loaded.mouseFollowsFocus
         reconciler.newWorkspaceAccordion = loaded.newWorkspaceAccordion
         reconciler.newWorkspaceOrientation = loaded.newWorkspaceOrientation
         reconciler.shouldManage = options.manages

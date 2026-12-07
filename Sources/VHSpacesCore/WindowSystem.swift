@@ -144,6 +144,12 @@ public protocol WindowSystem: AnyObject {
     /// Give a window keyboard focus and raise it, activating its app.
     func focus(_ window: WindowID) throws(WindowSystemError)
 
+    /// Where the mouse pointer is.
+    func mouseLocation() -> Point
+
+    /// Move the mouse pointer, without clicking.
+    func moveMouse(to point: Point)
+
     /// Called on the main actor for every event. Set by the owner of the window system.
     var onEvent: (@MainActor (WindowSystemEvent) -> Void)? { get set }
 }

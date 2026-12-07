@@ -74,6 +74,13 @@ public struct Rect: Hashable, Sendable, Codable, CustomStringConvertible {
         minX <= point.x && point.x < maxX && minY <= point.y && point.y < maxY
     }
 
+    /// How far the point is from the rect, 0 inside it.
+    public func distance(to point: Point) -> Double {
+        let dx = max(minX - point.x, 0, point.x - maxX)
+        let dy = max(minY - point.y, 0, point.y - maxY)
+        return (dx * dx + dy * dy).squareRoot()
+    }
+
     /// Whether the two rects share any area. Touching edges do not count.
     public func intersects(_ other: Rect) -> Bool {
         minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY

@@ -124,6 +124,18 @@ final class AccessibilityWindowSystem: WindowSystem {
 
     private static func isClose(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.5 }
 
+    func mouseLocation() -> Point {
+        // Global coordinates with the origin top-left of the main display, like AX.
+        let location = CGEvent(source: nil)?.location ?? .zero
+        return Point(x: location.x, y: location.y)
+    }
+
+    func moveMouse(to point: Point) {
+        CGWarpMouseCursorPosition(CGPoint(x: point.x, y: point.y))
+        // Warping detaches the pointer from the mouse for a moment; attach it again.
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
     func focus(_ window: WindowID) throws(WindowSystemError) {
         let element = try windowElement(window)
         guard let pid = windowElements[window]?.pid,
