@@ -20,6 +20,9 @@ A window manager needs a powerful permission, so here is exactly what VHSpaces u
 - It does not read what is inside windows: no text, no documents, no passwords.
 - It does not log keystrokes or synthesize key presses or clicks.
 - It does not connect to the network. No analytics, no update checks, no telemetry.
+- It does not start programs or move the mouse pointer on its own. It does only when your
+  [config](../guides/configuration/#running-programs) asks for it: `exec-and-forget`,
+  `after-startup-command`, `exec-on-workspace-change`, `move-mouse`.
 
 Its logs name windows by number, not by title. Titles appear only in the output of
 `vhspaces debug-state` and `vhspaces list-windows`, which only your user account can request (see

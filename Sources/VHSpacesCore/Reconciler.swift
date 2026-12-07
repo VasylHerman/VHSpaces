@@ -93,7 +93,10 @@ public final class Reconciler {
     /// The current workspace: the one on the display with focus. Commands act on it.
     public private(set) var workspace: Workspace {
         didSet {
-            if oldValue !== workspace { previousWorkspace = oldValue.name }
+            if oldValue !== workspace {
+                previousWorkspace = oldValue.name
+                queueHook(.workspaceChanged(from: oldValue.name, to: workspace.name))
+            }
             statusMayHaveChanged()
         }
     }
@@ -267,7 +270,38 @@ public final class Reconciler {
     private var relocations: [WindowID: (from: Rect, to: Rect)] = [:]
     /// The focused window as of the last reconcile, to notice when focus moves to a window on a
     /// hidden workspace (the user clicked it in the Dock or switched to its app).
-    private var lastSeenFocus: WindowID?
+    private var lastSeenFocus: WindowID? {
+        didSet {
+            if let window = lastSeenFocus, window != oldValue { queueHook(.focusChanged(window)) }
+        }
+    }
+
+    // MARK: - Hooks
+
+    /// Something the config's hooks react to: `exec-on-workspace-change`, `on-focus-changed`.
+    public enum HookEvent: Hashable, Sendable {
+        case workspaceChanged(from: String, to: String)
+        case focusChanged(WindowID)
+    }
+
+    /// Whether to collect hook events; off unless the config has hooks.
+    public var queuesHooks = false
+    /// Called when the first event since the last `takeHookEvents()` arrives. The app runs the
+    /// hooks on the next run loop turn, never in the middle of a reconcile or a command.
+    public var onHookEvent: (() -> Void)?
+    private var hookEvents: [HookEvent] = []
+
+    private func queueHook(_ event: HookEvent) {
+        guard queuesHooks else { return }
+        hookEvents.append(event)
+        if hookEvents.count == 1 { onHookEvent?() }
+    }
+
+    /// The hook events since the last call, oldest first.
+    public func takeHookEvents() -> [HookEvent] {
+        defer { hookEvents = [] }
+        return hookEvents
+    }
 
     /// The most recently focused window of the current workspace.
     public var lastFocused: WindowID? {
@@ -812,6 +846,24 @@ public final class Reconciler {
         guard !isPaused, !workspace.holds(window), let space = workspaceOf(window), isShown(space)
         else { return }
         workspace = space
+    }
+
+    /// `move-mouse`: the middle of the display with focus, or of the focused window, unless the
+    /// pointer is there already (on that display, or inside that window).
+    public func moveMouse(to target: MouseTarget) {
+        guard !isPaused, !dryRun else { return }
+        let mouse = system.mouseLocation()
+        switch target {
+        case .monitorLazyCenter:
+            guard let now = currentDisplay else { return }
+            let nearest = displays.map(\.frame).min { $0.distance(to: mouse) < $1.distance(to: mouse) }
+            if nearest != now { system.moveMouse(to: now.center) }
+        case .windowLazyCenter:
+            guard let focused = system.focusedWindowID(),
+                let frame = system.windows().first(where: { $0.id == focused })?.frame
+            else { return }
+            if !frame.contains(mouse) { system.moveMouse(to: frame.center) }
+        }
     }
 
     /// A tiled window that stayed wider or taller than `target` cannot get smaller than that.

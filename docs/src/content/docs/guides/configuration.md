@@ -165,6 +165,32 @@ to a key:
 ctrl-alt-r = 'run-callback --for-every-window on-window-detected'
 ```
 
+## Running programs
+
+VHSpaces can run programs and commands when something happens, for example to keep a status bar
+such as SketchyBar in step with the workspaces:
+
+```toml
+# Once, when VHSpaces starts managing windows
+after-startup-command = ['exec-and-forget sketchybar']
+
+# On every workspace change, with the new and the previous workspace in the environment
+exec-on-workspace-change = ['/bin/bash', '-c',
+    'sketchybar --trigger workspace_change FOCUSED=$VHSPACES_FOCUSED_WORKSPACE PREV=$VHSPACES_PREV_WORKSPACE']
+
+# Whenever another window gets focus
+on-focus-changed = ['move-mouse window-lazy-center']
+```
+
+- `after-startup-command` and `on-focus-changed` take [commands](../../reference/commands/);
+  `exec-and-forget <shell command>` runs a command with `/bin/bash -c` without waiting.
+- `exec-on-workspace-change` is a program and its arguments, run directly (use `/bin/bash -c` for
+  a shell). `VHSPACES_FOCUSED_WORKSPACE` and `VHSPACES_PREV_WORKSPACE` hold the workspaces; scripts
+  written for another window manager need these names. A program still running after 10 seconds
+  is stopped.
+- Programs run after the change, never holding up VHSpaces, with Homebrew's folders on their
+  `PATH`. Their output is discarded.
+
 ## Trying VHSpaces on some apps only
 
 While trying VHSpaces out, you can let it manage only some apps, or work out the layout without

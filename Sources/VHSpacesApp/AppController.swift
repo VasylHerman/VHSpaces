@@ -141,7 +141,10 @@ final class AppController: AppControl {
             settings: RuntimeSettings(
                 trusted: false, allowlist: options.allow.sorted(), dryRun: options.dryRun))
         commands.control = self
+        commands.runner = processRunner
     }
+
+    private let processRunner = ProcessRunner()
 
     func run() -> Never {
         let app = NSApplication.shared
@@ -151,6 +154,10 @@ final class AppController: AppControl {
         reconciler.requestReconcile = { [weak self] urgency in self?.schedule(urgency) }
         reconciler.onReconcile = { [weak self] result in self?.report(result) }
         reconciler.onStatusChange = { [weak self] _ in self?.menu.update() }
+        // Hooks run after the change that caused them, never inside a reconcile or a command.
+        reconciler.onHookEvent = { [weak self] in
+            DispatchQueue.main.async { self?.commands.runHooks() }
+        }
         let allow = options.allow.isEmpty ? "every app" : options.allow.sorted().joined(separator: ",")
         logger.notice(
             "\(VHSpacesInfo.versionLine, privacy: .public) starting: manages \(allow, privacy: .public) dryRun=\(self.options.dryRun, privacy: .public)"
@@ -243,6 +250,8 @@ final class AppController: AppControl {
         reconciler.accordionPadding = loaded.accordionPadding
         reconciler.mouseFollowsFocus = loaded.mouseFollowsFocus
         reconciler.pins = loaded.pins
+        commands.setHooks(
+            workspaceChange: loaded.workspaceChangeProgram, focusChange: loaded.focusChangeCommands)
         reconciler.newWorkspaceAccordion = loaded.newWorkspaceAccordion
         reconciler.newWorkspaceOrientation = loaded.newWorkspaceOrientation
         reconciler.shouldManage = options.manages
@@ -285,6 +294,7 @@ final class AppController: AppControl {
                 observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
                 observer.start()
                 reconciler.start()
+                commands.runStartupCommands(currentConfig.startupCommands)
             }
             if !hotKeys.isRegistered { hotKeys.register(modeBindings, mode: mode) }
         } else if started, !reconciler.isPaused {

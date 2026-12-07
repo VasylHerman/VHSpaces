@@ -169,6 +169,32 @@ run = 'layout floating'
 ctrl-alt-r = 'run-callback --for-every-window on-window-detected'
 ```
 
+## Запуск програм
+
+VHSpaces може запускати програми й команди, коли щось стається, наприклад щоб рядок стану на
+кшталт SketchyBar показував актуальні простори:
+
+```toml
+# Один раз, коли VHSpaces починає керувати вікнами
+after-startup-command = ['exec-and-forget sketchybar']
+
+# Під час кожної зміни простору, з новим і попереднім простором у змінних середовища
+exec-on-workspace-change = ['/bin/bash', '-c',
+    'sketchybar --trigger workspace_change FOCUSED=$VHSPACES_FOCUSED_WORKSPACE PREV=$VHSPACES_PREV_WORKSPACE']
+
+# Щоразу, коли фокус переходить до іншого вікна
+on-focus-changed = ['move-mouse window-lazy-center']
+```
+
+- `after-startup-command` і `on-focus-changed` приймають [команди](../../reference/commands/);
+  `exec-and-forget <shell command>` запускає команду через `/bin/bash -c` і не чекає на неї.
+- `exec-on-workspace-change` — програма та її аргументи, що запускаються напряму (для оболонки
+  використайте `/bin/bash -c`). `VHSPACES_FOCUSED_WORKSPACE` і `VHSPACES_PREV_WORKSPACE` містять
+  простори; скриптам, написаним для іншого віконного менеджера, потрібні саме ці назви. Програму,
+  що працює довше 10 секунд, буде зупинено.
+- Програми запускаються після зміни й ніколи не затримують VHSpaces; теки Homebrew є в їхньому
+  `PATH`. Їхній вивід відкидається.
+
 ## Спробувати VHSpaces лише на кількох програмах
 
 Поки ви пробуєте VHSpaces, можна дозволити йому керувати лише кількома програмами або обчислювати

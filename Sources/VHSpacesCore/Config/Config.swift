@@ -73,6 +73,12 @@ public struct Config: Hashable, Sendable {
     /// `on-focused-monitor-changed = ['move-mouse monitor-lazy-center']`: the mouse pointer goes
     /// to the display that gets focus by a key or command.
     public var mouseFollowsFocus = false
+    /// `after-startup-command`: commands run once when VHSpaces starts managing windows.
+    public var startupCommands: [Command] = []
+    /// `on-focus-changed`: commands run when another window gets focus.
+    public var focusChangeCommands: [Command] = []
+    /// `exec-on-workspace-change`: a program and its arguments, run on every workspace change.
+    public var workspaceChangeProgram: [String] = []
     /// `[gaps]` values that differ per display.
     public var gapOverrides: [GapOverride] = []
     /// `[workspace-to-monitor-force-assignment]`: workspaces pinned to a display.
@@ -171,12 +177,15 @@ public struct Config: Hashable, Sendable {
                 "enable-normalization-opposite-orientation-for-nested-containers"
             where entry.value == .boolean(true),
                 "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false),
-                "after-startup-command" where entry.value == .array([]),
                 "after-login-command" where entry.value == .array([]),
-                "on-mode-changed" where entry.value == .array([]),
-                "exec-on-workspace-change" where entry.value == .array([]),
-                "on-focus-changed" where entry.value == .array([]):
+                "on-mode-changed" where entry.value == .array([]):
                 break
+            case "after-startup-command":
+                config.startupCommands = commandList(entry, ignored: &config.ignored)
+            case "on-focus-changed":
+                config.focusChangeCommands = commandList(entry, ignored: &config.ignored)
+            case "exec-on-workspace-change":
+                config.workspaceChangeProgram = try strings(entry)
             case "on-focused-monitor-changed":
                 switch entry.value {
                 case .array([]): config.mouseFollowsFocus = false
@@ -406,6 +415,26 @@ public struct Config: Hashable, Sendable {
         return patterns
     }
 
+    /// A list of command lines; one VHSpaces cannot run is listed in `ignored` and left out.
+    private static func commandList(_ entry: TOMLEntry, ignored: inout [String]) -> [Command] {
+        let lines: [String]
+        switch entry.value {
+        case .string(let text): lines = [text]
+        case .array(let values):
+            lines = values.compactMap { if case .string(let text) = $0 { text } else { nil } }
+        default: lines = []
+        }
+        var commands: [Command] = []
+        for line in lines {
+            do {
+                commands.append(try Command.parse(line))
+            } catch {
+                ignored.append("line \(entry.line): \(entry.path): \(line): \(error.description)")
+            }
+        }
+        return commands
+    }
+
     /// A regular expression; one that does not compile is an error on its line.
     private static func pattern(_ entry: TOMLEntry) throws(ConfigError) -> String {
         let text = try string(entry)
@@ -629,6 +658,34 @@ public struct ConfigOption: Hashable, Sendable {
                     "Pin workspaces to a display: `<workspace> = 'main'`, `'secondary'`, a number from 1 (left to right), a display name pattern, or a list of them, the first connected one wins. A pinned workspace always shows there and does not move.",
                 uk:
                     "Закріплює простори за дисплеями: `<workspace> = 'main'`, `'secondary'`, номер від 1 (зліва направо), шаблон назви дисплея або їх список; діє перший під'єднаний. Закріплений простір завжди показується там і не переноситься."
+            )),
+        ConfigOption(
+            key: "after-startup-command", type: Localized(en: "list of commands", uk: "список команд"),
+            defaultValue: "`[]`",
+            summary: Localized(
+                en:
+                    "Commands run once when VHSpaces starts managing windows, such as `exec-and-forget sketchybar`.",
+                uk:
+                    "Команди, що виконуються один раз, коли VHSpaces починає керувати вікнами, як-от `exec-and-forget sketchybar`."
+            )),
+        ConfigOption(
+            key: "exec-on-workspace-change",
+            type: Localized(en: "program and arguments", uk: "програма й аргументи"),
+            defaultValue: "`[]`",
+            summary: Localized(
+                en:
+                    "A program run on every workspace change, with `VHSPACES_FOCUSED_WORKSPACE` and `VHSPACES_PREV_WORKSPACE` in its environment; stopped after 10 seconds.",
+                uk:
+                    "Програма, що запускається під час кожної зміни простору, з `VHSPACES_FOCUSED_WORKSPACE` і `VHSPACES_PREV_WORKSPACE` у середовищі; зупиняється через 10 секунд."
+            )),
+        ConfigOption(
+            key: "on-focus-changed", type: Localized(en: "list of commands", uk: "список команд"),
+            defaultValue: "`[]`",
+            summary: Localized(
+                en:
+                    "Commands run whenever another window gets focus, such as `move-mouse window-lazy-center`.",
+                uk:
+                    "Команди, що виконуються щоразу, коли фокус переходить до іншого вікна, як-от `move-mouse window-lazy-center`."
             )),
         ConfigOption(
             key: "start-at-login", type: Localized(en: "true or false", uk: "true або false"),
