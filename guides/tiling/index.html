@@ -110,14 +110,22 @@ the screen nothing happens; focus does not wrap around.</p>
 <p>At the edge of the screen nothing happens.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="changing-a-split">Changing a split</h2><a class="sl-anchor-link" href="#changing-a-split"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Changing a split”</span></a></div>
 <p><code dir="auto">vhspaces layout v</code> stacks the focused window and its siblings, <code dir="auto">layout h</code> puts them side by
-side, and <code dir="auto">layout toggle</code> switches between the two.</p>
+side, and <code dir="auto">layout toggle</code> switches between the two (<code dir="auto">horizontal</code> and <code dir="auto">vertical</code> work too).</p>
+<p>With several values, the windows take the first one they do not have yet. The default keys use
+this:</p>
+<ul>
+<li><code dir="auto">alt-slash</code> is <code dir="auto">layout tiles horizontal vertical</code>: an accordion goes back to tiles; tiles switch
+between side by side and stacked.</li>
+<li><code dir="auto">alt-comma</code> is <code dir="auto">layout accordion horizontal vertical</code>: tiles become an accordion; an accordion
+switches its direction.</li>
+</ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="accordion">Accordion</h2><a class="sl-anchor-link" href="#accordion"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Accordion”</span></a></div>
 <p><code dir="auto">vhspaces layout accordion</code> puts the focused window and its siblings on top of each other, each
 shifted 30 points along the container’s direction, so the edges of the others show: a stack of
 cards in the space the container had. <code dir="auto">focus</code> steps through them in order (<code dir="auto">left</code>/<code dir="auto">right</code> in a
 side-by-side accordion, <code dir="auto">up</code>/<code dir="auto">down</code> in a stacked one) and brings each to the front.
-<code dir="auto">layout tiles</code> lays them out again, as do <code dir="auto">layout h</code> and <code dir="auto">layout v</code>; <code dir="auto">layout toggle</code> turns
-the accordion to the other direction. <code dir="auto">debug-state</code> shows an accordion with <code dir="auto">"accordion": true</code>,
+<code dir="auto">layout tiles</code> lays them out again; <code dir="auto">layout h</code>, <code dir="auto">layout v</code> and <code dir="auto">layout toggle</code> change the
+accordion’s direction and keep it an accordion. <code dir="auto">debug-state</code> shows an accordion with <code dir="auto">"accordion": true</code>,
 and its notation with an <code dir="auto">a</code> in front: <code dir="auto">ah[1 2 3]</code>.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="resizing">Resizing</h2><a class="sl-anchor-link" href="#resizing"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Resizing”</span></a></div>
 <p><code dir="auto">vhspaces resize width +50</code> makes the focused window 50 points wider; <code dir="auto">-50</code> makes it narrower,
@@ -161,11 +169,11 @@ their app’s <a href="../workspaces/">workspace</a>.</li>
 </tr>
 <tr>
 <td><code dir="auto">alt-slash</code></td>
-<td><code dir="auto">layout toggle</code></td>
+<td>tiles: side by side ↔ stacked; from an accordion, back to tiles</td>
 </tr>
 <tr>
-<td><code dir="auto">alt-w</code> <code dir="auto">alt-e</code></td>
-<td><code dir="auto">layout accordion</code>, <code dir="auto">layout tiles</code></td>
+<td><code dir="auto">alt-comma</code></td>
+<td>accordion; in an accordion, switch its direction</td>
 </tr>
 <tr>
 <td><code dir="auto">alt-minus</code> <code dir="auto">alt-equal</code></td>
@@ -176,7 +184,7 @@ their app’s <a href="../workspaces/">workspace</a>.</li>
 <td>shorter, taller by 50 points</td>
 </tr>
 <tr>
-<td><code dir="auto">alt-shift-b</code></td>
+<td><code dir="auto">ctrl-alt-b</code></td>
 <td><code dir="auto">balance</code></td>
 </tr>
 <tr>
@@ -189,4 +197,4 @@ their app’s <a href="../workspaces/">workspace</a>.</li>
 VHSpaces is turned off, they type as usual. Every key is in the
 <a href="../../reference/keybindings/">Keybindings reference</a>, and every command in the
 <a href="../../reference/commands/">Commands reference</a>.</p>
-</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/VasylHerman/VHSpaces/edit/main/docs/src/content/docs/guides/tiling.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a><p>Last updated: <time datetime="2026-12-06T21:49:06.000Z">Dec 6, 2026</time></p></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/VHSpaces/getting-started/build-from-source/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Build from source</span></span></a><a href="/VHSpaces/guides/workspaces/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Workspaces</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/VasylHerman/VHSpaces/edit/main/docs/src/content/docs/guides/tiling.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a><p>Last updated: <time datetime="2026-12-07T10:14:34.000Z">Dec 7, 2026</time></p></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/VHSpaces/getting-started/build-from-source/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Build from source</span></span></a><a href="/VHSpaces/guides/workspaces/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Workspaces</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>

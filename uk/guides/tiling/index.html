@@ -111,13 +111,20 @@ VHSpaces не чіпає.</li>
 <p>На краю екрана нічого не відбувається.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="зміна-поділу">Зміна поділу</h2><a class="sl-anchor-link" href="#зміна-поділу"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Зміна поділу”</span></a></div>
 <p><code dir="auto">vhspaces layout v</code> ставить вікно у фокусі та його сусідів одне над одним, <code dir="auto">layout h</code> — поруч, а
-<code dir="auto">layout toggle</code> перемикає між цими варіантами.</p>
+<code dir="auto">layout toggle</code> перемикає між цими варіантами (<code dir="auto">horizontal</code> і <code dir="auto">vertical</code> теж працюють).</p>
+<p>З кількома значеннями вікна отримують перше, якого в них ще немає. Так працюють типові клавіші:</p>
+<ul>
+<li><code dir="auto">alt-slash</code> — це <code dir="auto">layout tiles horizontal vertical</code>: акордеон знову стає плитками; плитки
+перемикаються між «поруч» і «одне над одним».</li>
+<li><code dir="auto">alt-comma</code> — це <code dir="auto">layout accordion horizontal vertical</code>: плитки стають акордеоном; акордеон
+змінює напрямок.</li>
+</ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="акордеон">Акордеон</h2><a class="sl-anchor-link" href="#акордеон"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Акордеон”</span></a></div>
 <p><code dir="auto">vhspaces layout accordion</code> кладе вікно у фокусі та його сусідів одне на одне, кожне зсунуте на
 30 точок у напрямку контейнера, щоб було видно краї інших: стос карток на місці контейнера.
 <code dir="auto">focus</code> проходить по них по черзі (<code dir="auto">left</code>/<code dir="auto">right</code> в акордеоні поруч, <code dir="auto">up</code>/<code dir="auto">down</code> — в акордеоні
-одне над одним) і виводить кожне наперед. <code dir="auto">layout tiles</code> знову розкладає їх, так само як
-<code dir="auto">layout h</code> і <code dir="auto">layout v</code>; <code dir="auto">layout toggle</code> повертає акордеон в інший бік. <code dir="auto">debug-state</code> позначає
+одне над одним) і виводить кожне наперед. <code dir="auto">layout tiles</code> знову розкладає їх; <code dir="auto">layout h</code>,
+<code dir="auto">layout v</code> і <code dir="auto">layout toggle</code> змінюють напрямок акордеона, і він лишається акордеоном. <code dir="auto">debug-state</code> позначає
 акордеон як <code dir="auto">"accordion": true</code>, а в нотації перед ним стоїть <code dir="auto">a</code>: <code dir="auto">ah[1 2 3]</code>.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="зміна-розміру">Зміна розміру</h2><a class="sl-anchor-link" href="#зміна-розміру"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Зміна розміру”</span></a></div>
 <p><code dir="auto">vhspaces resize width +50</code> робить вікно у фокусі на 50 точок ширшим, <code dir="auto">-50</code> — вужчим, а
@@ -162,11 +169,11 @@ VHSpaces не чіпає.</li>
 </tr>
 <tr>
 <td><code dir="auto">alt-slash</code></td>
-<td><code dir="auto">layout toggle</code></td>
+<td>плитки: поруч ↔ одне над одним; акордеон знову стає плитками</td>
 </tr>
 <tr>
-<td><code dir="auto">alt-w</code> <code dir="auto">alt-e</code></td>
-<td><code dir="auto">layout accordion</code>, <code dir="auto">layout tiles</code></td>
+<td><code dir="auto">alt-comma</code></td>
+<td>акордеон; в акордеоні — змінити його напрямок</td>
 </tr>
 <tr>
 <td><code dir="auto">alt-minus</code> <code dir="auto">alt-equal</code></td>
@@ -177,7 +184,7 @@ VHSpaces не чіпає.</li>
 <td>нижче, вище на 50 точок</td>
 </tr>
 <tr>
-<td><code dir="auto">alt-shift-b</code></td>
+<td><code dir="auto">ctrl-alt-b</code></td>
 <td><code dir="auto">balance</code></td>
 </tr>
 <tr>
@@ -190,4 +197,4 @@ VHSpaces не чіпає.</li>
 Коли VHSpaces вимкнено, вони друкують як зазвичай. Усі клавіші — у
 <a href="../../reference/keybindings/">довіднику гарячих клавіш</a>, а всі команди — у
 <a href="../../reference/commands/">довіднику команд</a>.</p>
-</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/VasylHerman/VHSpaces/edit/main/docs/src/content/docs/uk/guides/tiling.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Редагувати сторінку</a><p>Останнє оновлення: <time datetime="2026-12-06T21:49:06.000Z">6 груд. 2026 р.</time></p></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/VHSpaces/uk/getting-started/build-from-source/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Назад<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Збірка з вихідного коду</span></span></a><a href="/VHSpaces/uk/guides/workspaces/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Далі<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Робочі простори</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/VasylHerman/VHSpaces/edit/main/docs/src/content/docs/uk/guides/tiling.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Редагувати сторінку</a><p>Останнє оновлення: <time datetime="2026-12-07T10:14:34.000Z">7 груд. 2026 р.</time></p></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/VHSpaces/uk/getting-started/build-from-source/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Назад<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Збірка з вихідного коду</span></span></a><a href="/VHSpaces/uk/guides/workspaces/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Далі<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Робочі простори</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
