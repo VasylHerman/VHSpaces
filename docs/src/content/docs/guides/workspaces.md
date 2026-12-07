@@ -79,7 +79,8 @@ one display it shows just its workspace. The menu lists every workspace with its
 (`S – Slack`): the ones in `persistent-workspaces` first, then the others by name. Click one to switch to it.
 
 - `workspace <name>` for a workspace on another display moves focus there. A hidden workspace
-  takes the place of the current one on its display.
+  comes back on the display it was last shown on, and focus goes there; one never shown before
+  (or whose display is gone) opens on the main display.
 - Clicking a window on another display makes its workspace the current one.
 - `focus` (`alt-h/j/k/l`) crosses to the next display at the edge of this one.
 - `move` (`alt-shift-h/j/k/l`) takes the window to the next display when it cannot move further

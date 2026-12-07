@@ -69,7 +69,7 @@ struct DisplayTests {
         #expect(handler.reconciler.displays.map(\.workspace) == ["1", "2"])
     }
 
-    @Test("workspace N on another display focuses it; a hidden one replaces the current display's")
+    @Test("workspace N on another display focuses it; a new one opens on the main display")
     func switching() throws {
         let (fake, handler, a, b, c) = twoDisplays()
         // Workspace 2 is on the right display: it just gets focus, nothing moves.
@@ -80,19 +80,64 @@ struct DisplayTests {
         #expect(handler.reconciler.workspace.name == "2")
         #expect(fake.frameWrites.isEmpty)
 
-        // Workspace 3 replaces 2 on the right display; 1 stays on the main one.
+        // Workspace 3 was never shown: it replaces 1 on the main display, though 2 has focus.
         #expect(handler.execute(.workspace(3)).ok)
         settle(fake, handler)
-        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "3"])
-        #expect(isParked(fake, c))
-        #expect(!isParked(fake, a) && !isParked(fake, b))
-        // Parked on the main display, away from the right one.
-        #expect(frame(fake, c).map { !$0.intersects(right) } == true)
+        #expect(handler.reconciler.displays.map(\.workspace) == ["3", "2"])
+        #expect(isParked(fake, a) && isParked(fake, b))
+        #expect(!isParked(fake, c))
 
-        // Back to 2: on the right display again.
+        // Back to 1: on the main display again; 2 stays on the right one.
+        #expect(handler.execute(.workspace(1)).ok)
+        settle(fake, handler)
+        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "2"])
+        #expect(frame(fake, a) == Rect(x: 0, y: 25, width: 720, height: 875))
+        #expect(frame(fake, c) == right)
+    }
+
+    @Test("a hidden workspace comes back on the display it was last shown on, not the focused one")
+    func hiddenWorkspaceKeepsItsDisplay() {
+        let (fake, handler, _, _, c) = twoDisplays()
+        let reconciler = handler.reconciler
+        // Workspace 3 was never shown: from the right display it opens on the main one.
+        for name: WorkspaceName in [2, 3] {
+            #expect(handler.execute(.workspace(name)).ok)
+            settle(fake, handler)
+        }
+        #expect(reconciler.displays.map(\.workspace) == ["3", "2"])
+
+        // Cycling 1, 2, 3 never moves a workspace to the other display (issue #88).
+        for _ in 0..<3 {
+            #expect(handler.execute(.workspace(1)).ok)
+            settle(fake, handler)
+            #expect(reconciler.displays.map(\.workspace) == ["1", "2"])
+            #expect(handler.execute(.workspace(2)).ok)
+            settle(fake, handler)
+            #expect(reconciler.displays.map(\.workspace) == ["1", "2"])
+            #expect(reconciler.workspace.name == "2")
+            #expect(frame(fake, c) == right)
+            #expect(handler.execute(.workspace(3)).ok)
+            settle(fake, handler)
+            #expect(reconciler.displays.map(\.workspace) == ["3", "2"])
+            #expect(reconciler.workspace.name == "3")
+        }
+    }
+
+    @Test("a hidden workspace follows its display when the display's frame changes")
+    func hiddenWorkspaceFollowsResizedDisplay() {
+        let (fake, handler, _, _, c) = twoDisplays()
+        let reconciler = handler.reconciler
+        // Workspace 1 moves to the right display, hiding 2 there.
+        #expect(handler.execute(.moveWorkspaceToMonitor(.direction(.right), wrapAround: false)).ok)
+        settle(fake, handler)
+        #expect(reconciler.displays.last?.workspace == "1")
+        let smaller = Rect(x: 1440, y: -100, width: 1920, height: 1000)
+        fake.changeScreens(main: main, others: [smaller])
+        settle(fake, handler)
         #expect(handler.execute(.workspace(2)).ok)
         settle(fake, handler)
-        #expect(frame(fake, c) == right)
+        #expect(reconciler.displays.last?.workspace == "2")
+        #expect(frame(fake, c) == smaller)
     }
 
     @Test("focus crosses to the next display at the edge")
@@ -225,10 +270,13 @@ struct DisplayTests {
 
     @Test("a display that comes back shows the workspace it showed last, not an earlier one")
     func backToLastWorkspace() {
-        let (fake, handler, _, _, c) = twoDisplays()
-        fake.userFocus(c)
-        settle(fake, handler)
+        let (fake, handler, _, _, _) = twoDisplays()
+        // Workspace 3 opens on the main display; move it to the right one, then show 1 again.
         #expect(handler.execute(.workspace(3)).ok)
+        settle(fake, handler)
+        #expect(handler.execute(.moveWorkspaceToMonitor(.direction(.right), wrapAround: false)).ok)
+        settle(fake, handler)
+        #expect(handler.execute(.workspace(1)).ok)
         settle(fake, handler)
         let d = fake.openWindow(app: .textEdit, frame: Rect(x: 1700, y: 100, width: 600, height: 400))
         settle(fake, handler)
@@ -259,16 +307,18 @@ struct DisplayTests {
         settle(fake, handler)
         #expect(handler.execute(.move(.right)).ok)  // move across displays, focus follows
         settle(fake, handler)
-        #expect(handler.execute(.workspace(3)).ok)  // a hidden workspace on this display
+        #expect(handler.execute(.workspace(3)).ok)  // a new workspace, on the main display
         settle(fake, handler)
-        #expect(handler.execute(.workspace(1)).ok)  // a shown one on the other display
+        #expect(handler.execute(.workspace(1)).ok)  // a hidden one, back on its display
         settle(fake, handler)
         #expect(handler.execute(.workspace(3)).ok)
         settle(fake, handler)
+        #expect(handler.execute(.workspace(2)).ok)  // a shown one on the other display
+        settle(fake, handler)
         fake.changeScreens(main: main, others: [])  // the display with focus goes away
         settle(fake, handler)
-        #expect(reported == ["2", "1", "2", "3", "1", "3", "1"])
-        #expect(reconciler.status.map(\.workspace) == ["1"])
+        #expect(reported == ["2", "1", "2", "3", "1", "3", "2", "3"])
+        #expect(reconciler.status.map(\.workspace) == ["3"])
         #expect(reported.last == reconciler.workspace.name)
     }
 

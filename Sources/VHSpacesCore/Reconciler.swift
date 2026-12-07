@@ -87,8 +87,14 @@ public final class Reconciler {
     }
     /// Every display and the workspace on it, main display first, as of the last reconcile.
     public private(set) var displays: [Display] = [] {
-        didSet { statusMayHaveChanged() }
+        didSet {
+            for display in displays { lastShownOn[display.workspace] = display.frame }
+            statusMayHaveChanged()
+        }
     }
+    /// The display each workspace was last shown on, so a hidden workspace comes back there
+    /// instead of on the display with focus.
+    private var lastShownOn: [String: Rect] = [:]
     /// The display other than the main one each workspace was last shown on, so a display that
     /// comes back gets its workspace back.
     private var homes: [String: Rect] = [:]
@@ -312,10 +318,10 @@ public final class Reconciler {
         if let focused, focused != lastSeenFocus, !workspace.holds(focused),
             let space = workspaceOf(focused) ?? attached[focused].flatMap({ workspace(named: $0) })
         {
-            if !isShown(space) {
-                display(space, replacing: workspace)
-            }
+            // Current first, then shown: the menu bar gets one status change, not two.
+            let hidden = !isShown(space)
             workspace = space
+            if hidden { place(space) }
             result.switchedTo = space.name
         }
         lastSeenFocus = focused
@@ -513,17 +519,18 @@ public final class Reconciler {
     }
 
     /// Show a workspace and focus the window that had focus there last. A workspace on another
-    /// display just gets focus; a hidden one takes the place of the current workspace on its
-    /// display, whose windows are parked. Nothing happens if it is the current one.
+    /// display just gets focus; a hidden one comes back on the display it was last shown on (the
+    /// main one if it was never shown or that display is gone) and gets focus there. The
+    /// workspace it replaces is parked. Nothing happens if it is the current one.
     @discardableResult
     public func show(_ name: String) -> ReconcileResult {
         guard !isPaused else { return ReconcileResult() }
         let space = workspace(creating: name)
         guard space !== workspace else { return ReconcileResult() }
-        if !isShown(space) {
-            display(space, replacing: workspace)
-        }
+        // Current first, then shown: the menu bar gets one status change, not two.
+        let hidden = !isShown(space)
         workspace = space
+        if hidden { place(space) }
         let target = lastFocused ?? space.windowIDs.first
         // The window focused now is about to be hidden: that is not focus moving to a hidden
         // window, so the reconcile must not switch back to it.
@@ -799,10 +806,14 @@ public final class Reconciler {
         return frames
     }
 
-    /// Put `space` on the display that shows `old` (the main display if none does).
-    private func display(_ space: Workspace, replacing old: Workspace) {
+    /// Put the hidden `space` on the display it was last shown on, or on the main display if it
+    /// was never shown or that display is gone.
+    private func place(_ space: Workspace) {
         guard !displays.isEmpty else { return }
-        let index = displays.firstIndex { $0.workspace == old.name } ?? 0
+        let home = lastShownOn[space.name].flatMap { frame in
+            displays.firstIndex { $0.frame.isClose(to: frame) }
+        }
+        let index = home ?? 0
         displays[index].workspace = space.name
     }
 
@@ -844,8 +855,22 @@ public final class Reconciler {
                 ?? returning ?? free.first { $0.hasNoWindows } ?? free.first
             assigned[index] = (pick ?? newWorkspace(avoiding: assigned)).name
         }
+        let before = displays
         displays = zip(screens, assigned).compactMap { screen, name in
             name.map { Display(frame: screen, workspace: $0) }
+        }
+        // A display whose frame changed (the Dock, the resolution) keeps the hidden workspaces
+        // that were last shown on it.
+        for old in before {
+            guard let new = displays.first(where: { $0.workspace == old.workspace }),
+                !new.frame.isClose(to: old.frame)
+            else { continue }
+            for (name, frame) in lastShownOn
+            where frame.isClose(to: old.frame)
+                && !displays.contains(where: { $0.workspace == name })
+            {
+                lastShownOn[name] = new.frame
+            }
         }
         // The main display is always there; remember only the others, each with the workspace it
         // shows now, not the ones it showed before.
