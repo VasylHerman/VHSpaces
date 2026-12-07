@@ -214,6 +214,43 @@ struct RuleTests {
         #expect(frame(b) == screen)
     }
 
+    @Test("run-callback applies the rules again: to the focused window, or to every window")
+    func runCallback() throws {
+        let fake = FakeWindowSystem(screen: screen)
+        let handler = CommandHandler(
+            reconciler: Reconciler(system: fake, workspace: Workspace(name: "1")),
+            settings: RuntimeSettings(trusted: true, allowlist: [], dryRun: false))
+        let reconciler = handler.reconciler
+        let config = try Config.parse(
+            """
+            [[on-window-detected]]
+            if.app-id = "com.apple.Safari"
+            run = "move-node-to-workspace 3"
+            [[on-window-detected]]
+            if.app-id = "com.apple.Terminal"
+            run = "layout floating"
+            """)
+        let a = fake.openWindow(app: .terminal)
+        let b = fake.openWindow(app: .safari)
+        let c = fake.openWindow(app: .textEdit)
+        reconciler.start()
+        // Windows that were there before the rules: nothing applied yet.
+        reconciler.rule = { config.rule(for: $0) }
+        reconciler.move(c, toWorkspace: "2")
+        fake.userFocus(b)
+        #expect(handler.execute(.runCallback(forEveryWindow: false)).ok)
+        #expect(reconciler.workspaceOf(b)?.name == "3")
+        #expect(!reconciler.isFloating(a), "only the focused window")
+        #expect(handler.execute(.runCallback(forEveryWindow: true)).ok)
+        #expect(reconciler.isFloating(a))
+        #expect(reconciler.workspaceOf(c)?.name == "2", "no rule: stays")
+        #expect(reconciler.applyRules() == 0, "nothing left to do")
+        #expect(
+            try Command.parse("run-callback --for-every-window on-window-detected")
+                == .runCallback(forEveryWindow: true))
+        #expect(throws: CommandError.self) { try Command.parse("run-callback on-focus-changed") }
+    }
+
     @Test("a window VHSpaces stops managing while parked is brought back on screen")
     func unmanagedWhileParked() {
         let fake = FakeWindowSystem(screen: screen)

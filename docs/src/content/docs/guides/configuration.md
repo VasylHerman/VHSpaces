@@ -102,8 +102,14 @@ if.app-id = 'com.apple.Music'
 run = 'move-node-to-workspace 9'
 ```
 
-A rule applies when VHSpaces first sees a window, so it does not move windows that are already
-open; restart VHSpaces to apply it to them.
+A rule applies when VHSpaces first sees a window. To send windows that are already open back
+where the rules say, run `vhspaces run-callback --for-every-window on-window-detected`, or bind it
+to a key:
+
+```toml
+[mode.main.binding]
+ctrl-alt-r = 'run-callback --for-every-window on-window-detected'
+```
 
 ## Trying VHSpaces on some apps only
 

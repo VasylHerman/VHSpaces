@@ -108,6 +108,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case layout([LayoutChange])
     case resize(ResizeDimension, Int)
     case balance
+    /// `run-callback on-window-detected`: apply the window rules again, to the focused window or,
+    /// with `--for-every-window`, to every window.
+    case runCallback(forEveryWindow: Bool)
     case toggleFloating
     case reloadConfig
     case enable
@@ -133,6 +136,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .layout: "layout"
         case .resize: "resize"
         case .balance: "balance"
+        case .runCallback: "run-callback"
         case .toggleFloating: "toggle-floating"
         case .reloadConfig: "reload-config"
         case .enable: "enable"
@@ -151,6 +155,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .moveWorkspaceToMonitor(let target, let wrap), .focusMonitor(let target, let wrap):
             (wrap ? ["--wrap-around"] : []) + [target.description]
         case .layout(let changes): changes.map(\.word)
+        case .runCallback(let every): (every ? ["--for-every-window"] : []) + ["on-window-detected"]
         case .resize(let dimension, let amount):
             [dimension.rawValue, amount > 0 ? "+\(amount)" : String(amount)]
         default: []
@@ -223,6 +228,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
             return .resize(
                 try value(0) { ResizeDimension(rawValue: $0) }, try value(1) { ArgumentSpec.amount($0) })
         case "balance": return .balance
+        case "run-callback":
+            _ = try value(0) { ArgumentSpec.callback.accepts($0) ? $0 : nil }
+            return .runCallback(forEveryWindow: flags.contains("--for-every-window"))
         case "toggle-floating": return .toggleFloating
         case "reload-config": return .reloadConfig
         case "enable": return .enable

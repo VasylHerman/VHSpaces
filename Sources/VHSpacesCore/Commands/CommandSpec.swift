@@ -72,6 +72,7 @@ public struct ArgumentSpec: Hashable, Sendable {
 
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(name: "workspace", values: [], isWorkspaceName: true)
+    static let callback = ArgumentSpec(name: "callback", values: ["on-window-detected"])
     static let display = ArgumentSpec(
         name: "display", values: Direction.allCases.map(\.rawValue) + ["next", "prev"])
     static let layout = ArgumentSpec(
@@ -187,6 +188,14 @@ public struct CommandSpec: Hashable, Sendable {
                 uk:
                     "Робить вікно у фокусі ширшим чи вищим (`+N`) або вужчим чи нижчим (`-N`) на N точок. `smart` змінює розмір уздовж напрямку його контейнера (ширину серед вікон поруч, висоту серед вікон одне над одним), `smart-opposite` — упоперек. Місце береться в сусідніх вікон. Якщо вікно вже займає всю ширину чи висоту, змінюється розмір його контейнера."
             )),
+        CommandSpec(
+            name: "run-callback", arguments: [.callback],
+            summary: Localized(
+                en:
+                    "Apply the window rules (`[[on-window-detected]]`) again, as if the focused window had just opened, or every window with `--for-every-window`: each goes to its rule's workspace, or floats. Windows no rule matches stay where they are.",
+                uk:
+                    "Знову застосовує правила для вікон (`[[on-window-detected]]`), ніби вікно у фокусі щойно відкрилося, або всі вікна з `--for-every-window`: кожне йде в простір свого правила чи стає плаваючим. Вікна, яких не стосується жодне правило, лишаються на місці."
+            ), flags: ["--for-every-window"]),
         CommandSpec(
             name: "balance", arguments: [],
             summary: Localized(
