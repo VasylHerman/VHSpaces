@@ -19,6 +19,7 @@ The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format comm
 | `[mode.<name>.binding]` | table |  | The keys of a binding mode, which `mode <name>` switches to instead of the main ones until `mode main`. Keys here may have no modifier, such as `esc` or `r`. |
 | `[[on-window-detected]]` | list of tables |  | A rule for new windows: conditions `if.app-id` (bundle ID), `if.app-name-regex-substring`, `if.window-title-regex-substring` and `if.workspace`, all of which must hold, and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them. The first matching rule applies; with `check-further-callbacks = true` the matching rules after it too. |
 | `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` or `[]` | `[]` | When a key or command moves focus to another display, move the mouse pointer to the middle of it, unless it is on that display already. Clicks never move it. |
+| `[workspace-to-monitor-force-assignment]` | table |  | Pin workspaces to a display: `<workspace> = 'main'`, `'secondary'`, a number from 1 (left to right), a display name pattern, or a list of them, the first connected one wins. A pinned workspace always shows there and does not move. |
 | `start-at-login` | true or false |  | Start VHSpaces when you log in, like Launch at Login in the menu. |
 
 ## Example

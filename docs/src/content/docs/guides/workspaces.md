@@ -99,6 +99,18 @@ easy to tell apart and the title keeps its width. The menu lists every workspace
   [config](../configuration/), a key or command that moves focus to another display also moves the
   pointer to the middle of it, so the next click or scroll lands there. A pointer already on that
   display stays where it is, and clicks never move it. Off by default.
+- **Pinning a workspace to a display** keeps it there: `workspace` shows it on that display, and
+  `move-workspace-to-monitor` and `summon-workspace` leave it in place. Pin by role, number (left
+  to right, from 1) or name, the first that is connected wins; while none is, the workspace
+  behaves like any other:
+
+  ```toml
+  [workspace-to-monitor-force-assignment]
+  1 = 'main'
+  C = 'secondary'              # the first other display, left to right
+  S = 2
+  M = ['DELL', 'main']         # a display whose name contains DELL, else the main one
+  ```
 - **Unplugging a display** hides its workspace: its windows wait like those of any hidden
   workspace, and `workspace <name>` shows them on another display. **Plugging it back in**
   brings the same workspace back to it, unless that workspace is now shown on another display:

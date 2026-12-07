@@ -136,6 +136,9 @@ public protocol WindowSystem: AnyObject {
     /// The usable area of every display, the main display first.
     func visibleFrames() -> [Rect]
 
+    /// The name of every display, such as `DELL U2720Q`, in the order of `visibleFrames()`.
+    func displayNames() -> [String]
+
     /// Move and resize a window. Apps may refuse part of the request (minimum sizes, snapping),
     /// so this returns the frame the window actually has afterwards.
     @discardableResult

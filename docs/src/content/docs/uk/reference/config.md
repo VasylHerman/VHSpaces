@@ -19,6 +19,7 @@ description: Усі параметри у vhspaces.toml.
 | `[mode.<name>.binding]` | таблиця |  | Клавіші режиму, на які `mode <name>` замінює основні до `mode main`. Тут клавіші можуть бути без модифікатора, як `esc` чи `r`. |
 | `[[on-window-detected]]` | список таблиць |  | Правило для нових вікон: умови `if.app-id` (ідентифікатор програми), `if.app-name-regex-substring`, `if.window-title-regex-substring` і `if.workspace`, які мають справджуватися всі, та `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх. Діє перше правило, що підходить; з `check-further-callbacks = true` — і наступні, що підходять. |
 | `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` або `[]` | `[]` | Коли клавіша чи команда переводить фокус на інший дисплей, переносити вказівник миші в його центр, якщо він ще не на цьому дисплеї. Клацання мишею його не переносять. |
+| `[workspace-to-monitor-force-assignment]` | таблиця |  | Закріплює простори за дисплеями: `<workspace> = 'main'`, `'secondary'`, номер від 1 (зліва направо), шаблон назви дисплея або їх список; діє перший під'єднаний. Закріплений простір завжди показується там і не переноситься. |
 | `start-at-login` | true або false |  | Запускати VHSpaces під час входу в систему, як Launch at Login у меню. |
 
 ## Приклад
