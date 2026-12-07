@@ -73,6 +73,8 @@ public struct Config: Hashable, Sendable {
     /// `on-focused-monitor-changed = ['move-mouse monitor-lazy-center']`: the mouse pointer goes
     /// to the display that gets focus by a key or command.
     public var mouseFollowsFocus = false
+    /// `[gaps]` values that differ per display.
+    public var gapOverrides: [GapOverride] = []
     /// `[workspace-to-monitor-force-assignment]`: workspaces pinned to a display.
     public var pins: [String: [DisplayPattern]] = [:]
     /// `start-at-login`, when the file sets it.
@@ -185,10 +187,29 @@ public struct Config: Hashable, Sendable {
                     )
                 }
             case _ where gapKeys.contains(path):
-                if case .integer = entry.value {
-                    gaps[path] = Double(try integer(entry, in: 0...200))
+                if case .array(let values) = entry.value,
+                    let side = GapSide(rawValue: String(path.dropFirst(5)))
+                {
+                    // [{ monitor.main = 16 }, { monitor.'DELL' = 8 }, 24]: per display, then the default.
+                    for value in values {
+                        switch value {
+                        case .integer(let number):
+                            gaps[path] = Double(try gapValue(number, entry))
+                        case .table(let pairs) where pairs.count == 1:
+                            let pair = pairs[0]
+                            guard pair.path.hasPrefix("monitor."), case .integer(let number) = pair.value
+                            else {
+                                throw wrongType(entry, "numbers and { monitor.<display> = number }")
+                            }
+                            let display = try displayPattern(String(pair.path.dropFirst(8)), entry)
+                            config.gapOverrides.append(
+                                GapOverride(side, on: display, Double(try gapValue(number, entry))))
+                        default:
+                            throw wrongType(entry, "numbers and { monitor.<display> = number }")
+                        }
+                    }
                 } else {
-                    config.ignored.append("line \(line): \(path): only a number is supported yet")
+                    gaps[path] = Double(try integer(entry, in: 0...200))
                 }
             default:
                 config.ignored.append("line \(line): \(path)")
@@ -329,6 +350,35 @@ public struct Config: Hashable, Sendable {
     private static func string(_ entry: TOMLEntry) throws(ConfigError) -> String {
         guard case .string(let text) = entry.value else { throw wrongType(entry, "text in quotes") }
         return text
+    }
+
+    private static func gapValue(_ number: Int, _ entry: TOMLEntry) throws(ConfigError) -> Int {
+        guard (0...200).contains(number) else {
+            throw ConfigError(
+                line: entry.line, message: "`\(entry.path)` must be from 0 to 200, not \(number)")
+        }
+        return number
+    }
+
+    /// `main`, `secondary`, a number from 1 or a display name pattern, as in `monitor.<display>`.
+    private static func displayPattern(_ text: String, _ entry: TOMLEntry) throws(ConfigError)
+        -> DisplayPattern
+    {
+        switch text {
+        case "main": return .main
+        case "secondary": return .secondary
+        default:
+            if let number = Int(text) {
+                guard number >= 1 else {
+                    throw ConfigError(line: entry.line, message: "displays count from 1")
+                }
+                return .number(number)
+            }
+            guard (try? Regex(text)) != nil else {
+                throw ConfigError(line: entry.line, message: "'\(text)' is not a valid display name pattern")
+            }
+            return .name(text)
+        }
     }
 
     /// `'main'`, `'secondary'`, a number from 1, a display name pattern, or a list of them.
@@ -500,9 +550,9 @@ public struct ConfigOption: Hashable, Sendable {
             defaultValue: "`0`",
             summary: Localized(
                 en:
-                    "Points between windows side by side (`inner.horizontal`) and stacked (`inner.vertical`), and at each edge of the screen (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). One number for every display.",
+                    "Points between windows side by side (`inner.horizontal`) and stacked (`inner.vertical`), and at each edge of the screen (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). A number, or a list that differs per display: `[{ monitor.main = 16 }, { monitor.'DELL' = 8 }, 24]`, where the last plain number is for the other displays.",
                 uk:
-                    "Відстань у пунктах між вікнами поруч (`inner.horizontal`) і одне над одним (`inner.vertical`) та біля кожного краю екрана (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). Одне число для всіх дисплеїв."
+                    "Відстань у пунктах між вікнами поруч (`inner.horizontal`) і одне над одним (`inner.vertical`) та біля кожного краю екрана (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). Число або список, що відрізняється для дисплеїв: `[{ monitor.main = 16 }, { monitor.'DELL' = 8 }, 24]`, де останнє звичайне число — для решти дисплеїв."
             )),
         ConfigOption(
             key: "default-root-container-layout",

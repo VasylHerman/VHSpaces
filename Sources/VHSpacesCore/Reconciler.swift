@@ -115,25 +115,45 @@ public final class Reconciler {
     func pinnedDisplay(_ name: String, frames: [Rect]? = nil) -> Int? {
         guard let patterns = pins.first(where: { Self.sameName($0.key, name) })?.value else { return nil }
         let frames = frames ?? displays.map(\.frame)
-        let leftToRight = frames.indices.sorted {
-            (frames[$0].minX, frames[$0].minY) < (frames[$1].minX, frames[$1].minY)
-        }
         for pattern in patterns {
-            switch pattern {
-            case .main where !frames.isEmpty: return 0
-            case .secondary: if let other = leftToRight.first(where: { $0 != 0 }) { return other }
-            case .number(let number) where leftToRight.indices.contains(number - 1):
-                return leftToRight[number - 1]
-            case .name(let regex):
-                if let index = frames.indices.first(where: {
-                    displayNames.indices.contains($0) && WindowRule.contains(displayNames[$0], pattern: regex)
-                }) {
-                    return index
-                }
-            default: break
+            if let index = frames.indices.first(where: { display($0, matches: pattern, frames: frames) }) {
+                return index
             }
         }
         return nil
+    }
+
+    /// Whether display `index` of `frames` (main first) is the one `pattern` names.
+    func display(_ index: Int, matches pattern: DisplayPattern, frames: [Rect]) -> Bool {
+        let leftToRight = frames.indices.sorted {
+            (frames[$0].minX, frames[$0].minY) < (frames[$1].minX, frames[$1].minY)
+        }
+        switch pattern {
+        case .main: return index == 0
+        case .secondary: return leftToRight.first { $0 != 0 } == index
+        case .number(let number):
+            return leftToRight.indices.contains(number - 1) && leftToRight[number - 1] == index
+        case .name(let regex):
+            return displayNames.indices.contains(index)
+                && WindowRule.contains(displayNames[index], pattern: regex)
+        }
+    }
+
+    /// Gaps that differ on some displays (`outer.top = [{ monitor.main = 16 }, 24]`).
+    public var gapOverrides: [GapOverride] = []
+
+    /// The gaps on display `index`: `gaps`, with the first matching override of each side.
+    public func gaps(onDisplay index: Int) -> Gaps {
+        let frames = displays.map(\.frame)
+        var result = gaps
+        for side in GapSide.allCases {
+            if let match = gapOverrides.first(where: {
+                $0.side == side && display(index, matches: $0.display, frames: frames)
+            }) {
+                result = result.setting(side, to: match.value)
+            }
+        }
+        return result
     }
 
     /// The display each workspace was last shown on, so a hidden workspace comes back there
@@ -876,11 +896,12 @@ public final class Reconciler {
     /// The layout frames of every tiled window on screen.
     public func layoutFrames() -> [WindowID: Rect] {
         var frames: [WindowID: Rect] = [:]
-        for display in displays {
+        for (index, display) in displays.enumerated() {
             guard let space = workspace(named: display.workspace) else { continue }
             frames.merge(
                 space.layout(
-                    in: display.frame, gaps: gaps, accordionPadding: accordionPadding, minimums: minimumSizes)
+                    in: display.frame, gaps: gaps(onDisplay: index), accordionPadding: accordionPadding,
+                    minimums: minimumSizes)
             ) {
                 first, _ in first
             }

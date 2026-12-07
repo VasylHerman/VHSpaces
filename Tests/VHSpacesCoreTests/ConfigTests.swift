@@ -72,7 +72,8 @@ struct ConfigTests {
         #expect(config.workspaces == ["1", "2", "A", "S"])
         #expect(config.startAtLogin == true)
         #expect(config.accordionPadding == 15)
-        #expect(config.gaps == Gaps(horizontal: 3, vertical: 4, left: 5, right: 7, top: 0, bottom: 6))
+        #expect(config.gaps == Gaps(horizontal: 3, vertical: 4, left: 5, right: 7, top: 24, bottom: 6))
+        #expect(config.gapOverrides == [GapOverride(.top, on: .main, 16)])
         let bindings = Dictionary(
             uniqueKeysWithValues: config.bindings.map { ($0.keys.description, $0.command) })
         #expect(bindings["alt-slash"] == .layout([.tiles, .set(.horizontal), .set(.vertical)]))
@@ -103,8 +104,7 @@ struct ConfigTests {
         // VHSpaces does anyway (normalization on) are not listed.
         #expect(
             config.ignored == [
-                "line 3: after-startup-command",
-                "line 18: gaps.outer.top: only a number is supported yet",
+                "line 3: after-startup-command"
             ])
     }
 
@@ -114,6 +114,24 @@ struct ConfigTests {
         #expect(config.bindings.isEmpty)
         #expect(config.modes["x"]?.map(\.keys) == [KeyCombo([], "r")])
         #expect(config.ignored.first?.hasPrefix("line 2: r: 'r' needs a modifier") == true)
+    }
+
+    @Test("gaps per display: role, number or name pattern, then the default")
+    func gapsPerDisplay() throws {
+        let config = try Config.parse(
+            """
+            [gaps]
+            outer.top = [{ monitor.main = 16 }, { monitor.'DELL' = 8 }, { monitor.2 = 4 }, 24]
+            inner.horizontal = [{ monitor.secondary = 2 }]
+            """)
+        #expect(config.gaps.top == 24 && config.gaps.innerHorizontal == 0)
+        #expect(
+            config.gapOverrides == [
+                GapOverride(.top, on: .main, 16), GapOverride(.top, on: .name("DELL"), 8),
+                GapOverride(.top, on: .number(2), 4), GapOverride(.innerHorizontal, on: .secondary, 2),
+            ])
+        #expect(throws: ConfigError.self) { try Config.parse("[gaps]\nouter.top = [{ monitor.main = 300 }]") }
+        #expect(throws: ConfigError.self) { try Config.parse("[gaps]\nouter.top = ['x']") }
     }
 
     @Test("on-focused-monitor-changed: the mouse pointer follows focus, or not")
