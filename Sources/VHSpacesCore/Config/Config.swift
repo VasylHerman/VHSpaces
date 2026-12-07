@@ -24,6 +24,11 @@ public struct WindowRule: Hashable, Sendable {
 
 public struct Config: Hashable, Sendable {
     public var gaps = Gaps(inner: 8, outer: 8)
+    /// `default-root-container-layout = 'accordion'`: new workspaces stack their windows.
+    public var newWorkspaceAccordion = false
+    /// `default-root-container-orientation`; nil (`auto`) for side by side on a wide display and
+    /// stacked on a tall one.
+    public var newWorkspaceOrientation: Orientation?
     /// How far each window of an accordion is shifted, in points.
     public var accordionPadding = Workspace.accordionStep
     public var bindings: [Keybinding] = Keybinding.defaults
@@ -94,6 +99,12 @@ public struct Config: Hashable, Sendable {
             case "config-version": version = try integer(entry, in: 1...2)
             case "persistent-workspaces": persistent = try workspaceNames(entry)
             case "start-at-login": config.startAtLogin = try boolean(entry)
+            case "default-root-container-layout":
+                config.newWorkspaceAccordion = try choice(entry, ["tiles", "accordion"]) == "accordion"
+            case "default-root-container-orientation":
+                let value = try choice(entry, ["horizontal", "vertical", "auto"])
+                config.newWorkspaceOrientation =
+                    value == "horizontal" ? .horizontal : value == "vertical" ? .vertical : nil
             case "accordion-padding": config.accordionPadding = Double(try integer(entry, in: 0...200))
             // What VHSpaces does anyway: nothing to ignore.
             case "key-mapping.preset" where entry.value == .string("qwerty"),
@@ -293,6 +304,16 @@ public struct Config: Hashable, Sendable {
         )
     }
 
+    /// One of `values`, in quotes.
+    private static func choice(_ entry: TOMLEntry, _ values: [String]) throws(ConfigError) -> String {
+        let quoted = values.map { "'\($0)'" }
+        let list = quoted.dropLast().joined(separator: ", ") + " or " + (quoted.last ?? "")
+        guard case .string(let text) = entry.value, values.contains(text) else {
+            throw ConfigError(line: entry.line, message: "`\(entry.path)` must be \(list)")
+        }
+        return text
+    }
+
     private static func boolean(_ entry: TOMLEntry) throws(ConfigError) -> Bool {
         guard case .boolean(let flag) = entry.value else { throw wrongType(entry, "true or false") }
         return flag
@@ -369,6 +390,27 @@ public struct ConfigOption: Hashable, Sendable {
                     "Points between windows side by side (`inner.horizontal`) and stacked (`inner.vertical`), and at each edge of the screen (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). One number for every display.",
                 uk:
                     "Відстань у пунктах між вікнами поруч (`inner.horizontal`) і одне над одним (`inner.vertical`) та біля кожного краю екрана (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). Одне число для всіх дисплеїв."
+            )),
+        ConfigOption(
+            key: "default-root-container-layout",
+            type: Localized(en: "'tiles' or 'accordion'", uk: "'tiles' або 'accordion'"),
+            defaultValue: "`'tiles'`",
+            summary: Localized(
+                en:
+                    "How a workspace lays out its windows when it gets its first one. `layout` keys still change it.",
+                uk:
+                    "Як робочий простір розкладає вікна, коли отримує перше. Клавіші `layout` усе одно змінюють це."
+            )),
+        ConfigOption(
+            key: "default-root-container-orientation",
+            type: Localized(
+                en: "'horizontal', 'vertical' or 'auto'", uk: "'horizontal', 'vertical' або 'auto'"),
+            defaultValue: "`'auto'`",
+            summary: Localized(
+                en:
+                    "Side by side, stacked, or `auto`: side by side on a display wider than tall, stacked on a taller one.",
+                uk:
+                    "Поруч, одне над одним або `auto`: поруч на дисплеї, ширшому за висоту, одне над одним — на вищому."
             )),
         ConfigOption(
             key: "accordion-padding", type: Localized(en: "number, 0 to 200", uk: "число від 0 до 200"),

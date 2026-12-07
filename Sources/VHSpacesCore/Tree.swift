@@ -114,6 +114,13 @@ public final class Workspace {
     /// No windows at all, tiled or floating.
     public var hasNoWindows: Bool { index.isEmpty && floating.isEmpty }
 
+    /// How an empty workspace lays out the windows it gets; does nothing once it has any.
+    public func startEmpty(orientation: Orientation, accordion: Bool) {
+        guard isEmpty else { return }
+        root.orientation = orientation
+        root.isAccordion = accordion
+    }
+
     /// Add a floating window; does nothing if the workspace already holds it.
     public func addFloating(_ window: WindowID) {
         guard !holds(window) else { return }
