@@ -122,6 +122,30 @@ public final class Reconciler {
             }
     }
 
+    /// The workspaces for the menu: the fixed ones in their order, then the others that have
+    /// windows or are on a display, by name; each with its apps, the current one and its display.
+    public var workspaceList: [WorkspaceEntry] {
+        let listed = fixed.compactMap { workspace(named: $0) }
+        let others = workspaces.filter { space in
+            !listed.contains { $0 === space }
+                && (!space.hasNoWindows || isShown(space) || space === workspace)
+        }
+        .sorted { Self.byName($0.name, $1.name) }
+        return (listed + others).map { space in
+            let names = Set((space.windowIDs + space.floating).compactMap { known[$0]?.app.name })
+            return WorkspaceEntry(
+                name: space.name,
+                apps: names.filter { !$0.isEmpty }.sorted(by: Self.byName),
+                isCurrent: space === workspace,
+                display: display(of: space)?.frame)
+        }
+    }
+
+    /// Alphabetical ignoring case, then by case so the order is stable.
+    static func byName(_ a: String, _ b: String) -> Bool {
+        (a.lowercased(), a) < (b.lowercased(), b)
+    }
+
     /// Skips the moment within a switch when the current workspace is set but its display not yet.
     private func statusMayHaveChanged() {
         let now = status
