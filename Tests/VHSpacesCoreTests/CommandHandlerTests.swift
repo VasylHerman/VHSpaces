@@ -121,6 +121,17 @@ struct CommandHandlerTests {
         _ = fake
     }
 
+    @Test("mode switches to a binding mode the config has")
+    func mode() {
+        let (_, handler) = makeHandler()
+        let control = FakeControl()
+        handler.control = control
+        #expect(handler.execute(.mode("service")).ok)
+        #expect(control.mode == "service")
+        #expect(handler.execute(.mode("resize")).error == "the config has no [mode.resize.binding]")
+        #expect(handler.execute(.mode("main")).ok && control.mode == "main")
+    }
+
     @Test("unknown commands and unexpected arguments are refused")
     func errors() {
         let (_, handler) = makeHandler()
@@ -142,6 +153,12 @@ private final class FakeControl: AppControl {
         return config
     }
     func setEnabled(_ enabled: Bool) { isEnabled = enabled }
+    var mode = "main"
+    func setMode(_ name: String) -> Bool {
+        guard ["main", "service"].contains(name) else { return false }
+        mode = name
+        return true
+    }
     func restoreWindows() -> RescueResult {
         var result = RescueResult()
         result.moved = [WindowID(1): .zero, WindowID(2): .zero]

@@ -29,6 +29,8 @@ public protocol AppControl: AnyObject {
     var launchAtLogin: String { get }
     /// Read the config file again; on an error the previous settings stay.
     func reloadConfig() -> ConfigStatus
+    /// Switch the keys to those of a binding mode; false if the config has no such mode.
+    func setMode(_ name: String) -> Bool
 }
 
 /// `config` in `debug-state`.
@@ -55,10 +57,13 @@ public struct KeybindingStatus: Hashable, Sendable, Codable {
     public var registered: [String: String]
     /// Keys another app had registered first.
     public var failed: [String]
+    /// The binding mode whose keys these are: `main`, or one that `mode <name>` switched to.
+    public var mode: String
 
-    public init(registered: [String: String] = [:], failed: [String] = []) {
+    public init(registered: [String: String] = [:], failed: [String] = [], mode: String = "main") {
         self.registered = registered
         self.failed = failed
+        self.mode = mode
     }
 }
 
@@ -175,6 +180,36 @@ public final class CommandHandler {
                     .string(
                         (status.exists ? "reloaded \(status.path)" : "no \(status.path); using the defaults")
                             + ignored))
+            case .joinWith(let direction):
+                let window: WindowID
+                switch windowForCommand() {
+                case .success(let found): window = found
+                case .failure(let failure): return .failure(failure.message)
+                }
+                if reconciler.workspace.join(window, direction) { reconciler.reconcile() }
+                return .success()
+            case .flattenWorkspaceTree:
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                if reconciler.workspace.flatten() { reconciler.reconcile() }
+                return .success()
+            case .closeAllWindowsButCurrent:
+                let window: WindowID
+                switch windowForCommand(allowFloating: true) {
+                case .success(let found): window = found
+                case .failure(let failure): return .failure(failure.message)
+                }
+                let workspace = reconciler.workspace
+                var closed = 0
+                for other in workspace.windowIDs + workspace.floating where other != window {
+                    if (try? reconciler.system.close(other)) != nil { closed += 1 }
+                }
+                return .success(.string("closed \(closed) window\(closed == 1 ? "" : "s")"))
+            case .mode(let name):
+                guard let control else { return .failure("\(command.name) is not available") }
+                guard control.setMode(name) else {
+                    return .failure("the config has no [mode.\(name).binding]")
+                }
+                return .success()
             case .toggleFloating:
                 switch windowForCommand(allowFloating: true) {
                 case .success(let window):
@@ -281,14 +316,34 @@ public final class CommandHandler {
         return .success()
     }
 
+    /// The first value the window does not have yet, like `Workspace.changeLayout`; `floating`
+    /// and `tiling` take it out of the tiling or put it back.
     private func changeLayout(_ changes: [LayoutChange]) -> IPCResponse {
         let window: WindowID
-        switch windowForCommand() {
+        switch windowForCommand(allowFloating: true) {
         case .success(let found): window = found
         case .failure(let failure): return .failure(failure.message)
         }
-        reconciler.workspace.changeLayout(changes, around: window)
-        reconciler.reconcile()
+        let floats = reconciler.isFloating(window)
+        let workspace = reconciler.workspace
+        func has(_ change: LayoutChange) -> Bool {
+            switch change {
+            case .floating: floats
+            case .tiling: !floats
+            default: !floats && workspace.hasLayout(change, around: window)
+            }
+        }
+        guard let change = changes.first(where: { !has($0) }) ?? changes.first else { return .success() }
+        switch change {
+        case .floating, .tiling:
+            if (change == .floating) != floats { reconciler.toggleFloating(window) }
+        default:
+            guard !floats else {
+                return .failure("the focused window floats; toggle-floating puts it back in the layout")
+            }
+            workspace.changeLayout([change], around: window)
+            reconciler.reconcile()
+        }
         return .success()
     }
 

@@ -103,6 +103,14 @@ public final class FakeWindowSystem: WindowSystem {
         setFocus(windowList[index])
     }
 
+    public func close(_ window: WindowID) throws(WindowSystemError) {
+        _ = try indexOf(window)
+        guard !failingWindows.contains(window) else {
+            throw .operationFailed(window, reason: "simulated failure")
+        }
+        closeWindow(window)
+    }
+
     /// Where the mouse pointer is; the user moves it by setting this.
     public var mouse = Point.zero
     /// Every `moveMouse` call, oldest first.

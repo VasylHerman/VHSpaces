@@ -84,6 +84,29 @@ Keys are written as modifiers and a key joined by `-`: the modifiers are `ctrl`,
 `shift` and `cmd`; keys are letters, digits, names such as `slash`, `space`, `enter`, `esc`,
 `left`, and `f1` to `f12`.
 
+A key can run several commands in order: `alt-r = ['reload-config', 'balance']`.
+
+### Binding modes
+
+A binding mode is a second set of keys, for commands you use now and then. `mode <name>` switches
+to the keys of `[mode.<name>.binding]` in place of the main ones, and `mode main` switches back.
+While a mode is on, the menu bar shows its name, such as `1 │ 2  [service]`. Keys in a mode may
+have no modifier, as they are taken only for that moment:
+
+```toml
+[mode.main.binding]
+alt-shift-semicolon = 'mode service'
+
+[mode.service.binding]
+esc = ['reload-config', 'mode main']
+r = ['flatten-workspace-tree', 'mode main']          # reset the layout
+f = ['layout floating tiling', 'mode main']          # float or tile the window
+backspace = ['close-all-windows-but-current', 'mode main']
+alt-shift-h = ['join-with left', 'mode main']        # stack below the window on the left
+```
+
+Reloading the config goes back to `main`.
+
 ## Rules for apps
 
 An `[[on-window-detected]]` rule applies to the new windows of one app, found by its bundle ID.

@@ -19,24 +19,25 @@ final class HotKeyBindings {
 
     /// Register every binding whose command works; one that another app has taken is logged and
     /// reported in `status.failed`, and the others still work.
-    func register(_ bindings: [Keybinding]) {
+    func register(_ bindings: [Keybinding], mode: String) {
         unregister()
-        for binding in bindings where binding.command.spec.plannedIn == nil {
+        status.mode = mode
+        for binding in bindings where binding.commands.allSatisfy({ $0.spec.plannedIn == nil }) {
             let name = binding.keys.description
-            let command = binding.command
+            let commands = binding.commands
             let hotKey = HotKey(
                 keyCode: binding.keys.keyCode, modifiers: Self.carbonFlags(binding.keys.modifiers),
-                name: "\(name) → \(command)"
-            ) { [weak self] in self?.pressed(name, command) }
+                name: "\(name) → \(binding.commandsDescription)"
+            ) { [weak self] in self?.pressed(name, commands) }
             if let hotKey {
                 hotKeys.append(hotKey)
-                status.registered[name] = command.description
+                status.registered[name] = binding.commandsDescription
             } else {
                 status.failed.append(name)
             }
         }
         logger.notice(
-            "keybindings: \(self.status.registered.count) registered, \(self.status.failed.count) taken by other apps"
+            "keybindings (mode \(mode, privacy: .public)): \(self.status.registered.count) registered, \(self.status.failed.count) taken by other apps"
         )
     }
 
@@ -46,6 +47,11 @@ final class HotKeyBindings {
         hotKeys = []
         status = KeybindingStatus()
         logger.notice("keybindings unregistered")
+    }
+
+    /// Run the key's commands in order; one that fails does not stop the others.
+    private func pressed(_ keys: String, _ commands: [Command]) {
+        for command in commands { pressed(keys, command) }
     }
 
     private func pressed(_ keys: String, _ command: Command) {

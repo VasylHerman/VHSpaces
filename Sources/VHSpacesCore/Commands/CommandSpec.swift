@@ -72,11 +72,13 @@ public struct ArgumentSpec: Hashable, Sendable {
 
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(name: "workspace", values: [], isWorkspaceName: true)
+    static let mode = ArgumentSpec(name: "mode", values: [], isWorkspaceName: true)
     static let callback = ArgumentSpec(name: "callback", values: ["on-window-detected"])
     static let display = ArgumentSpec(
         name: "display", values: Direction.allCases.map(\.rawValue) + ["next", "prev"])
     static let layout = ArgumentSpec(
-        name: "layout", values: ["h", "v", "horizontal", "vertical", "toggle", "accordion", "tiles"],
+        name: "layout",
+        values: ["h", "v", "horizontal", "vertical", "toggle", "accordion", "tiles", "floating", "tiling"],
         isVariadic: true)
     static let dimension = ArgumentSpec(name: "dimension", values: ResizeDimension.allCases.map(\.rawValue))
     static let amount = ArgumentSpec(name: "amount", values: [], isAmount: true)
@@ -175,9 +177,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "layout", arguments: [.layout],
             summary: Localized(
                 en:
-                    "Arrange the focused window and its siblings side by side (`h`, `horizontal`), stacked (`v`, `vertical`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again. An accordion stays one when its direction changes. With several values, the windows take the first one they do not have yet: `layout tiles horizontal vertical` goes from an accordion to tiles, then switches between side by side and stacked.",
+                    "Arrange the focused window and its siblings side by side (`h`, `horizontal`), stacked (`v`, `vertical`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again. An accordion stays one when its direction changes. `floating` takes the window out of the tiling, `tiling` puts it back. With several values, the windows take the first one they do not have yet: `layout tiles horizontal vertical` goes from an accordion to tiles, then switches between side by side and stacked.",
                 uk:
-                    "Розкладає вікно у фокусі та його сусідів поруч (`h`, `horizontal`), одне над одним (`v`, `vertical`) або перемикає між цими варіантами (`toggle`). `accordion` кладе їх одне на одне, кожне трохи зсунуте, щоб було видно краї інших; `tiles` знову розкладає їх. Акордеон лишається акордеоном, коли змінюється його напрямок. З кількома значеннями вікна отримують перше, якого в них ще немає: `layout tiles horizontal vertical` перетворює акордеон на плитки, а далі перемикає між «поруч» і «одне над одним»."
+                    "Розкладає вікно у фокусі та його сусідів поруч (`h`, `horizontal`), одне над одним (`v`, `vertical`) або перемикає між цими варіантами (`toggle`). `accordion` кладе їх одне на одне, кожне трохи зсунуте, щоб було видно краї інших; `tiles` знову розкладає їх. Акордеон лишається акордеоном, коли змінюється його напрямок. `floating` виймає вікно з розкладки, `tiling` повертає його. З кількома значеннями вікна отримують перше, якого в них ще немає: `layout tiles horizontal vertical` перетворює акордеон на плитки, а далі перемикає між «поруч» і «одне над одним»."
             )
         ),
         CommandSpec(
@@ -206,6 +208,36 @@ public struct CommandSpec: Hashable, Sendable {
             summary: Localized(
                 en: "Take the focused window out of the tiling, or put it back.",
                 uk: "Виймає вікно у фокусі з розкладки або повертає його назад.")),
+        CommandSpec(
+            name: "join-with", arguments: [.direction],
+            summary: Localized(
+                en:
+                    "Put the focused window and its neighbour in that direction into a new container of the opposite orientation: two windows side by side end up stacked in their place.",
+                uk:
+                    "Кладе вікно у фокусі та його сусіда в цьому напрямку в новий контейнер протилежної орієнтації: два вікна поруч стають одне над одним на своєму місці."
+            )),
+        CommandSpec(
+            name: "flatten-workspace-tree", arguments: [],
+            summary: Localized(
+                en: "Remove every nested container of the current workspace: its windows end up in one row.",
+                uk:
+                    "Прибирає всі вкладені контейнери поточного робочого простору: його вікна стають в один ряд."
+            )),
+        CommandSpec(
+            name: "close-all-windows-but-current", arguments: [],
+            summary: Localized(
+                en:
+                    "Close every window of the current workspace but the focused one, like clicking their close buttons.",
+                uk: "Закриває всі вікна поточного робочого простору, крім вікна у фокусі, як кнопка закриття."
+            )),
+        CommandSpec(
+            name: "mode", arguments: [.mode],
+            summary: Localized(
+                en:
+                    "Switch the keys to those of a binding mode, `[mode.<name>.binding]` in the config; `mode main` switches back.",
+                uk:
+                    "Перемикає клавіші на клавіші режиму, `[mode.<name>.binding]` у налаштуваннях; `mode main` повертає основні."
+            )),
         CommandSpec(
             name: "reload-config", arguments: [],
             summary: Localized(

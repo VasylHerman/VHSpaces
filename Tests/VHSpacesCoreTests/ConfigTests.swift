@@ -83,7 +83,16 @@ struct ConfigTests {
         #expect(bindings["alt-tab"] == .workspaceBackAndForth)
         #expect(bindings["alt-shift-tab"] == .moveWorkspaceToMonitor(.next, wrapAround: true))
         #expect(bindings["alt-minus"] == .resize(.smart, -50))
-        #expect(config.bindings.count == 8, "only these keys; the defaults are gone")
+        #expect(bindings["alt-shift-semicolon"] == .mode("service"))
+        #expect(
+            config.bindings.first { $0.keys.description == "alt-r" }?.commands == [.reloadConfig, .balance])
+        #expect(config.bindings.count == 10, "only these keys; the defaults are gone")
+        // Keys without modifiers work in other modes.
+        #expect(
+            config.modes["service"]?.map(\.keys.description) == ["esc", "r"])
+        #expect(
+            config.modes["service"]?.first?.commands == [.reloadConfig, .mode("main")])
+        #expect(config.modes["service"]?.last?.commands == [.flattenWorkspaceTree, .mode("main")])
         #expect(
             config.rules == [
                 WindowRule(app: "com.googlecode.iterm2", workspace: "I"),
@@ -95,11 +104,16 @@ struct ConfigTests {
             config.ignored == [
                 "line 3: after-startup-command",
                 "line 18: gaps.outer.top: only a number is supported yet",
-                "line 30: alt-shift-semicolon: mode service: unknown command 'mode'; did you mean 'move'?",
-                "line 31: alt-r: several commands on one key are not supported yet",
-                "line 34: [mode.service.binding]: binding modes are not supported yet",
                 "line 45: [[on-window-detected]]: if.app-name-regex-substring, so the whole rule",
             ])
+    }
+
+    @Test("only binding modes other than main take keys without modifiers")
+    func modifiers() throws {
+        let config = try Config.parse("[mode.main.binding]\nr = 'balance'\n[mode.x.binding]\nr = 'balance'")
+        #expect(config.bindings.isEmpty)
+        #expect(config.modes["x"]?.map(\.keys) == [KeyCombo([], "r")])
+        #expect(config.ignored.first?.hasPrefix("line 2: r: 'r' needs a modifier") == true)
     }
 
     @Test("on-focused-monitor-changed: the mouse pointer follows focus, or not")

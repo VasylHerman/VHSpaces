@@ -18,6 +18,8 @@ let everyCommand: [Command] =
     + [
         .layout([.set(.horizontal)]), .layout([.set(.vertical)]), .layout([.toggle]), .layout([.accordion]),
         .layout([.tiles]), .layout([.tiles, .set(.horizontal), .set(.vertical)]),
+        .layout([.floating, .tiling]), .joinWith(.left), .joinWith(.down), .flattenWorkspaceTree,
+        .closeAllWindowsButCurrent, .mode("main"), .mode("service"),
         .workspace("S"), .workspaceBackAndForth, .moveNodeToWorkspace("mail-2"), .summonWorkspace("Пошта"),
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .runCallback(forEveryWindow: true), .runCallback(forEveryWindow: false),
@@ -78,15 +80,15 @@ struct CommandTests {
             ),
             (
                 "layout",
-                "layout takes at least 1 argument, got 0; usage: layout <h|v|horizontal|vertical|toggle|accordion|tiles>..."
+                "layout takes at least 1 argument, got 0; usage: layout <h|v|horizontal|vertical|toggle|accordion|tiles|floating|tiling>..."
             ),
             (
                 "layout tiles sideways",
-                "layout: 'sideways' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion or tiles"
+                "layout: 'sideways' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion, tiles, floating or tiling"
             ),
             (
                 "layout stacked",
-                "layout: 'stacked' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion or tiles"
+                "layout: 'stacked' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion, tiles, floating or tiling"
             ),
             (
                 "resize depth +5",
