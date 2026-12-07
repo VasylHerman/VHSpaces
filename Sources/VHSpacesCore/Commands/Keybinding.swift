@@ -114,29 +114,29 @@ public struct Keybinding: Hashable, Sendable {
         let vim: [(String, Direction)] = [("h", .left), ("j", .down), ("k", .up), ("l", .right)]
         return vim.map { Keybinding(KeyCombo([.alt], $0.0), .focus($0.1)) }
             + vim.map { Keybinding(KeyCombo([.alt, .shift], $0.0), .move($0.1)) }
-            + Command.workspaces.map { Keybinding(KeyCombo([.alt], String($0)), .workspace($0)) }
-            + Command.workspaces.map {
-                Keybinding(KeyCombo([.alt, .shift], String($0)), .moveNodeToWorkspace($0))
+            + Command.defaultWorkspaces.map { Keybinding(KeyCombo([.alt], $0.raw), .workspace($0)) }
+            + Command.defaultWorkspaces.map {
+                Keybinding(KeyCombo([.alt, .shift], $0.raw), .moveNodeToWorkspace($0))
             }
             + vim.map {
                 Keybinding(KeyCombo([.alt, .ctrl, .shift], $0.0), .moveWorkspaceToDisplay(.direction($0.1)))
             }
             + [Keybinding(KeyCombo([.alt, .shift], "tab"), .moveWorkspaceToDisplay(.next))]
-            + Command.workspaces.map {
-                Keybinding(KeyCombo([.alt, .ctrl], String($0)), .summonWorkspace($0))
+            + Command.defaultWorkspaces.map {
+                Keybinding(KeyCombo([.alt, .ctrl], $0.raw), .summonWorkspace($0))
             }
             + vim.map { Keybinding(KeyCombo([.alt, .ctrl], $0.0), .focusDisplay(.direction($0.1))) }
             + [
-                Keybinding(KeyCombo([.alt], "slash"), .layout(.toggle)),
-                Keybinding(KeyCombo([.alt], "w"), .layout(.accordion)),
-                Keybinding(KeyCombo([.alt], "e"), .layout(.tiles)),
+                Keybinding(KeyCombo([.alt], "slash"), .layout([.tiles, .set(.horizontal), .set(.vertical)])),
+                Keybinding(
+                    KeyCombo([.alt], "comma"), .layout([.accordion, .set(.horizontal), .set(.vertical)])),
                 Keybinding(KeyCombo([.alt], "minus"), .resize(.width, -50)),
                 Keybinding(KeyCombo([.alt], "equal"), .resize(.width, 50)),
                 Keybinding(KeyCombo([.alt, .shift], "minus"), .resize(.height, -50)),
                 Keybinding(KeyCombo([.alt, .shift], "equal"), .resize(.height, 50)),
-                Keybinding(KeyCombo([.alt, .shift], "b"), .balance),
+                Keybinding(KeyCombo([.ctrl, .alt], "b"), .balance),
                 Keybinding(KeyCombo([.alt, .shift], "space"), .toggleFloating),
-                Keybinding(KeyCombo([.alt, .shift], "r"), .reloadConfig),
+                Keybinding(KeyCombo([.ctrl, .alt], "r"), .reloadConfig),
             ]
     }()
 

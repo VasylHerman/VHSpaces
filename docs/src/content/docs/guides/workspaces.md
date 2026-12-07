@@ -5,14 +5,15 @@ sidebar:
   order: 2
 ---
 
-VHSpaces has nine workspaces, numbered 1 to 9, each with its own [tree](../tiling/) of windows.
-Each display shows one. VHSpaces manages them itself instead of macOS Spaces, so switching has no
+Each workspace has its own [tree](../tiling/) of windows, and each display shows one.
+Workspaces 1 to 9 are always there; you can add [named workspaces](#named-workspaces) such as `S`
+or `mail`. VHSpaces manages them itself instead of macOS Spaces, so switching has no
 animation and takes a fraction of a second.
 
 | Keys | Command | Does |
 | --- | --- | --- |
-| `alt-1` … `alt-9` | `workspace <1-9>` | show that workspace |
-| `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <1-9>` | send the focused window there |
+| `alt-1` … `alt-9` | `workspace <name>` | show that workspace |
+| `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <name>` | send the focused window there |
 
 - **Switching** lays out the windows of the new workspace and focuses the window that had focus
   there last. Switching to the current workspace does nothing.
@@ -29,6 +30,34 @@ animation and takes a fraction of a second.
 - A workspace with no windows is empty. After switching to one, the app you came from stays
   active, so typing still goes to its (hidden) window until you click or open another.
 
+## Named workspaces
+
+A workspace name is up to 16 letters, digits, `-` or `_`: `S`, `mail`, `web-2`. Case does not
+matter, as in i3: `s` and `S` are the same workspace, shown as it was first written.
+
+- Using a new name creates the workspace: `vhspaces workspace mail`, a key, or a
+  [rule](../configuration/#rules-for-apps).
+- A workspace you created this way goes away when it is empty and not on a display.
+- The `workspaces` setting lists the ones that always exist, in order, even when empty:
+  `1` to `9` by default. Where an order matters (the first empty workspace for a display, the
+  menu), it is this list, then the others in the order they were created.
+
+Keys for named workspaces go in the [config file](../configuration/):
+
+```toml
+workspaces = ["1", "2", "3", "I", "S", "M"]
+
+[bindings]
+alt-i = "workspace I"
+alt-shift-i = "move-node-to-workspace I"
+alt-s = "workspace S"
+alt-shift-s = "move-node-to-workspace S"
+```
+
+Every `alt-<letter>` and `alt-shift-<letter>` is free for this except `h`, `j`, `k` and `l`.
+The menu bar shows names of up to 3 characters whole and cuts longer ones; the menu shows them
+whole.
+
 ## Several displays
 
 Each display shows its own workspace, and the one with focus is the **current** workspace:
@@ -39,7 +68,7 @@ The menu bar shows the workspace of every display, left to right as the displays
 the current one in bold: `1 2` with **2** bold means two displays, and the right one has focus.
 With one display it shows just its number. The menu names each display and its workspace.
 
-- `workspace <1-9>` for a workspace on another display moves focus there. A hidden workspace
+- `workspace <name>` for a workspace on another display moves focus there. A hidden workspace
   takes the place of the current one on its display.
 - Clicking a window on another display makes its workspace the current one.
 - `focus` (`alt-h/j/k/l`) crosses to the next display at the edge of this one.
@@ -49,12 +78,12 @@ With one display it shows just its number. The menu names each display and its w
   left to right) moves the whole current workspace to another display; it stays current. The
   workspace that display showed is hidden, and the display left behind shows the first empty
   workspace.
-- `summon-workspace <1-9>` (`alt-ctrl-1` … `alt-ctrl-9`) brings a workspace to the display with
+- `summon-workspace <name>` (`alt-ctrl-1` … `alt-ctrl-9`) brings a workspace to the display with
   focus, also from another display, which then shows the first empty workspace.
 - `focus-display` (`alt-ctrl-h/j/k/l`) moves focus to another display, also one whose workspace
   has no windows. Typing still goes to the last window until you click or open another.
 - **Unplugging a display** hides its workspace: its windows wait like those of any hidden
-  workspace, and `workspace <1-9>` shows them on another display. **Plugging it back in**
+  workspace, and `workspace <name>` shows them on another display. **Plugging it back in**
   brings the same workspace back to it, unless that workspace is now shown on another display:
   then the display gets the first empty workspace.
 

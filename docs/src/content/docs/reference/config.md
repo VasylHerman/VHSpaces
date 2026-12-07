@@ -13,13 +13,16 @@ The config file is `~/.config/vhspaces/vhspaces.toml`. Every option is optional;
 | `gaps.outer` | number, 0 to 200 | `8` | Points between the windows and the edges of the screen. |
 | `allow` | list of bundle IDs | `[]` | Manage only these apps' windows, such as `["com.apple.TextEdit"]`. Empty: every app. |
 | `dry-run` | true or false | `false` | Work out the layout but never move a window. For trying VHSpaces out. |
+| `workspaces` | list of names | `["1", …, "9"]` | The workspaces that always exist, in this order, even when empty, such as `["1", "2", "S"]`. Any other name is created when used and goes away when it is empty and not on a display. A name is up to 16 letters, digits, `-` or `_`; case does not matter. |
 | `[bindings]` | table |  | Keys and the commands they run, such as `alt-enter = "layout toggle"`. They change or add to the default keybindings; `""` turns a key off. |
-| `[[rule]]` | list of tables |  | A rule for one app's new windows: `app` (bundle ID, required), `float = true` to not tile them, `workspace = 1-9` to open them there. |
+| `[[rule]]` | list of tables |  | A rule for one app's new windows: `app` (bundle ID, required), `float = true` to not tile them, `workspace = "S"` (or a number) to open them on that workspace. |
 
 ## Example
 
 ```toml
 # ~/.config/vhspaces/vhspaces.toml
+workspaces = ["1", "2", "3", "S"]   # always there, in this order
+
 [gaps]
 inner = 12
 outer = 4
@@ -27,6 +30,8 @@ outer = 4
 [bindings]
 alt-enter = "layout toggle"   # an extra key
 alt-slash = ""                # turn a default key off
+alt-s = "workspace S"         # a workspace with a name
+alt-shift-s = "move-node-to-workspace S"
 
 # System Settings: never tile it
 [[rule]]
@@ -37,6 +42,11 @@ float = true
 [[rule]]
 app = "com.apple.Music"
 workspace = 9
+
+# Slack: always on workspace S
+[[rule]]
+app = "com.tinyspeck.slackmacgap"
+workspace = "S"
 ```
 
 ## Default keybindings
@@ -89,14 +99,13 @@ ctrl-alt-h = "focus-display left"
 ctrl-alt-j = "focus-display down"
 ctrl-alt-k = "focus-display up"
 ctrl-alt-l = "focus-display right"
-alt-slash = "layout toggle"
-alt-w = "layout accordion"
-alt-e = "layout tiles"
+alt-slash = "layout tiles horizontal vertical"
+alt-comma = "layout accordion horizontal vertical"
 alt-minus = "resize width -50"
 alt-equal = "resize width +50"
 alt-shift-minus = "resize height -50"
 alt-shift-equal = "resize height +50"
-alt-shift-b = "balance"
+ctrl-alt-b = "balance"
 alt-shift-space = "toggle-floating"
-alt-shift-r = "reload-config"
+ctrl-alt-r = "reload-config"
 ```

@@ -7,6 +7,33 @@ public enum Direction: String, CaseIterable, Hashable, Sendable, Codable {
     case left, right, up, down
 }
 
+/// A workspace name: 1 to 16 letters, digits, `-` or `_`, such as `1` or `S`. Names are matched
+/// without regard to case, like i3: `s` and `S` are the same workspace.
+public struct WorkspaceName: Hashable, Sendable, CustomStringConvertible, ExpressibleByStringLiteral,
+    ExpressibleByIntegerLiteral
+{
+    public let raw: String
+
+    public static let maxLength = 16
+
+    /// Nil if `text` is not a valid name.
+    public init?(validating text: String) {
+        guard Self.isValid(text) else { return nil }
+        raw = text
+    }
+
+    /// For literals in code and tests; use `init(validating:)` for text from users.
+    public init(stringLiteral value: String) { raw = value }
+    public init(integerLiteral value: Int) { raw = String(value) }
+
+    public static func isValid(_ text: String) -> Bool {
+        (1...maxLength).contains(text.count)
+            && text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+    }
+
+    public var description: String { raw }
+}
+
 /// A display named from the one with focus: by direction, or the next one left to right.
 public enum DisplayTarget: Hashable, Sendable, CustomStringConvertible {
     case direction(Direction)
@@ -30,25 +57,49 @@ public enum DisplayTarget: Hashable, Sendable, CustomStringConvertible {
     }
 }
 
-/// The argument of `layout`.
+/// A value of `layout`.
 public enum LayoutChange: Hashable, Sendable {
+    /// Side by side (`h`, `horizontal`) or stacked (`v`, `vertical`); an accordion stays one.
     case set(Orientation)
+    /// Flip the orientation.
     case toggle
     /// Windows on top of each other, each shifted a little.
     case accordion
     /// Windows side by side or stacked again, keeping the orientation.
     case tiles
+
+    public init?(word: String) {
+        switch word {
+        case "h", "horizontal": self = .set(.horizontal)
+        case "v", "vertical": self = .set(.vertical)
+        case "toggle": self = .toggle
+        case "accordion": self = .accordion
+        case "tiles": self = .tiles
+        default: return nil
+        }
+    }
+
+    public var word: String {
+        switch self {
+        case .set(.horizontal): "horizontal"
+        case .set(.vertical): "vertical"
+        case .toggle: "toggle"
+        case .accordion: "accordion"
+        case .tiles: "tiles"
+        }
+    }
 }
 
 public enum Command: Hashable, Sendable, CustomStringConvertible {
     case focus(Direction)
     case move(Direction)
-    case workspace(Int)
-    case moveNodeToWorkspace(Int)
+    case workspace(WorkspaceName)
+    case moveNodeToWorkspace(WorkspaceName)
     case moveWorkspaceToDisplay(DisplayTarget)
-    case summonWorkspace(Int)
+    case summonWorkspace(WorkspaceName)
     case focusDisplay(DisplayTarget)
-    case layout(LayoutChange)
+    /// One or more values: the container takes the first it does not match already.
+    case layout([LayoutChange])
     case resize(ResizeDimension, Int)
     case balance
     case toggleFloating
@@ -60,8 +111,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case listWindows
     case ping
 
-    /// Workspaces are numbered 1 to 9.
-    public static let workspaces = 1...9
+    /// The workspaces that exist from the start and have default keys: 1 to 9.
+    public static let defaultWorkspaces: [WorkspaceName] = (1...9).map { WorkspaceName(integerLiteral: $0) }
 
     public var name: String {
         switch self {
@@ -89,13 +140,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     public var arguments: [String] {
         switch self {
         case .focus(let direction), .move(let direction): [direction.rawValue]
-        case .workspace(let number), .moveNodeToWorkspace(let number), .summonWorkspace(let number):
-            [String(number)]
+        case .workspace(let name), .moveNodeToWorkspace(let name), .summonWorkspace(let name): [name.raw]
         case .moveWorkspaceToDisplay(let target), .focusDisplay(let target): [target.description]
-        case .layout(.set(let orientation)): [orientation.rawValue]
-        case .layout(.toggle): ["toggle"]
-        case .layout(.accordion): ["accordion"]
-        case .layout(.tiles): ["tiles"]
+        case .layout(let changes): changes.map(\.word)
         case .resize(let dimension, let amount):
             [dimension.rawValue, amount > 0 ? "+\(amount)" : String(amount)]
         default: []
@@ -124,7 +171,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
             throw .unknownCommand(name, suggestion: CommandSpec.closestName(to: name))
         }
         let arguments = Array(words.dropFirst())
-        guard arguments.count == spec.arguments.count else {
+        let countFits =
+            spec.arguments.last?.isVariadic == true
+            ? arguments.count >= spec.arguments.count : arguments.count == spec.arguments.count
+        guard countFits else {
             throw .wrongArgumentCount(spec, given: arguments.count)
         }
         func value<T>(_ index: Int, _ convert: (String) -> T?) throws(CommandError) -> T {
@@ -135,7 +185,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
             return result
         }
         let direction = { (word: String) in Direction(rawValue: word) }
-        let workspace = { (word: String) in Int(word).flatMap { workspaces.contains($0) ? $0 : nil } }
+        let workspace = { (word: String) in WorkspaceName(validating: word) }
         switch name {
         case "focus": return .focus(try value(0, direction))
         case "move": return .move(try value(0, direction))
@@ -145,15 +195,15 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "summon-workspace": return .summonWorkspace(try value(0, workspace))
         case "focus-display": return .focusDisplay(try value(0, DisplayTarget.init))
         case "layout":
-            return .layout(
-                try value(0) { word in
-                    switch word {
-                    case "toggle": .toggle
-                    case "accordion": .accordion
-                    case "tiles": .tiles
-                    default: Orientation(rawValue: word).map(LayoutChange.set)
-                    }
-                })
+            var changes: [LayoutChange] = []
+            for index in arguments.indices {
+                let argument = arguments[index]
+                guard let change = LayoutChange(word: argument) else {
+                    throw .invalidArgument(spec, argument: spec.arguments[0], value: argument)
+                }
+                changes.append(change)
+            }
+            return .layout(changes)
         case "resize":
             return .resize(
                 try value(0) { ResizeDimension(rawValue: $0) }, try value(1) { ArgumentSpec.amount($0) })
@@ -186,9 +236,11 @@ public enum CommandError: Error, Hashable, Sendable, CustomStringConvertible {
             return "unknown command '\(name)'; run `vhspaces --help` for the list"
         case .wrongArgumentCount(let spec, let given):
             let expected =
-                switch spec.arguments.count {
-                case 0: "no arguments"
-                case 1: "1 argument"
+                switch (spec.arguments.count, spec.arguments.last?.isVariadic == true) {
+                case (_, true):
+                    "at least \(spec.arguments.count) argument\(spec.arguments.count == 1 ? "" : "s")"
+                case (0, _): "no arguments"
+                case (1, _): "1 argument"
                 default: "\(spec.arguments.count) arguments"
                 }
             return "\(spec.name) takes \(expected), got \(given); usage: \(spec.usage)"

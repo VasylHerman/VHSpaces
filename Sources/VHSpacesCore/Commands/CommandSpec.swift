@@ -20,20 +20,28 @@ public struct ArgumentSpec: Hashable, Sendable {
     public var range: ClosedRange<Int>?
     /// A signed amount such as `+50` or `-50`, any whole number but zero.
     public var isAmount: Bool
+    /// A workspace name such as `1` or `S`.
+    public var isWorkspaceName: Bool
+    /// One or more values; only the last argument can be.
+    public var isVariadic: Bool
 
     public init(
-        name: String, values: [String], range: ClosedRange<Int>? = nil, isAmount: Bool = false
+        name: String, values: [String], range: ClosedRange<Int>? = nil, isAmount: Bool = false,
+        isWorkspaceName: Bool = false, isVariadic: Bool = false
     ) {
         self.name = name
         self.values = values
         self.range = range
         self.isAmount = isAmount
+        self.isWorkspaceName = isWorkspaceName
+        self.isVariadic = isVariadic
     }
 
-    /// `left|right|up|down`, `1-9` or `+N|-N`
+    /// `left|right|up|down`, `1-9`, `name` or `+N|-N`
     public var placeholder: String {
         if let range { return "\(range.lowerBound)-\(range.upperBound)" }
         if isAmount { return "+N|-N" }
+        if isWorkspaceName { return "name" }
         return values.joined(separator: "|")
     }
 
@@ -41,6 +49,9 @@ public struct ArgumentSpec: Hashable, Sendable {
     public var choices: String {
         if let range { return "a number from \(range.lowerBound) to \(range.upperBound)" }
         if isAmount { return "a number of points such as +50 or -50" }
+        if isWorkspaceName {
+            return "a name of up to \(WorkspaceName.maxLength) letters, digits, - or _, such as 1 or S"
+        }
         guard values.count > 1, let last = values.last else { return values.first ?? "" }
         return values.dropLast().joined(separator: ", ") + " or " + last
     }
@@ -49,6 +60,7 @@ public struct ArgumentSpec: Hashable, Sendable {
     public func accepts(_ word: String) -> Bool {
         if let range { return Int(word).map(range.contains) ?? false }
         if isAmount { return Self.amount(word) != nil }
+        if isWorkspaceName { return WorkspaceName.isValid(word) }
         return values.contains(word)
     }
 
@@ -59,11 +71,12 @@ public struct ArgumentSpec: Hashable, Sendable {
     }
 
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
-    static let workspace = ArgumentSpec(
-        name: "workspace", values: Command.workspaces.map(String.init), range: Command.workspaces)
+    static let workspace = ArgumentSpec(name: "workspace", values: [], isWorkspaceName: true)
     static let display = ArgumentSpec(
         name: "display", values: Direction.allCases.map(\.rawValue) + ["next"])
-    static let layout = ArgumentSpec(name: "layout", values: ["h", "v", "toggle", "accordion", "tiles"])
+    static let layout = ArgumentSpec(
+        name: "layout", values: ["h", "v", "horizontal", "vertical", "toggle", "accordion", "tiles"],
+        isVariadic: true)
     static let dimension = ArgumentSpec(name: "dimension", values: ResizeDimension.allCases.map(\.rawValue))
     static let amount = ArgumentSpec(name: "amount", values: [], isAmount: true)
 }
@@ -84,7 +97,8 @@ public struct CommandSpec: Hashable, Sendable {
 
     /// `focus <left|right|up|down>`
     public var usage: String {
-        ([name] + arguments.map { "<\($0.placeholder)>" }).joined(separator: " ")
+        ([name] + arguments.map { "<\($0.placeholder)>" + ($0.isVariadic ? "..." : "") }).joined(
+            separator: " ")
     }
 
     public static let all: [CommandSpec] = [
@@ -108,9 +122,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "workspace", arguments: [.workspace],
             summary: Localized(
                 en:
-                    "Switch to that workspace: focus its display if it is shown, or show it on the focused display.",
+                    "Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace.",
                 uk:
-                    "Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі."
+                    "Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі. Назва на зразок `1` чи `S`; нова назва створює простір."
             )),
         CommandSpec(
             name: "move-node-to-workspace", arguments: [.workspace],
@@ -145,9 +159,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "layout", arguments: [.layout],
             summary: Localized(
                 en:
-                    "Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again.",
+                    "Arrange the focused window and its siblings side by side (`h`, `horizontal`), stacked (`v`, `vertical`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again. An accordion stays one when its direction changes. With several values, the windows take the first one they do not have yet: `layout tiles horizontal vertical` goes from an accordion to tiles, then switches between side by side and stacked.",
                 uk:
-                    "Розкладає вікно у фокусі та його сусідів поруч (`h`), одне над одним (`v`) або перемикає між цими варіантами (`toggle`). `accordion` кладе їх одне на одне, кожне трохи зсунуте, щоб було видно краї інших; `tiles` знову розкладає їх."
+                    "Розкладає вікно у фокусі та його сусідів поруч (`h`, `horizontal`), одне над одним (`v`, `vertical`) або перемикає між цими варіантами (`toggle`). `accordion` кладе їх одне на одне, кожне трохи зсунуте, щоб було видно краї інших; `tiles` знову розкладає їх. Акордеон лишається акордеоном, коли змінюється його напрямок. З кількома значеннями вікна отримують перше, якого в них ще немає: `layout tiles horizontal vertical` перетворює акордеон на плитки, а далі перемикає між «поруч» і «одне над одним»."
             )
         ),
         CommandSpec(

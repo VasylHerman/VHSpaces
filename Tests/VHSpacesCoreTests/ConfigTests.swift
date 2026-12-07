@@ -42,20 +42,20 @@ struct ConfigTests {
         #expect(config.gaps == Gaps(inner: 0, outer: 20))
         let bindings = Dictionary(
             uniqueKeysWithValues: config.bindings.map { ($0.keys.description, $0.command) })
-        #expect(bindings["alt-enter"] == .layout(.toggle))
+        #expect(bindings["alt-enter"] == .layout([.toggle]))
         #expect(bindings["alt-slash"] == nil, "turned off")
         #expect(bindings["alt-h"] == .focus(.right))
         #expect(bindings["alt-l"] == .focus(.right), "the other defaults stay")
         #expect(config.bindings.count == Keybinding.defaults.count)
         #expect(
             config.rules == [
-                WindowRule(app: "com.apple.Music", workspace: 9),
+                WindowRule(app: "com.apple.Music", workspace: "9"),
                 WindowRule(app: "com.apple.systempreferences", float: true),
             ])
         let music = WindowInfo(
             id: WindowID(1), app: AppInfo(pid: 1, bundleID: "com.apple.Music", name: "Music"), title: "",
             frame: .zero)
-        #expect(config.rule(for: music)?.workspace == 9)
+        #expect(config.rule(for: music)?.workspace == "9")
     }
 
     @Test(
@@ -75,7 +75,10 @@ struct ConfigTests {
             ),
             ("[bindings]\nalt-h = 1", 2, "must be text in quotes"),
             ("[[rule]]\nfloat = true", 1, "[[rule]] needs `app`"),
-            ("[[rule]]\napp = \"a\"\nworkspace = 10", 3, "must be from 1 to 9"),
+            ("[[rule]]\napp = \"a\"\nworkspace = \"a b\"", 3, "\"a b\" is not a workspace name"),
+            ("[[rule]]\napp = \"a\"\nworkspace = true", 3, "must be a workspace name"),
+            ("workspaces = [\"1\", \"S\", \"s\"]", 1, "lists \"S\" twice (names ignore case)"),
+            ("workspaces = []", 1, "must be a list of workspace names"),
             ("[[rule]]\napp = \"a\"\nfloating = true", 3, "did you mean `float`?"),
             ("[[rules]]\napp = \"a\"", 1, "did you mean `[[rule]]`?"),
             ("[keys]\n", 1, "unknown setting `[keys]`"),
@@ -94,7 +97,9 @@ struct ConfigTests {
     @Test("the example in the docs parses")
     func example() throws {
         let config = try Config.parse(ConfigOption.example)
-        #expect(config.rules.count == 2)
+        #expect(config.rules.count == 3)
+        #expect(config.workspaces == ["1", "2", "3", "S"])
+        #expect(config.rules.last?.workspace == "S")
     }
 
     @Test("every toml example in the Configuration guide parses", arguments: ["", "uk/"])

@@ -51,7 +51,15 @@ At the edge of the screen nothing happens.
 ## Changing a split
 
 `vhspaces layout v` stacks the focused window and its siblings, `layout h` puts them side by
-side, and `layout toggle` switches between the two.
+side, and `layout toggle` switches between the two (`horizontal` and `vertical` work too).
+
+With several values, the windows take the first one they do not have yet. The default keys use
+this:
+
+- `alt-slash` is `layout tiles horizontal vertical`: an accordion goes back to tiles; tiles switch
+  between side by side and stacked.
+- `alt-comma` is `layout accordion horizontal vertical`: tiles become an accordion; an accordion
+  switches its direction.
 
 ## Accordion
 
@@ -59,8 +67,8 @@ side, and `layout toggle` switches between the two.
 shifted 30 points along the container's direction, so the edges of the others show: a stack of
 cards in the space the container had. `focus` steps through them in order (`left`/`right` in a
 side-by-side accordion, `up`/`down` in a stacked one) and brings each to the front.
-`layout tiles` lays them out again, as do `layout h` and `layout v`; `layout toggle` turns
-the accordion to the other direction. `debug-state` shows an accordion with `"accordion": true`,
+`layout tiles` lays them out again; `layout h`, `layout v` and `layout toggle` change the
+accordion's direction and keep it an accordion. `debug-state` shows an accordion with `"accordion": true`,
 and its notation with an `a` in front: `ah[1 2 3]`.
 
 ## Resizing
@@ -97,11 +105,11 @@ While VHSpaces manages windows, these keys work in every app (`alt` is the Optio
 | --- | --- |
 | `alt-h` `alt-j` `alt-k` `alt-l` | focus left, down, up, right |
 | `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | move the focused window left, down, up, right |
-| `alt-slash` | `layout toggle` |
-| `alt-w` `alt-e` | `layout accordion`, `layout tiles` |
+| `alt-slash` | tiles: side by side ↔ stacked; from an accordion, back to tiles |
+| `alt-comma` | accordion; in an accordion, switch its direction |
 | `alt-minus` `alt-equal` | narrower, wider by 50 points |
 | `alt-shift-minus` `alt-shift-equal` | shorter, taller by 50 points |
-| `alt-shift-b` | `balance` |
+| `ctrl-alt-b` | `balance` |
 | `alt-shift-space` | `toggle-floating` |
 
 They are the keys at those places on a US keyboard, so they work in any input source. While

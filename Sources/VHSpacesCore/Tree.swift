@@ -195,14 +195,34 @@ public final class Workspace {
     /// If the container itself ends up like its parent, it merges into the parent.
     /// Also turns an accordion back into tiles.
     public func setOrientation(_ orientation: Orientation, around window: WindowID) {
-        guard let parent = index[window]?.parent,
-            parent.orientation != orientation || parent.isAccordion
-        else { return }
-        parent.isAccordion = false
-        if parent.orientation != orientation {
-            flip(parent, to: orientation)
-        }
+        guard let parent = index[window]?.parent, parent.orientation != orientation else { return }
+        flip(parent, to: orientation)
         normalize()
+    }
+
+    /// Whether the container holding `window` already has that layout; `toggle` never does.
+    public func hasLayout(_ change: LayoutChange, around window: WindowID) -> Bool {
+        guard let parent = index[window]?.parent else { return false }
+        switch change {
+        case .set(let orientation): return parent.orientation == orientation
+        case .accordion: return parent.isAccordion
+        case .tiles: return !parent.isAccordion
+        case .toggle: return false
+        }
+    }
+
+    /// `layout` with one or more values: the first the container does not have yet, else the
+    /// first one (which changes nothing unless it is `toggle`).
+    public func changeLayout(_ changes: [LayoutChange], around window: WindowID) {
+        guard let change = changes.first(where: { !hasLayout($0, around: window) }) ?? changes.first else {
+            return
+        }
+        switch change {
+        case .set(let orientation): setOrientation(orientation, around: window)
+        case .toggle: toggleOrientation(around: window)
+        case .accordion: setAccordion(true, around: window)
+        case .tiles: setAccordion(false, around: window)
+        }
     }
 
     /// Stack the windows of the container holding `window` (`layout accordion`), or put them

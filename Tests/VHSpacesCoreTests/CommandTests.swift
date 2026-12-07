@@ -9,12 +9,14 @@ private let displayCommands: [Command] =
 
 let everyCommand: [Command] =
     Direction.allCases.map(Command.focus) + Direction.allCases.map(Command.move)
-    + Command.workspaces.map(Command.workspace) + Command.workspaces.map(Command.moveNodeToWorkspace)
-    + Command.workspaces.map(Command.summonWorkspace)
+    + Command.defaultWorkspaces.map(Command.workspace)
+    + Command.defaultWorkspaces.map(Command.moveNodeToWorkspace)
+    + Command.defaultWorkspaces.map(Command.summonWorkspace)
     + displayCommands
     + [
-        .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle), .layout(.accordion),
-        .layout(.tiles),
+        .layout([.set(.horizontal)]), .layout([.set(.vertical)]), .layout([.toggle]), .layout([.accordion]),
+        .layout([.tiles]), .layout([.tiles, .set(.horizontal), .set(.vertical)]),
+        .workspace("S"), .moveNodeToWorkspace("mail-2"), .summonWorkspace("Пошта"),
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .reloadConfig, .enable, .disable, .restoreWindows, .debugState, .listWindows, .ping,
     ]
@@ -32,8 +34,14 @@ struct CommandTests {
         #expect(Set(everyCommand.map(\.name)) == Set(CommandSpec.all.map(\.name)))
         #expect(Set(CommandSpec.all.map(\.name)).count == CommandSpec.all.count, "duplicate names")
         for command in everyCommand {
-            #expect(command.spec.arguments.count == command.arguments.count, "\(command)")
-            for (argument, value) in zip(command.spec.arguments, command.arguments) {
+            let spec = command.spec.arguments
+            if spec.last?.isVariadic == true {
+                #expect(command.arguments.count >= spec.count, "\(command)")
+            } else {
+                #expect(spec.count == command.arguments.count, "\(command)")
+            }
+            for (index, value) in command.arguments.enumerated() {
+                let argument = spec[min(index, spec.count - 1)]
                 #expect(argument.accepts(value), "\(command)")
             }
         }
@@ -56,11 +64,25 @@ struct CommandTests {
             ("focus left right", "focus takes 1 argument, got 2; usage: focus <left|right|up|down>"),
             ("ping now", "ping takes no arguments, got 1; usage: ping"),
             ("focus west", "focus: 'west' is not a valid direction; use left, right, up or down"),
-            ("workspace 10", "workspace: '10' is not a valid workspace; use a number from 1 to 9"),
-            ("workspace 0", "workspace: '0' is not a valid workspace; use a number from 1 to 9"),
+            (
+                "workspace a/b",
+                "workspace: 'a/b' is not a valid workspace; use a name of up to 16 letters, digits, - or _, such as 1 or S"
+            ),
+            (
+                "workspace abcdefghijklmnopq",
+                "workspace: 'abcdefghijklmnopq' is not a valid workspace; use a name of up to 16 letters, digits, - or _, such as 1 or S"
+            ),
+            (
+                "layout",
+                "layout takes at least 1 argument, got 0; usage: layout <h|v|horizontal|vertical|toggle|accordion|tiles>..."
+            ),
+            (
+                "layout tiles sideways",
+                "layout: 'sideways' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion or tiles"
+            ),
             (
                 "layout stacked",
-                "layout: 'stacked' is not a valid layout; use h, v, toggle, accordion or tiles"
+                "layout: 'stacked' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion or tiles"
             ),
             ("resize depth +5", "resize: 'depth' is not a valid dimension; use width or height"),
             (

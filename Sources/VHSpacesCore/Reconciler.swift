@@ -72,9 +72,12 @@ public struct DisplayStatus: Hashable, Sendable {
 @MainActor
 public final class Reconciler {
     public let system: any WindowSystem
-    /// Workspaces 1 to 9, each with its own tree. Each display shows one; the windows of the
-    /// others are parked (see `Parking`).
-    public let workspaces: [Workspace]
+    /// Every workspace, each with its own tree: the `fixed` ones in their order, then the others
+    /// in the order they were created. Each display shows one; the windows of the others are
+    /// parked (see `Parking`). A workspace not in `fixed` exists while it has windows or is shown.
+    public private(set) var workspaces: [Workspace]
+    /// The workspaces that always exist, even when empty: config `workspaces`, 1 to 9 by default.
+    public private(set) var fixed: [String] = Command.defaultWorkspaces.map(\.raw)
     /// The current workspace: the one on the display with focus. Commands act on it.
     public private(set) var workspace: Workspace {
         didSet { statusMayHaveChanged() }
@@ -169,8 +172,10 @@ public final class Reconciler {
     ) {
         self.system = system
         self.workspace = workspace
-        workspaces = Command.workspaces.map { number in
-            String(number) == workspace.name ? workspace : Workspace(name: String(number))
+        let names = Command.defaultWorkspaces.map(\.raw)
+        workspaces = names.map { Self.sameName($0, workspace.name) ? workspace : Workspace(name: $0) }
+        if !names.contains(where: { Self.sameName($0, workspace.name) }) {
+            workspaces.append(workspace)
         }
         self.gaps = gaps
         self.shouldManage = shouldManage
@@ -286,7 +291,7 @@ public final class Reconciler {
         for window in managed.sorted(by: { $0.id < $1.id }) where workspaceOf(window.id) == nil {
             let rule = rule(window)
             let space =
-                rule?.workspace.flatMap { workspace(named: String($0)) }
+                rule?.workspace.map { workspace(creating: $0) }
                 ?? shownWorkspace(at: window.frame, screens: screens) ?? workspace
             if rule?.float == true {
                 space.addFloating(window.id)
@@ -383,6 +388,7 @@ public final class Reconciler {
 
         // Not in a `defer`: a defer runs after the return value is copied, so its changes to
         // `result` would never reach the caller.
+        removeUnusedWorkspaces()
         let end = clock.now
         result.duration = start.duration(to: end)
         result.latency = requestedAt.map { $0.duration(to: end) }
@@ -395,7 +401,48 @@ public final class Reconciler {
     // MARK: - Workspaces
 
     public func workspace(named name: String) -> Workspace? {
-        workspaces.first { $0.name == name }
+        workspaces.first { Self.sameName($0.name, name) }
+    }
+
+    /// A new empty workspace named by the smallest number no workspace has and `taken` does not
+    /// hold, for a display when every workspace is already on one.
+    private func newWorkspace(avoiding taken: [String?]) -> Workspace {
+        let used = Set(workspaces.map { $0.name.lowercased() } + taken.compactMap { $0?.lowercased() })
+        let number = (1...).first { !used.contains(String($0)) } ?? 1
+        return workspace(creating: String(number))
+    }
+
+    /// Names are matched without regard to case, like i3.
+    static func sameName(_ a: String, _ b: String) -> Bool {
+        a.caseInsensitiveCompare(b) == .orderedSame
+    }
+
+    /// The workspace with that name, created (empty, after the others) if there is none.
+    @discardableResult
+    public func workspace(creating name: String) -> Workspace {
+        if let existing = workspace(named: name) { return existing }
+        let space = Workspace(name: name)
+        workspaces.append(space)
+        return space
+    }
+
+    /// Set the workspaces that always exist, in this order (config `workspaces`). A workspace
+    /// that is no longer in the list stays while it has windows or is shown.
+    public func setFixed(_ names: [String]) {
+        guard !names.isEmpty else { return }
+        fixed = names
+        let listed = names.map { workspace(creating: $0) }
+        workspaces = listed + workspaces.filter { space in !listed.contains { $0 === space } }
+        removeUnusedWorkspaces()
+    }
+
+    /// Remove the workspaces that are not fixed, have no windows and are not on a display.
+    func removeUnusedWorkspaces() {
+        workspaces.removeAll { space in
+            space !== workspace && space.hasNoWindows && !isShown(space)
+                && !fixed.contains { Self.sameName($0, space.name) }
+                && !attached.values.contains { Self.sameName($0, space.name) }
+        }
     }
 
     /// The workspace a window is on, tiled or floating.
@@ -433,9 +480,9 @@ public final class Reconciler {
     /// display, whose windows are parked. Nothing happens if it is the current one.
     @discardableResult
     public func show(_ name: String) -> ReconcileResult {
-        guard !isPaused, let space = workspace(named: name), space !== workspace else {
-            return ReconcileResult()
-        }
+        guard !isPaused else { return ReconcileResult() }
+        let space = workspace(creating: name)
+        guard space !== workspace else { return ReconcileResult() }
         if !isShown(space) {
             display(space, replacing: workspace)
         }
@@ -445,7 +492,7 @@ public final class Reconciler {
         // window, so the reconcile must not switch back to it.
         lastSeenFocus = system.focusedWindowID()
         var result = reconcile()
-        result.switchedTo = name
+        result.switchedTo = space.name
         if let target, !dryRun {
             try? system.focus(target)
         }
@@ -457,9 +504,9 @@ public final class Reconciler {
     /// workspace becomes the current one (`move` across displays).
     @discardableResult
     public func move(_ window: WindowID, toWorkspace name: String, follow: Bool = false) -> ReconcileResult {
-        guard !isPaused, let target = workspace(named: name), let source = workspaceOf(window),
-            source !== target
-        else { return ReconcileResult() }
+        guard !isPaused, let source = workspaceOf(window) else { return ReconcileResult() }
+        let target = workspace(creating: name)
+        guard source !== target else { return ReconcileResult() }
         let order = source.windowIDs
         let index = order.firstIndex(of: window) ?? 0
         let neighbour =
@@ -478,14 +525,15 @@ public final class Reconciler {
         source.remove(window)
         target.insert(
             window,
-            after: focusMemory[name].flatMap { target.contains($0) ? $0 : nil } ?? target.windowIDs.last)
-        focusMemory[name] = window
+            after: focusMemory[target.name].flatMap { target.contains($0) ? $0 : nil }
+                ?? target.windowIDs.last)
+        focusMemory[target.name] = window
         if focusMemory[source.name] == window { focusMemory[source.name] = neighbour }
         if follow, isShown(target) {
             workspace = target
             lastSeenFocus = window
             var result = reconcile()
-            result.switchedTo = name
+            result.switchedTo = target.name
             if !dryRun { try? system.focus(window) }
             return result
         }
@@ -540,14 +588,14 @@ public final class Reconciler {
     /// other workspace has windows). A hidden workspace is just shown, like `show`.
     @discardableResult
     public func summon(_ name: String) -> ReconcileResult {
-        guard !isPaused, let space = workspace(named: name), space !== workspace else {
-            return ReconcileResult()
-        }
+        guard !isPaused else { return ReconcileResult() }
+        let space = workspace(creating: name)
+        guard space !== workspace else { return ReconcileResult() }
         guard let here = displays.firstIndex(where: { $0.workspace == workspace.name }),
-            let there = displays.firstIndex(where: { $0.workspace == name })
-        else { return show(name) }
+            let there = displays.firstIndex(where: { $0.workspace == space.name })
+        else { return show(space.name) }
         var next = displays
-        next[here].workspace = name
+        next[here].workspace = space.name
         next[there].workspace = filler(for: next, otherwise: workspace.name)
         relocate(space, from: displays[there].frame, to: displays[here].frame)
         displays = next
@@ -654,7 +702,7 @@ public final class Reconciler {
             let pick =
                 (displays.isEmpty && index == 0 && !assigned.contains(workspace.name) ? workspace : nil)
                 ?? returning ?? free.first { $0.hasNoWindows } ?? free.first
-            assigned[index] = pick?.name
+            assigned[index] = (pick ?? newWorkspace(avoiding: assigned)).name
         }
         displays = zip(screens, assigned).compactMap { screen, name in
             name.map { Display(frame: screen, workspace: $0) }

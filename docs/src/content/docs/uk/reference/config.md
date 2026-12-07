@@ -13,13 +13,16 @@ description: Усі параметри у vhspaces.toml.
 | `gaps.outer` | число від 0 до 200 | `8` | Відстань між вікнами й краями екрана в пунктах. |
 | `allow` | список ідентифікаторів програм | `[]` | Керувати вікнами лише цих програм, наприклад `["com.apple.TextEdit"]`. Порожній: усіма. |
 | `dry-run` | true або false | `false` | Обчислювати розкладку, але не рухати вікна. Щоб спробувати VHSpaces. |
+| `workspaces` | список назв | `["1", …, "9"]` | Робочі простори, які існують завжди, у цьому порядку, навіть порожні, наприклад `["1", "2", "S"]`. Будь-яка інша назва створюється, коли її вжито, і зникає, коли простір порожній і його немає на дисплеї. Назва — до 16 літер, цифр, `-` або `_`; регістр не важить. |
 | `[bindings]` | таблиця |  | Клавіші й команди, які вони виконують, наприклад `alt-enter = "layout toggle"`. Вони змінюють або доповнюють типові гарячі клавіші; `""` вимикає клавішу. |
-| `[[rule]]` | список таблиць |  | Правило для нових вікон однієї програми: `app` (ідентифікатор програми, обов'язково), `float = true`, щоб не розкладати їх, `workspace = 1-9`, щоб відкривати їх у цьому просторі. |
+| `[[rule]]` | список таблиць |  | Правило для нових вікон однієї програми: `app` (ідентифікатор програми, обов'язково), `float = true`, щоб не розкладати їх, `workspace = "S"` (або число), щоб відкривати їх у цьому просторі. |
 
 ## Приклад
 
 ```toml
 # ~/.config/vhspaces/vhspaces.toml
+workspaces = ["1", "2", "3", "S"]   # always there, in this order
+
 [gaps]
 inner = 12
 outer = 4
@@ -27,6 +30,8 @@ outer = 4
 [bindings]
 alt-enter = "layout toggle"   # an extra key
 alt-slash = ""                # turn a default key off
+alt-s = "workspace S"         # a workspace with a name
+alt-shift-s = "move-node-to-workspace S"
 
 # System Settings: never tile it
 [[rule]]
@@ -37,6 +42,11 @@ float = true
 [[rule]]
 app = "com.apple.Music"
 workspace = 9
+
+# Slack: always on workspace S
+[[rule]]
+app = "com.tinyspeck.slackmacgap"
+workspace = "S"
 ```
 
 ## Типові гарячі клавіші
@@ -89,14 +99,13 @@ ctrl-alt-h = "focus-display left"
 ctrl-alt-j = "focus-display down"
 ctrl-alt-k = "focus-display up"
 ctrl-alt-l = "focus-display right"
-alt-slash = "layout toggle"
-alt-w = "layout accordion"
-alt-e = "layout tiles"
+alt-slash = "layout tiles horizontal vertical"
+alt-comma = "layout accordion horizontal vertical"
 alt-minus = "resize width -50"
 alt-equal = "resize width +50"
 alt-shift-minus = "resize height -50"
 alt-shift-equal = "resize height +50"
-alt-shift-b = "balance"
+ctrl-alt-b = "balance"
 alt-shift-space = "toggle-floating"
-alt-shift-r = "reload-config"
+ctrl-alt-r = "reload-config"
 ```
