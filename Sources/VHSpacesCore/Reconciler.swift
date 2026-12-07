@@ -99,6 +99,9 @@ public final class Reconciler {
     public var newWorkspaceOrientation: Orientation?
     /// How far each window of an accordion is shifted, in points (`accordion-padding`).
     public var accordionPadding = Workspace.accordionStep
+    /// Whether the mouse pointer goes to the middle of the display that gets focus by a command or
+    /// key, unless it is on that display already (`on-focused-monitor-changed`).
+    public var mouseFollowsFocus = false
     /// Which windows VHSpaces manages. The allowlist and per-app rules plug in here.
     public var shouldManage: (WindowInfo) -> Bool
     /// The config rule for a new window: float it, or open it on another workspace.
@@ -710,6 +713,28 @@ public final class Reconciler {
     public func focusMonitor(_ index: Int) -> ReconcileResult {
         guard !isPaused, displays.indices.contains(index) else { return ReconcileResult() }
         return show(displays[index].workspace)
+    }
+
+    /// A command focuses `window` on another display: its workspace becomes the current one right
+    /// away, as the focus event would make it, so the command ends on that display.
+    public func focusing(_ window: WindowID) {
+        guard !isPaused, !workspace.holds(window), let space = workspaceOf(window), isShown(space)
+        else { return }
+        workspace = space
+    }
+
+    /// The display of the current workspace.
+    public var currentDisplay: Rect? { display(of: workspace)?.frame }
+
+    /// After a command: if focus went to another display than `before`, move the mouse pointer to
+    /// the middle of it, unless the pointer is on it already (or on its menu bar or Dock, which
+    /// are closest to it). Clicks therefore never move the pointer.
+    public func moveMouse(ifFocusLeft before: Rect?) {
+        guard mouseFollowsFocus, !isPaused, !dryRun, let now = currentDisplay, now != before else { return }
+        let mouse = system.mouseLocation()
+        let nearest = displays.map(\.frame).min { $0.distance(to: mouse) < $1.distance(to: mouse) }
+        guard nearest != now else { return }
+        system.moveMouse(to: now.center)
     }
 
     /// An empty workspace about to get its first tiled window starts with the configured layout.

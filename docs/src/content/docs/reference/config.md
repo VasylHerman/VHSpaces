@@ -17,6 +17,7 @@ The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format comm
 | `accordion-padding` | number, 0 to 200 | `30` | Points each window of an accordion is shifted from the one before, so the edges of the others show. On a small screen it is less, so every window keeps most of the space. |
 | `[mode.main.binding]` | table |  | Keys and the commands they run, such as `alt-h = 'focus left'`. These are the only keys: without a config file VHSpaces uses its default keys. |
 | `[[on-window-detected]]` | list of tables |  | A rule for one app's new windows: `if.app-id` (bundle ID) and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them. |
+| `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` or `[]` | `[]` | When a key or command moves focus to another display, move the mouse pointer to the middle of it, unless it is on that display already. Clicks never move it. |
 | `start-at-login` | true or false |  | Start VHSpaces when you log in, like Launch at Login in the menu. |
 
 ## Example
@@ -25,6 +26,8 @@ The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format comm
 # ~/.config/vhspaces/vhspaces.toml
 config-version = 2
 persistent-workspaces = ["1", "2", "3", "S"]   # always there, in this order
+# the mouse pointer follows focus to another display
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
 [gaps]
 inner.horizontal = 8

@@ -84,6 +84,13 @@ public final class CommandHandler {
 
     /// Run a command. The CLI, hotkeys and the menu all end up here.
     public func execute(_ command: Command) -> IPCResponse {
+        let display = reconciler.currentDisplay
+        let response = run(command)
+        reconciler.moveMouse(ifFocusLeft: display)
+        return response
+    }
+
+    private func run(_ command: Command) -> IPCResponse {
         if let issue = command.spec.plannedIn {
             return .failure("\(command.name) is not available yet; it is planned in #\(issue)")
         }
@@ -247,6 +254,7 @@ public final class CommandHandler {
     private func focusWindow(_ target: WindowID) -> IPCResponse {
         do {
             try reconciler.system.focus(target)
+            reconciler.focusing(target)
             return .success()
         } catch {
             return .failure("could not focus window \(target): \(error)")

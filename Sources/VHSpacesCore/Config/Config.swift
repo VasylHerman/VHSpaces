@@ -35,6 +35,9 @@ public struct Config: Hashable, Sendable {
     public var rules: [WindowRule] = []
     /// The workspaces that always exist, in this order.
     public var workspaces: [String] = Command.defaultWorkspaces.map(\.raw)
+    /// `on-focused-monitor-changed = ['move-mouse monitor-lazy-center']`: the mouse pointer goes
+    /// to the display that gets focus by a key or command.
+    public var mouseFollowsFocus = false
     /// `start-at-login`, when the file sets it.
     public var startAtLogin: Bool?
     /// What the file has that VHSpaces does not support yet, such as
@@ -116,9 +119,17 @@ public struct Config: Hashable, Sendable {
                 "after-login-command" where entry.value == .array([]),
                 "on-mode-changed" where entry.value == .array([]),
                 "exec-on-workspace-change" where entry.value == .array([]),
-                "on-focus-changed" where entry.value == .array([]),
-                "on-focused-monitor-changed" where entry.value == .array([]):
+                "on-focus-changed" where entry.value == .array([]):
                 break
+            case "on-focused-monitor-changed":
+                switch entry.value {
+                case .array([]): config.mouseFollowsFocus = false
+                case .array([.string("move-mouse monitor-lazy-center")]): config.mouseFollowsFocus = true
+                default:
+                    config.ignored.append(
+                        "line \(line): on-focused-monitor-changed: only ['move-mouse monitor-lazy-center'] is supported"
+                    )
+                }
             case _ where gapKeys.contains(path):
                 if case .integer = entry.value {
                     gaps[path] = Double(try integer(entry, in: 0...200))
@@ -439,6 +450,18 @@ public struct ConfigOption: Hashable, Sendable {
                     "Правило для нових вікон однієї програми: `if.app-id` (ідентифікатор програми) і `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх."
             )),
         ConfigOption(
+            key: "on-focused-monitor-changed",
+            type: Localized(
+                en: "`['move-mouse monitor-lazy-center']` or `[]`",
+                uk: "`['move-mouse monitor-lazy-center']` або `[]`"),
+            defaultValue: "`[]`",
+            summary: Localized(
+                en:
+                    "When a key or command moves focus to another display, move the mouse pointer to the middle of it, unless it is on that display already. Clicks never move it.",
+                uk:
+                    "Коли клавіша чи команда переводить фокус на інший дисплей, переносити вказівник миші в його центр, якщо він ще не на цьому дисплеї. Клацання мишею його не переносять."
+            )),
+        ConfigOption(
             key: "start-at-login", type: Localized(en: "true or false", uk: "true або false"),
             defaultValue: "",
             summary: Localized(
@@ -451,6 +474,8 @@ public struct ConfigOption: Hashable, Sendable {
         # ~/.config/vhspaces/vhspaces.toml
         config-version = 2
         persistent-workspaces = ["1", "2", "3", "S"]   # always there, in this order
+        # the mouse pointer follows focus to another display
+        on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
         [gaps]
         inner.horizontal = 8

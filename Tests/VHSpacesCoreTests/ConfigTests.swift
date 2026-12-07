@@ -102,6 +102,21 @@ struct ConfigTests {
             ])
     }
 
+    @Test("on-focused-monitor-changed: the mouse pointer follows focus, or not")
+    func mouseFollowsFocus() throws {
+        #expect(try Config.parse("").mouseFollowsFocus == false)
+        let on = try Config.parse("on-focused-monitor-changed = ['move-mouse monitor-lazy-center']")
+        #expect(on.mouseFollowsFocus && on.ignored.isEmpty)
+        let off = try Config.parse("on-focused-monitor-changed = []")
+        #expect(!off.mouseFollowsFocus && off.ignored.isEmpty)
+        let other = try Config.parse("on-focused-monitor-changed = ['move-mouse window-lazy-center']")
+        #expect(!other.mouseFollowsFocus)
+        #expect(
+            other.ignored == [
+                "line 1: on-focused-monitor-changed: only ['move-mouse monitor-lazy-center'] is supported"
+            ])
+    }
+
     @Test("config-version 1: the workspaces the keys name always exist")
     func versionOne() throws {
         let config = try Config.parse(
