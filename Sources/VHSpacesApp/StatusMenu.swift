@@ -67,8 +67,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                     string: String(display.workspace.prefix(3)),
                     attributes: [
                         .font: current
-                            ? NSFont.systemFont(ofSize: size, weight: .bold)
-                            : NSFont.systemFont(ofSize: size),
+                            ? NSFont.monospacedSystemFont(ofSize: size, weight: .bold)
+                            : NSFont.monospacedSystemFont(ofSize: size, weight: .regular),
                         .foregroundColor: current ? NSColor.labelColor : NSColor.tertiaryLabelColor,
                     ]))
         }
@@ -76,7 +76,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             title.append(
                 NSAttributedString(
                     string: "  [\(mode)]",
-                    attributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]))
+                    attributes: [.font: NSFont.monospacedSystemFont(ofSize: size, weight: .bold)]))
         }
         return title
     }

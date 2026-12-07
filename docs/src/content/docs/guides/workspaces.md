@@ -75,7 +75,8 @@ window that has focus on another display.
 
 The menu bar shows the workspace of every display, left to right as the displays are arranged, the
 current one in bold: `1 │ 2` with **2** bold means two displays, and the right one has focus. With
-one display it shows just its workspace. The menu lists every workspace with its apps
+one display it shows just its workspace. Names are in a fixed-width font, so `I`, `l` and `1` are
+easy to tell apart and the title keeps its width. The menu lists every workspace with its apps
 (`S – Slack`): the ones in `persistent-workspaces` first, then the others by name. Click one to switch to it.
 
 - `workspace <name>` for a workspace on another display moves focus there. A hidden workspace
