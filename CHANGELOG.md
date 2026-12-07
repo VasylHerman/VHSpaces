@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.16.0] - 2026-12-07
+
+### Features
+
+- **config:** [#100](https://github.com/VasylHerman/VHSpaces/issues/100) read the common tiling config format (**breaking**)
+
 ## [0.15.0] - 2026-12-07
 
 ### Features
