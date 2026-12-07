@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.12.1] - 2026-12-07
+
+### Fixes
+
+- **app:** [#84](https://github.com/VasylHerman/VHSpaces/issues/84) separate displays in the menu bar title with a bar
+
 ## [0.12.0] - 2026-12-07
 
 ### Features
