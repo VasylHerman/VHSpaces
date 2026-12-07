@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.10.0] - 2026-12-07
+
+### Features
+
+- **app:** [#71](https://github.com/VasylHerman/VHSpaces/issues/71) show the workspace of every display in the menu bar
+
 ## [0.9.1] - 2026-12-07
 
 ### Fixes
