@@ -29,6 +29,7 @@ struct TOMLTests {
             [[rule]]
             app = "b"
             empty = []
+            per = [{ monitor.main = 16, 'x' = "y" }, 24, {}]
             """)
         let entries = Dictionary(uniqueKeysWithValues: document.entries.map { ($0.path, $0.value) })
         #expect(entries["top"] == .string("value"))
@@ -43,6 +44,15 @@ struct TOMLTests {
         #expect(rules[0].entries.map(\.path) == ["app", "list"])
         #expect(rules[0].entries[1].value == .array([.string("x"), .string("y\t\"z\"")]))
         #expect(rules[1].entries[1].value == .array([]))
+        #expect(
+            rules[1].entries[2].value
+                == .array([
+                    .table([
+                        .init(path: "monitor.main", value: .integer(16)),
+                        .init(path: "x", value: .string("y")),
+                    ]),
+                    .integer(24), .table([]),
+                ]))
         #expect(document.entries.first { $0.path == "gaps.inner" }?.line == 6)
     }
 
@@ -55,7 +65,7 @@ struct TOMLTests {
             ("\n\na = \"open", 3, "not closed"),
             ("a = 1.5", 1, "only whole numbers"),
             ("a = hello", 1, "write text in quotes"),
-            ("a = { b = 1 }", 1, "inline tables"),
+            ("a = { b = 1 c = 2 }", 1, "expected `,` or `}`"),
             ("a = 1 2", 1, "unexpected `2`"),
             ("a 1", 1, "expected `=`"),
             ("[x\na = 1", 1, "expected `]`"),

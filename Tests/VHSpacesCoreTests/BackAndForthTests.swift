@@ -57,7 +57,7 @@ struct BackAndForthTests {
     func twoDisplays() {
         let (fake, handler, _, _) = setUp(others: [right])
         let reconciler = handler.reconciler
-        #expect(handler.execute(.focusDisplay(.direction(.right))).ok)
+        #expect(handler.execute(.focusMonitor(.direction(.right), wrapAround: true)).ok)
         settle(fake, handler)
         #expect(reconciler.workspace.name == "2")
         #expect(handler.execute(.workspaceBackAndForth).ok)

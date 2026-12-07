@@ -9,10 +9,25 @@ VHSpaces works without a config file. To change its settings, create
 `~/.config/vhspaces/vhspaces.toml`, a [TOML](https://toml.io) file. Every option is listed in the
 [Config reference](../../reference/config/).
 
+The file uses the config format common to macOS tiling window managers. If you already have such a
+config, link it instead of writing a new one, and everything VHSpaces supports works as before:
+
+```sh
+mkdir -p ~/.config/vhspaces
+ln -s ~/path/to/your/existing-config.toml ~/.config/vhspaces/vhspaces.toml
+```
+
+Settings and commands VHSpaces does not support yet are read and left alone, never an error: the
+menu lists them under **Config: N not supported yet, ignored**, and so does `vhspaces
+reload-config`.
+
+A config file replaces the defaults: only the keys it binds work, and the gaps are 0 unless it
+sets them. Without a file, VHSpaces uses its [default keys](../../reference/keybindings/).
+
 ## Reloading
 
 VHSpaces notices when you save the file and uses it within a second. You can also choose
-**Reload Config** in the menu, press `ctrl-alt-r`, or run `vhspaces reload-config`.
+**Reload Config** in the menu or run `vhspaces reload-config`.
 
 If the file has a mistake, VHSpaces keeps the settings it had and says what is wrong and on
 which line: in the menu, in the answer to `vhspaces reload-config`, and in `vhspaces debug-state`
@@ -20,8 +35,21 @@ under `config.error`. For example:
 
 ```text
 $ vhspaces reload-config
-vhspaces: ~/.config/vhspaces/vhspaces.toml: line 3: unknown setting `gaps.iner`; did you mean `gaps.inner`?; keeping the previous settings
+vhspaces: ~/.config/vhspaces/vhspaces.toml: line 3: `gaps.outer.left` must be from 0 to 200, not 500; keeping the previous settings
 ```
+
+## Workspaces
+
+`persistent-workspaces` lists the workspaces that always exist, even when empty, in the order the
+menu shows them. Any other workspace exists while it has windows or is on a display.
+
+```toml
+config-version = 2
+persistent-workspaces = ["1", "2", "3", "S"]
+```
+
+Without `config-version = 2`, the workspaces your keys name (`workspace S`,
+`move-node-to-workspace S`) always exist instead.
 
 ## Gaps
 
@@ -29,60 +57,59 @@ Space between windows, and between the windows and the edges of the screen, in p
 
 ```toml
 [gaps]
-inner = 12
-outer = 0
+inner.horizontal = 12   # between windows side by side
+inner.vertical = 12     # between stacked windows
+outer.left = 8
+outer.bottom = 8
+outer.top = 8
+outer.right = 8
 ```
 
 ## Keys
 
-`[bindings]` changes the [default keys](../../reference/keybindings/): give a key a different
-[command](../../reference/commands/), add a key, or turn one off with `""`. The keys you do not
-mention keep their defaults. The panic key `ctrl-alt-cmd-escape` cannot be changed.
+`[mode.main.binding]` lists every key and the [command](../../reference/commands/) it runs. The
+panic key `ctrl-alt-cmd-esc` is always there and cannot be changed.
 
 ```toml
-[bindings]
-alt-enter = "layout toggle"       # an extra key
-alt-shift-space = ""              # turn a default key off
-ctrl-alt-left = "focus left"      # arrows work too
-ctrl-alt-right = "focus right"
+[mode.main.binding]
+alt-h = 'focus left'
+alt-shift-h = 'move left'
+alt-enter = 'layout tiles horizontal vertical'
+alt-1 = 'workspace 1'
+alt-shift-1 = 'move-node-to-workspace 1'
+ctrl-alt-left = 'focus left'      # arrows work too
 ```
 
 Keys are written as modifiers and a key joined by `-`: the modifiers are `ctrl`, `alt` (Option),
-`shift` and `cmd`; keys are letters, digits, names such as `slash`, `space`, `enter`, `left`,
-and `f1` to `f12`.
+`shift` and `cmd`; keys are letters, digits, names such as `slash`, `space`, `enter`, `esc`,
+`left`, and `f1` to `f12`.
 
 ## Rules for apps
 
-A `[[rule]]` applies to the new windows of one app, found by its bundle ID. Find an app's bundle
-ID with `vhspaces list-windows` (`app.bundleID`) or
-`osascript -e 'id of app "Music"'`.
+An `[[on-window-detected]]` rule applies to the new windows of one app, found by its bundle ID.
+`run` either sends them to a workspace or floats them. Find an app's bundle ID with
+`vhspaces list-windows` (`app.bundleID`) or `osascript -e 'id of app "Music"'`.
 
 ```toml
 # Never tile System Settings
-[[rule]]
-app = "com.apple.systempreferences"
-float = true
+[[on-window-detected]]
+if.app-id = 'com.apple.systempreferences'
+run = 'layout floating'
 
 # Music always opens on workspace 9 (without switching to it)
-[[rule]]
-app = "com.apple.Music"
-workspace = 9
-
-# Slack on a named workspace
-[[rule]]
-app = "com.tinyspeck.slackmacgap"
-workspace = "S"
+[[on-window-detected]]
+if.app-id = 'com.apple.Music'
+run = 'move-node-to-workspace 9'
 ```
 
 A rule applies when VHSpaces first sees a window, so it does not move windows that are already
 open; restart VHSpaces to apply it to them.
 
-## Limiting VHSpaces to some apps
+## Trying VHSpaces on some apps only
 
 While trying VHSpaces out, you can let it manage only some apps, or work out the layout without
-moving anything:
+moving anything. These are options of the app, not of the config file:
 
-```toml
-allow = ["com.apple.TextEdit"]
-dry-run = true
+```sh
+open ~/Applications/VHSpaces.app --args --allow com.apple.TextEdit --dry-run
 ```

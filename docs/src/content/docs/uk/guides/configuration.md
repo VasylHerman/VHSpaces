@@ -9,80 +9,111 @@ VHSpaces працює й без файлу налаштувань. Щоб змі
 `~/.config/vhspaces/vhspaces.toml` — файл у форматі [TOML](https://toml.io). Усі параметри
 перелічено в [довіднику параметрів](../../reference/config/).
 
+Файл має формат налаштувань, поширений серед віконних менеджерів macOS із розкладанням вікон.
+Якщо у вас уже є такий файл, не пишіть новий, а зробіть посилання на нього, і все, що підтримує
+VHSpaces, працюватиме як раніше:
+
+```sh
+mkdir -p ~/.config/vhspaces
+ln -s ~/path/to/your/existing-config.toml ~/.config/vhspaces/vhspaces.toml
+```
+
+Параметри й команди, яких VHSpaces ще не підтримує, він читає й пропускає, без помилки: меню
+перелічує їх у пункті **Config: N not supported yet, ignored**, і так само `vhspaces
+reload-config`.
+
+Файл налаштувань замінює типові: працюють лише клавіші, призначені в ньому, а відступи дорівнюють
+0, якщо він їх не задає. Без файлу VHSpaces використовує свої [типові
+клавіші](../../reference/keybindings/).
+
 ## Перечитування
 
-VHSpaces помічає, що ви зберегли файл, і застосовує його протягом секунди. Також можна вибрати
-**Reload Config** у меню, натиснути `ctrl-alt-r` або виконати `vhspaces reload-config`.
+VHSpaces помічає, коли ви зберігаєте файл, і застосовує його протягом секунди. Також можна
+вибрати **Reload Config** у меню або виконати `vhspaces reload-config`.
 
-Якщо у файлі помилка, VHSpaces залишає попередні налаштування й пише, що не так і в якому рядку
-(англійською): у меню, у відповіді на `vhspaces reload-config` і в `vhspaces debug-state` у полі
+Якщо у файлі є помилка, VHSpaces залишає попередні налаштування й пише, що не так і в якому
+рядку: у меню, у відповіді `vhspaces reload-config` і в `vhspaces debug-state` у полі
 `config.error`. Наприклад:
 
 ```text
 $ vhspaces reload-config
-vhspaces: ~/.config/vhspaces/vhspaces.toml: line 3: unknown setting `gaps.iner`; did you mean `gaps.inner`?; keeping the previous settings
+vhspaces: ~/.config/vhspaces/vhspaces.toml: line 3: `gaps.outer.left` must be from 0 to 200, not 500; keeping the previous settings
 ```
+
+## Робочі простори
+
+`persistent-workspaces` перелічує робочі простори, які існують завжди, навіть порожні, у тому
+порядку, в якому їх показує меню. Будь-який інший простір існує, поки в ньому є вікна або він на
+дисплеї.
+
+```toml
+config-version = 2
+persistent-workspaces = ["1", "2", "3", "S"]
+```
+
+Без `config-version = 2` замість цього завжди існують простори, які називають ваші клавіші
+(`workspace S`, `move-node-to-workspace S`).
 
 ## Відступи
 
-Відстань між вікнами та між вікнами й краями екрана в пунктах:
+Відстань між вікнами та між вікнами й краями екрана, у пунктах:
 
 ```toml
 [gaps]
-inner = 12
-outer = 0
+inner.horizontal = 12   # між вікнами поруч
+inner.vertical = 12     # між вікнами одне над одним
+outer.left = 8
+outer.bottom = 8
+outer.top = 8
+outer.right = 8
 ```
 
 ## Клавіші
 
-`[bindings]` змінює [типові клавіші](../../reference/keybindings/): призначте клавіші іншу
-[команду](../../reference/commands/), додайте клавішу або вимкніть її значенням `""`. Клавіші,
-яких ви не згадали, лишаються типовими. Аварійну клавішу `ctrl-alt-cmd-escape` змінити не можна.
+`[mode.main.binding]` перелічує всі клавіші й [команди](../../reference/commands/), які вони
+виконують. Аварійна клавіша `ctrl-alt-cmd-esc` діє завжди, і її не можна змінити.
 
 ```toml
-[bindings]
-alt-enter = "layout toggle"       # додаткова клавіша
-alt-shift-space = ""              # вимкнути типову клавішу
-ctrl-alt-left = "focus left"      # стрілки теж працюють
-ctrl-alt-right = "focus right"
+[mode.main.binding]
+alt-h = 'focus left'
+alt-shift-h = 'move left'
+alt-enter = 'layout tiles horizontal vertical'
+alt-1 = 'workspace 1'
+alt-shift-1 = 'move-node-to-workspace 1'
+ctrl-alt-left = 'focus left'      # стрілки теж працюють
 ```
 
 Клавіші записують як модифікатори й клавішу через `-`: модифікатори — `ctrl`, `alt` (Option),
-`shift` і `cmd`; клавіші — літери, цифри, назви на кшталт `slash`, `space`, `enter`, `left` і
-`f1`–`f12`.
+`shift` і `cmd`; клавіші — літери, цифри, назви на зразок `slash`, `space`, `enter`, `esc`,
+`left` і `f1`–`f12`.
 
 ## Правила для програм
 
-`[[rule]]` діє на нові вікна однієї програми, яку визначає її ідентифікатор (bundle ID). Дізнатися
-його можна з `vhspaces list-windows` (`app.bundleID`) або командою
+Правило `[[on-window-detected]]` діє на нові вікна однієї програми, яку знаходять за
+ідентифікатором. `run` або надсилає їх у робочий простір, або робить плаваючими. Ідентифікатор
+програми можна дізнатися через `vhspaces list-windows` (`app.bundleID`) або
 `osascript -e 'id of app "Music"'`.
 
 ```toml
 # Ніколи не розкладати Системні параметри
-[[rule]]
-app = "com.apple.systempreferences"
-float = true
+[[on-window-detected]]
+if.app-id = 'com.apple.systempreferences'
+run = 'layout floating'
 
 # Музика завжди відкривається в просторі 9 (без перемикання на нього)
-[[rule]]
-app = "com.apple.Music"
-workspace = 9
-
-# Slack — у просторі з назвою
-[[rule]]
-app = "com.tinyspeck.slackmacgap"
-workspace = "S"
+[[on-window-detected]]
+if.app-id = 'com.apple.Music'
+run = 'move-node-to-workspace 9'
 ```
 
-Правило діє, коли VHSpaces уперше бачить вікно, тож уже відкритих вікон воно не рухає; щоб
-застосувати його до них, перезапустіть VHSpaces.
+Правило діє, коли VHSpaces уперше бачить вікно, тож уже відкритих вікон воно не переносить;
+перезапустіть VHSpaces, щоб застосувати його до них.
 
-## Обмеження VHSpaces кількома програмами
+## Спробувати VHSpaces лише на кількох програмах
 
-Поки ви пробуєте VHSpaces, можна дозволити йому керувати лише деякими програмами або обчислювати
-розкладку, нічого не рухаючи:
+Поки ви пробуєте VHSpaces, можна дозволити йому керувати лише кількома програмами або обчислювати
+розкладку, нічого не рухаючи. Це параметри застосунку, а не файлу налаштувань:
 
-```toml
-allow = ["com.apple.TextEdit"]
-dry-run = true
+```sh
+open ~/Applications/VHSpaces.app --args --allow com.apple.TextEdit --dry-run
 ```

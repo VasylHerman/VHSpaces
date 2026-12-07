@@ -39,20 +39,22 @@ matter, as in i3: `s` and `S` are the same workspace, shown as it was first writ
 - Using a new name creates the workspace: `vhspaces workspace mail`, a key, or a
   [rule](../configuration/#rules-for-apps).
 - A workspace you created this way goes away when it is empty and not on a display.
-- The `workspaces` setting lists the ones that always exist, in order, even when empty:
-  `1` to `9` by default. Where an order matters (the first empty workspace for a display, the
+- The `persistent-workspaces` setting lists the ones that always exist, in order, even when
+  empty: `1` to `9` without a config file. Where an order matters (the first empty workspace for a display, the
   menu), it is this list, then the others in the order they were created.
 
-Keys for named workspaces go in the [config file](../configuration/):
+Keys for named workspaces go in the [config file](../configuration/), next to your other keys
+(a config file replaces the default keys):
 
 ```toml
-workspaces = ["1", "2", "3", "I", "S", "M"]
+config-version = 2
+persistent-workspaces = ["1", "2", "3", "I", "S", "M"]
 
-[bindings]
-alt-i = "workspace I"
-alt-shift-i = "move-node-to-workspace I"
-alt-s = "workspace S"
-alt-shift-s = "move-node-to-workspace S"
+[mode.main.binding]
+alt-i = 'workspace I'
+alt-shift-i = 'move-node-to-workspace I'
+alt-s = 'workspace S'
+alt-shift-s = 'move-node-to-workspace S'
 ```
 
 Every `alt-<letter>` and `alt-shift-<letter>` is free for this except `h`, `j`, `k` and `l`.
@@ -74,7 +76,7 @@ window that has focus on another display.
 The menu bar shows the workspace of every display, left to right as the displays are arranged, the
 current one in bold: `1 │ 2` with **2** bold means two displays, and the right one has focus. With
 one display it shows just its workspace. The menu lists every workspace with its apps
-(`S – Slack`): the ones in `workspaces` first, then the others by name. Click one to switch to it.
+(`S – Slack`): the ones in `persistent-workspaces` first, then the others by name. Click one to switch to it.
 
 - `workspace <name>` for a workspace on another display moves focus there. A hidden workspace
   takes the place of the current one on its display.
@@ -82,13 +84,13 @@ one display it shows just its workspace. The menu lists every workspace with its
 - `focus` (`alt-h/j/k/l`) crosses to the next display at the edge of this one.
 - `move` (`alt-shift-h/j/k/l`) takes the window to the next display when it cannot move further
   on this one, and focus goes with it.
-- `move-workspace-to-display` (`alt-ctrl-shift-h/j/k/l`, or `alt-shift-tab` for the next display
-  left to right) moves the whole current workspace to another display; it stays current. The
+- `move-workspace-to-monitor` (`alt-ctrl-shift-h/j/k/l`, or `alt-shift-tab` for the next display
+  left to right, going round) moves the whole current workspace to another display; it stays current. The
   workspace that display showed is hidden, and the display left behind shows the first empty
   workspace.
 - `summon-workspace <name>` (`alt-ctrl-1` … `alt-ctrl-9`) brings a workspace to the display with
   focus, also from another display, which then shows the first empty workspace.
-- `focus-display` (`alt-ctrl-h/j/k/l`) moves focus to another display, also one whose workspace
+- `focus-monitor` (`alt-ctrl-h/j/k/l`) moves focus to another display, also one whose workspace
   has no windows. Typing still goes to the last window until you click or open another.
 - **Unplugging a display** hides its workspace: its windows wait like those of any hidden
   workspace, and `workspace <name>` shows them on another display. **Plugging it back in**
@@ -103,7 +105,7 @@ one, or the bottom-left one when another display is to the right, so the windows
 another display. They keep running as usual.
 
 Whenever VHSpaces stops managing windows, it brings every one of them back on screen: when you
-turn it off (**Enabled** in the menu), quit it, press the panic key `ctrl-alt-cmd-escape`, or when
+turn it off (**Enabled** in the menu), quit it, press the panic key `ctrl-alt-cmd-esc`, or when
 it crashes. See [Troubleshooting](../../troubleshooting/#windows-disappeared) if a window is
 still missing.
 

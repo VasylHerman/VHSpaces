@@ -56,8 +56,8 @@ public enum KeybindingReference {
                 : "## Зміна клавіш",
             "",
             en
-                ? "Change, add or turn off keys in the `[bindings]` table of the [config file](../../guides/configuration/)."
-                : "Змінюйте, додавайте чи вимикайте клавіші в таблиці `[bindings]` [файлу налаштувань](../../guides/configuration/).",
+                ? "These are the keys without a config file. With one, its `[mode.main.binding]` table lists every key instead: see the [Configuration guide](../../guides/configuration/#keys)."
+                : "Це клавіші без файлу налаштувань. З файлом усі клавіші перелічує його таблиця `[mode.main.binding]`: див. [посібник з налаштування](../../guides/configuration/#клавіші).",
             "",
         ]
         return lines.joined(separator: "\n")

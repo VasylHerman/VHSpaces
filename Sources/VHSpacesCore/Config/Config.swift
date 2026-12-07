@@ -1,15 +1,18 @@
-// The config file, ~/.config/vhspaces/vhspaces.toml: settings over the built-in defaults.
+// The config file, ~/.config/vhspaces/vhspaces.toml, in the common format of macOS tiling window
+// managers, so an existing config works as it is (a symlink is enough): `[mode.main.binding]`,
+// `[[on-window-detected]]`, `persistent-workspaces`, `[gaps]` and so on. Settings VHSpaces does
+// not support yet are read and listed in `ignored`, never an error.
 //
-// `ConfigOption.all` describes every setting. It drives the checks below and the generated
-// Config reference (docs/src/content/docs/reference/config.md and its uk/ twin).
+// `ConfigOption.all` describes every supported setting. It drives the generated Config reference
+// (docs/src/content/docs/reference/config.md and its uk/ twin).
 
-/// A rule for the windows of one app, from a `[[rule]]` table.
+/// A rule for the windows of one app, from an `[[on-window-detected]]` table.
 public struct WindowRule: Hashable, Sendable {
     /// Bundle ID, e.g. `com.apple.TextEdit`.
     public var app: String
-    /// Do not tile its windows.
+    /// Do not tile its windows (`layout floating`).
     public var float = false
-    /// Open its windows on this workspace.
+    /// Open its windows on this workspace (`move-node-to-workspace S`).
     public var workspace: String?
 
     public init(app: String, float: Bool = false, workspace: String? = nil) {
@@ -21,16 +24,19 @@ public struct WindowRule: Hashable, Sendable {
 
 public struct Config: Hashable, Sendable {
     public var gaps = Gaps(inner: 8, outer: 8)
-    /// Bundle IDs of the only apps to manage; empty means every app.
-    public var allow: [String] = []
-    public var dryRun = false
     public var bindings: [Keybinding] = Keybinding.defaults
     public var rules: [WindowRule] = []
     /// The workspaces that always exist, in this order.
     public var workspaces: [String] = Command.defaultWorkspaces.map(\.raw)
+    /// `start-at-login`, when the file sets it.
+    public var startAtLogin: Bool?
+    /// What the file has that VHSpaces does not support yet, such as
+    /// `line 12: after-startup-command`: read, then left alone.
+    public var ignored: [String] = []
 
     public init() {}
 
+    /// Without a config file.
     public static let defaults = Config()
 
     /// The first rule for the window's app, if any.
@@ -41,6 +47,15 @@ public struct Config: Hashable, Sendable {
 
     // MARK: - Parsing
 
+    static let mainBindings = "mode.main.binding."
+    static let gapKeys = [
+        "gaps.inner.horizontal", "gaps.inner.vertical", "gaps.outer.left", "gaps.outer.right",
+        "gaps.outer.top", "gaps.outer.bottom",
+    ]
+
+    /// A file replaces the defaults, as in the format's other window managers: the keys it binds
+    /// are the only keys, and without `persistent-workspaces` (`config-version = 2`) no workspace
+    /// is kept when empty. With `config-version = 1` (or none), the workspaces its keys name are.
     public static func parse(_ text: String) throws(ConfigError) -> Config {
         let document: TOMLDocument
         do {
@@ -49,82 +64,169 @@ public struct Config: Hashable, Sendable {
             throw ConfigError(line: error.line, message: error.message)
         }
         var config = Config()
-        var bindings = Dictionary(uniqueKeysWithValues: Keybinding.defaults.map { ($0.keys, $0.command) })
-        var order = Keybinding.defaults.map(\.keys)
-        var bindingLines: [KeyCombo: Int] = [:]
+        config.bindings = []
+        var version = 1
+        var persistent: [String]?
+        var gaps: [String: Double] = [:]
+        var ignoredModes: Set<String> = []
 
         for entry in document.entries {
             let line = entry.line
-            if entry.path.hasPrefix("bindings.") {
-                let text = String(entry.path.dropFirst("bindings.".count))
-                let keys: KeyCombo
-                do {
-                    keys = try KeyCombo.parse(text)
-                } catch {
-                    throw ConfigError(line: line, message: error.description)
+            let path = entry.path
+            if path.hasPrefix(mainBindings) {
+                let keys = String(path.dropFirst(mainBindings.count))
+                switch binding(keys, entry) {
+                case .success(let binding): config.bindings.append(binding)
+                case .failure(let skipped): config.ignored.append("line \(line): \(keys): \(skipped.reason)")
                 }
-                guard keys != Keybinding.panic else {
-                    throw ConfigError(line: line, message: "\(keys) is the panic key and cannot be changed")
-                }
-                if let first = bindingLines[keys] {
-                    throw ConfigError(line: line, message: "\(keys) is bound twice (first on line \(first))")
-                }
-                bindingLines[keys] = line
-                let words = try string(entry)
-                if words.allSatisfy(\.isWhitespace) {
-                    bindings[keys] = nil
-                    continue
-                }
-                do {
-                    bindings[keys] = try Command.parse(words)
-                } catch {
-                    throw ConfigError(line: line, message: "\(text): \(error.description)")
-                }
-                if !order.contains(keys) { order.append(keys) }
                 continue
             }
-            switch entry.path {
-            case "gaps.inner": config.gaps.inner = Double(try integer(entry, in: 0...200))
-            case "gaps.outer": config.gaps.outer = Double(try integer(entry, in: 0...200))
-            case "allow": config.allow = try strings(entry)
-            case "dry-run": config.dryRun = try boolean(entry)
-            case "workspaces": config.workspaces = try workspaceNames(entry)
-            case "bindings", "gaps", "rule":
-                throw ConfigError(line: line, message: "`\(entry.path)` is a table: write [\(entry.path)]")
+            if path.hasPrefix("mode."), let mode = path.split(separator: ".").dropFirst().first {
+                if ignoredModes.insert(String(mode)).inserted {
+                    config.ignored.append(
+                        "line \(line): [mode.\(mode).binding]: binding modes are not supported yet")
+                }
+                continue
+            }
+            switch path {
+            case "config-version": version = try integer(entry, in: 1...2)
+            case "persistent-workspaces": persistent = try workspaceNames(entry)
+            case "start-at-login": config.startAtLogin = try boolean(entry)
+            // What VHSpaces does anyway: nothing to ignore.
+            case "key-mapping.preset" where entry.value == .string("qwerty"),
+                "enable-normalization-flatten-containers" where entry.value == .boolean(true),
+                "enable-normalization-opposite-orientation-for-nested-containers"
+            where entry.value == .boolean(true),
+                "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false),
+                "after-startup-command" where entry.value == .array([]),
+                "after-login-command" where entry.value == .array([]),
+                "on-mode-changed" where entry.value == .array([]),
+                "exec-on-workspace-change" where entry.value == .array([]),
+                "on-focus-changed" where entry.value == .array([]),
+                "on-focused-monitor-changed" where entry.value == .array([]):
+                break
+            case _ where gapKeys.contains(path):
+                if case .integer = entry.value {
+                    gaps[path] = Double(try integer(entry, in: 0...200))
+                } else {
+                    config.ignored.append("line \(line): \(path): only a number is supported yet")
+                }
             default:
-                throw ConfigError(line: line, message: unknown(entry.path, among: ConfigOption.keys))
+                config.ignored.append("line \(line): \(path)")
             }
         }
-        for table in document.tables where !table.name.isEmpty && !["gaps", "bindings"].contains(table.name) {
-            throw ConfigError(
-                line: table.line, message: unknown("[\(table.name)]", among: ["[gaps]", "[bindings]"]))
+        for (name, elements) in document.arrays {
+            guard name == "on-window-detected" else {
+                config.ignored.append("line \(elements.first?.line ?? 0): [[\(name)]]")
+                continue
+            }
+            for table in elements {
+                if let rule = try rule(table, ignored: &config.ignored) { config.rules.append(rule) }
+            }
         }
-        for (name, elements) in document.arrays where name != "rule" {
-            throw ConfigError(
-                line: elements.first?.line ?? 0, message: unknown("[[\(name)]]", among: ["[[rule]]"]))
+        config.ignored.sort { lineNumber($0) < lineNumber($1) }
+
+        let base = Gaps(inner: 0, outer: 0)
+        config.gaps = Gaps(
+            horizontal: gaps["gaps.inner.horizontal"] ?? base.innerHorizontal,
+            vertical: gaps["gaps.inner.vertical"] ?? base.innerVertical,
+            left: gaps["gaps.outer.left"] ?? base.left, right: gaps["gaps.outer.right"] ?? base.right,
+            top: gaps["gaps.outer.top"] ?? base.top, bottom: gaps["gaps.outer.bottom"] ?? base.bottom)
+
+        if let persistent {
+            config.workspaces = persistent
+        } else if version == 1 {
+            // The workspaces the keys name, in the order of the keys.
+            var names: [String] = []
+            for binding in config.bindings {
+                switch binding.command {
+                case .workspace(let name), .moveNodeToWorkspace(let name):
+                    if !names.contains(where: { $0.caseInsensitiveCompare(name.raw) == .orderedSame }) {
+                        names.append(name.raw)
+                    }
+                default: break
+                }
+            }
+            config.workspaces = names
+        } else {
+            config.workspaces = []
         }
-        config.rules = try (document.arrays["rule"] ?? []).map(rule)
-        config.bindings = order.compactMap { keys in bindings[keys].map { Keybinding(keys, $0) } }
         return config
     }
 
-    private static func rule(_ table: TOMLTable) throws(ConfigError) -> WindowRule {
+    private static func lineNumber(_ ignored: String) -> Int {
+        Int(ignored.dropFirst("line ".count).prefix { $0.isNumber }) ?? 0
+    }
+
+    /// A key and its command, or why VHSpaces leaves it alone.
+    private static func binding(_ keys: String, _ entry: TOMLEntry) -> Result<Keybinding, BindingSkipped> {
+        let combo: KeyCombo
+        do {
+            combo = try KeyCombo.parse(keys)
+        } catch {
+            return .failure(BindingSkipped(error.description))
+        }
+        guard combo != Keybinding.panic else {
+            return .failure(BindingSkipped("\(combo) is the panic key and cannot be changed"))
+        }
+        let lines: [String]
+        switch entry.value {
+        case .string(let text): lines = [text]
+        case .array(let values):
+            lines = values.compactMap { if case .string(let text) = $0 { text } else { nil } }
+        default: return .failure(BindingSkipped("a command must be text in quotes"))
+        }
+        guard lines.count == 1, let line = lines.first else {
+            return .failure(BindingSkipped("several commands on one key are not supported yet"))
+        }
+        do {
+            return .success(Keybinding(combo, try Command.parse(line)))
+        } catch {
+            return .failure(BindingSkipped("\(line): \(error.description)"))
+        }
+    }
+
+    /// An `[[on-window-detected]]` table: `if.app-id` and `run` with `move-node-to-workspace <name>`
+    /// or `layout floating`. Nil, and the reason in `ignored`, for one VHSpaces cannot follow.
+    private static func rule(_ table: TOMLTable, ignored: inout [String]) throws(ConfigError) -> WindowRule? {
+        let place = "line \(table.line): [[on-window-detected]]"
         var rule = WindowRule(app: "")
+        var commands: [String] = []
         for entry in table.entries {
             switch entry.path {
-            case "app": rule.app = try string(entry)
-            case "float": rule.float = try boolean(entry)
-            case "workspace": rule.workspace = try workspaceName(entry)
+            case "if.app-id": rule.app = try string(entry)
+            case "run":
+                switch entry.value {
+                case .string(let text): commands = [text]
+                case .array: commands = try strings(entry)
+                default: throw wrongType(entry, "a command in quotes or a list of them")
+                }
+            case "check-further-callbacks": _ = try boolean(entry)
             default:
-                throw ConfigError(
-                    line: entry.line,
-                    message: unknown(entry.path, among: ["app", "float", "workspace"], in: "[[rule]]"))
+                ignored.append("\(place): \(entry.path), so the whole rule")
+                return nil
             }
         }
         guard !rule.app.isEmpty else {
-            throw ConfigError(
-                line: table.line,
-                message: "[[rule]] needs `app`, the app's bundle ID, such as app = \"com.apple.Safari\"")
+            ignored.append("\(place): no if.app-id, so the whole rule")
+            return nil
+        }
+        for command in commands {
+            let words = command.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            switch words.first {
+            case "move-node-to-workspace" where words.count >= 2:
+                guard let name = words.last, WorkspaceName.isValid(name) else {
+                    ignored.append("\(place): \(command)")
+                    continue
+                }
+                rule.workspace = name
+            case "layout" where words.dropFirst() == ["floating"]:
+                rule.float = true
+            case "layout" where words.dropFirst() == ["tiling"]:
+                break
+            default:
+                ignored.append("\(place): \(command)")
+            }
         }
         return rule
     }
@@ -159,7 +261,7 @@ public struct Config: Hashable, Sendable {
     }
 
     private static func workspaceNames(_ entry: TOMLEntry) throws(ConfigError) -> [String] {
-        guard case .array(let values) = entry.value, !values.isEmpty else {
+        guard case .array(let values) = entry.value else {
             throw wrongType(entry, "a list of workspace names such as [\"1\", \"2\", \"S\"]")
         }
         var names: [String] = []
@@ -210,18 +312,12 @@ public struct Config: Hashable, Sendable {
         ConfigError(line: entry.line, message: "`\(entry.path)` must be \(expected), not \(entry.value.kind)")
     }
 
-    private static func unknown(_ key: String, among known: [String], in table: String? = nil) -> String {
-        let place = table.map { " in \($0)" } ?? ""
-        let prefix = known.first { key.count >= 3 && ($0.hasPrefix(key) || key.hasPrefix($0)) }
-        let closest = known.min { CommandSpec.editDistance(key, $0) < CommandSpec.editDistance(key, $1) }
-        let suggestion =
-            prefix
-            ?? closest.flatMap { CommandSpec.editDistance(key, $0) <= max(2, key.count / 3) ? $0 : nil }
-        if let suggestion {
-            return "unknown setting `\(key)`\(place); did you mean `\(suggestion)`?"
-        }
-        return "unknown setting `\(key)`\(place); known: \(known.map { "`\($0)`" }.joined(separator: ", "))"
-    }
+}
+
+/// Why a key binding is left alone.
+struct BindingSkipped: Error {
+    var reason: String
+    init(_ reason: String) { self.reason = reason }
 }
 
 public struct ConfigError: Error, Hashable, Sendable, CustomStringConvertible {
@@ -238,7 +334,7 @@ public struct ConfigError: Error, Hashable, Sendable, CustomStringConvertible {
 
 /// A setting, for the checks and the generated reference.
 public struct ConfigOption: Hashable, Sendable {
-    /// `gaps.inner`, or a table such as `[bindings]`.
+    /// `config-version`, or a table such as `[gaps]`.
     public var key: String
     public var type: Localized
     public var defaultValue: String
@@ -246,33 +342,16 @@ public struct ConfigOption: Hashable, Sendable {
 
     public static let all: [ConfigOption] = [
         ConfigOption(
-            key: "gaps.inner", type: Localized(en: "number, 0 to 200", uk: "число від 0 до 200"),
-            defaultValue: "8",
+            key: "config-version", type: Localized(en: "1 or 2", uk: "1 або 2"), defaultValue: "`1`",
             summary: Localized(
-                en: "Points between neighbouring windows.", uk: "Відстань між сусідніми вікнами в пунктах.")),
-        ConfigOption(
-            key: "gaps.outer", type: Localized(en: "number, 0 to 200", uk: "число від 0 до 200"),
-            defaultValue: "8",
-            summary: Localized(
-                en: "Points between the windows and the edges of the screen.",
-                uk: "Відстань між вікнами й краями екрана в пунктах.")),
-        ConfigOption(
-            key: "allow", type: Localized(en: "list of bundle IDs", uk: "список ідентифікаторів програм"),
-            defaultValue: "`[]`",
-            summary: Localized(
-                en: "Manage only these apps' windows, such as `[\"com.apple.TextEdit\"]`. Empty: every app.",
+                en:
+                    "With 1, the workspaces your keys name always exist (unless `persistent-workspaces` lists them); with 2, only those in `persistent-workspaces`.",
                 uk:
-                    "Керувати вікнами лише цих програм, наприклад `[\"com.apple.TextEdit\"]`. Порожній: усіма."
+                    "З 1 завжди існують робочі простори, які називають ваші клавіші (якщо їх не перелічує `persistent-workspaces`); з 2 — лише ті, що в `persistent-workspaces`."
             )),
         ConfigOption(
-            key: "dry-run", type: Localized(en: "true or false", uk: "true або false"),
-            defaultValue: "`false`",
-            summary: Localized(
-                en: "Work out the layout but never move a window. For trying VHSpaces out.",
-                uk: "Обчислювати розкладку, але не рухати вікна. Щоб спробувати VHSpaces.")),
-        ConfigOption(
-            key: "workspaces", type: Localized(en: "list of names", uk: "список назв"),
-            defaultValue: "`[\"1\", …, \"9\"]`",
+            key: "persistent-workspaces", type: Localized(en: "list of names", uk: "список назв"),
+            defaultValue: "",
             summary: Localized(
                 en:
                     "The workspaces that always exist, in this order, even when empty, such as `[\"1\", \"2\", \"S\"]`. Any other name is created when used and goes away when it is empty and not on a display. A name is up to 16 letters, digits, `-` or `_`; case does not matter.",
@@ -280,55 +359,76 @@ public struct ConfigOption: Hashable, Sendable {
                     "Робочі простори, які існують завжди, у цьому порядку, навіть порожні, наприклад `[\"1\", \"2\", \"S\"]`. Будь-яка інша назва створюється, коли її вжито, і зникає, коли простір порожній і його немає на дисплеї. Назва — до 16 літер, цифр, `-` або `_`; регістр не важить."
             )),
         ConfigOption(
-            key: "[bindings]", type: Localized(en: "table", uk: "таблиця"),
+            key: "[gaps]", type: Localized(en: "numbers, 0 to 200", uk: "числа від 0 до 200"),
+            defaultValue: "`0`",
+            summary: Localized(
+                en:
+                    "Points between windows side by side (`inner.horizontal`) and stacked (`inner.vertical`), and at each edge of the screen (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). One number for every display.",
+                uk:
+                    "Відстань у пунктах між вікнами поруч (`inner.horizontal`) і одне над одним (`inner.vertical`) та біля кожного краю екрана (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). Одне число для всіх дисплеїв."
+            )),
+        ConfigOption(
+            key: "[mode.main.binding]", type: Localized(en: "table", uk: "таблиця"), defaultValue: "",
+            summary: Localized(
+                en:
+                    "Keys and the commands they run, such as `alt-h = 'focus left'`. These are the only keys: without a config file VHSpaces uses its default keys.",
+                uk:
+                    "Клавіші й команди, які вони виконують, наприклад `alt-h = 'focus left'`. Діють лише ці клавіші: без файла налаштувань VHSpaces використовує свої типові."
+            )),
+        ConfigOption(
+            key: "[[on-window-detected]]", type: Localized(en: "list of tables", uk: "список таблиць"),
             defaultValue: "",
             summary: Localized(
                 en:
-                    "Keys and the commands they run, such as `alt-enter = \"layout toggle\"`. They change or add to the default keybindings; `\"\"` turns a key off.",
+                    "A rule for one app's new windows: `if.app-id` (bundle ID) and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them.",
                 uk:
-                    "Клавіші й команди, які вони виконують, наприклад `alt-enter = \"layout toggle\"`. Вони змінюють або доповнюють типові гарячі клавіші; `\"\"` вимикає клавішу."
+                    "Правило для нових вікон однієї програми: `if.app-id` (ідентифікатор програми) і `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх."
             )),
         ConfigOption(
-            key: "[[rule]]", type: Localized(en: "list of tables", uk: "список таблиць"), defaultValue: "",
+            key: "start-at-login", type: Localized(en: "true or false", uk: "true або false"),
+            defaultValue: "",
             summary: Localized(
-                en:
-                    "A rule for one app's new windows: `app` (bundle ID, required), `float = true` to not tile them, `workspace = \"S\"` (or a number) to open them on that workspace.",
-                uk:
-                    "Правило для нових вікон однієї програми: `app` (ідентифікатор програми, обов'язково), `float = true`, щоб не розкладати їх, `workspace = \"S\"` (або число), щоб відкривати їх у цьому просторі."
-            )),
+                en: "Start VHSpaces when you log in, like Launch at Login in the menu.",
+                uk: "Запускати VHSpaces під час входу в систему, як Launch at Login у меню.")),
     ]
-
-    static var keys: [String] { all.map(\.key).filter { !$0.hasPrefix("[") } }
 
     /// A complete config file, shown in the docs; a test checks that it parses.
     public static let example = """
         # ~/.config/vhspaces/vhspaces.toml
-        workspaces = ["1", "2", "3", "S"]   # always there, in this order
+        config-version = 2
+        persistent-workspaces = ["1", "2", "3", "S"]   # always there, in this order
 
         [gaps]
-        inner = 12
-        outer = 4
+        inner.horizontal = 8
+        inner.vertical = 8
+        outer.left = 8
+        outer.bottom = 8
+        outer.top = 8
+        outer.right = 8
 
-        [bindings]
-        alt-enter = "layout toggle"   # an extra key
-        alt-slash = ""                # turn a default key off
-        alt-s = "workspace S"         # a workspace with a name
-        alt-shift-s = "move-node-to-workspace S"
+        [mode.main.binding]
+        alt-h = 'focus left'
+        alt-l = 'focus right'
+        alt-shift-h = 'move left'
+        alt-shift-l = 'move right'
+        alt-slash = 'layout tiles horizontal vertical'
+        alt-comma = 'layout accordion horizontal vertical'
+        alt-1 = 'workspace 1'
+        alt-s = 'workspace S'
+        alt-shift-1 = 'move-node-to-workspace 1'
+        alt-shift-s = 'move-node-to-workspace S'
+        alt-tab = 'workspace-back-and-forth'
+        alt-shift-tab = 'move-workspace-to-monitor --wrap-around next'
 
         # System Settings: never tile it
-        [[rule]]
-        app = "com.apple.systempreferences"
-        float = true
-
-        # Music: always on workspace 9
-        [[rule]]
-        app = "com.apple.Music"
-        workspace = 9
+        [[on-window-detected]]
+        if.app-id = 'com.apple.systempreferences'
+        run = 'layout floating'
 
         # Slack: always on workspace S
-        [[rule]]
-        app = "com.tinyspeck.slackmacgap"
-        workspace = "S"
+        [[on-window-detected]]
+        if.app-id = 'com.tinyspeck.slackmacgap'
+        run = 'move-node-to-workspace S'
 
         """
 }

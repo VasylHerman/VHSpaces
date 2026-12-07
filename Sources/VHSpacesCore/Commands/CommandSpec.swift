@@ -73,7 +73,7 @@ public struct ArgumentSpec: Hashable, Sendable {
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(name: "workspace", values: [], isWorkspaceName: true)
     static let display = ArgumentSpec(
-        name: "display", values: Direction.allCases.map(\.rawValue) + ["next"])
+        name: "display", values: Direction.allCases.map(\.rawValue) + ["next", "prev"])
     static let layout = ArgumentSpec(
         name: "layout", values: ["h", "v", "horizontal", "vertical", "toggle", "accordion", "tiles"],
         isVariadic: true)
@@ -87,18 +87,25 @@ public struct CommandSpec: Hashable, Sendable {
     public var summary: Localized
     /// The issue that implements it, while it is planned; nil when it works.
     public var plannedIn: Int?
+    /// Options such as `--wrap-around`, written before the arguments.
+    public var flags: [String]
 
-    public init(name: String, arguments: [ArgumentSpec], summary: Localized, plannedIn: Int? = nil) {
+    public init(
+        name: String, arguments: [ArgumentSpec], summary: Localized, plannedIn: Int? = nil,
+        flags: [String] = []
+    ) {
         self.name = name
         self.arguments = arguments
+        self.flags = flags
         self.summary = summary
         self.plannedIn = plannedIn
     }
 
     /// `focus <left|right|up|down>`
     public var usage: String {
-        ([name] + arguments.map { "<\($0.placeholder)>" + ($0.isVariadic ? "..." : "") }).joined(
-            separator: " ")
+        ([name] + flags.map { "[\($0)]" }
+            + arguments.map { "<\($0.placeholder)>" + ($0.isVariadic ? "..." : "") })
+            .joined(separator: " ")
     }
 
     public static let all: [CommandSpec] = [
@@ -140,13 +147,13 @@ public struct CommandSpec: Hashable, Sendable {
                 en: "Send the focused window to that workspace.",
                 uk: "Надсилає вікно у фокусі на цей робочий простір.")),
         CommandSpec(
-            name: "move-workspace-to-display", arguments: [.display],
+            name: "move-workspace-to-monitor", arguments: [.display],
             summary: Localized(
                 en:
-                    "Move the current workspace to the display in that direction, or the next one left to right (`next`), and keep it current. The workspace that display showed is hidden; the display left behind shows the first empty workspace.",
+                    "Move the current workspace to the display in that direction, or the next or previous one left to right (`next`, `prev`), and keep it current. With `--wrap-around`, `next` on the last display goes to the first (and `prev` the other way). The workspace that display showed is hidden; the display left behind shows the first empty workspace.",
                 uk:
-                    "Переносить поточний робочий простір на дисплей у цьому напрямку або на наступний зліва направо (`next`), і простір лишається поточним. Простір, який показував той дисплей, ховається; дисплей, з якого його забрали, показує перший порожній простір."
-            )),
+                    "Переносить поточний робочий простір на дисплей у цьому напрямку або на наступний чи попередній зліва направо (`next`, `prev`), і простір лишається поточним. З `--wrap-around` `next` на останньому дисплеї веде на перший (а `prev` — навпаки). Простір, який показував той дисплей, ховається; дисплей, з якого його забрали, показує перший порожній простір."
+            ), flags: ["--wrap-around"]),
         CommandSpec(
             name: "summon-workspace", arguments: [.workspace],
             summary: Localized(
@@ -156,13 +163,13 @@ public struct CommandSpec: Hashable, Sendable {
                     "Переносить цей робочий простір на дисплей у фокусі й перемикає на нього. Якщо його показує інший дисплей, той отримує перший порожній простір. З одним дисплеєм — те саме, що `workspace`."
             )),
         CommandSpec(
-            name: "focus-display", arguments: [.display],
+            name: "focus-monitor", arguments: [.display],
             summary: Localized(
                 en:
-                    "Focus the display in that direction, or the next one left to right (`next`): its workspace becomes the current one, also when it has no windows.",
+                    "Focus the display in that direction, or the next or previous one left to right (`next`, `prev`; `--wrap-around` goes round): its workspace becomes the current one, also when it has no windows.",
                 uk:
-                    "Переводить фокус на дисплей у цьому напрямку або на наступний зліва направо (`next`): його простір стає поточним, навіть якщо в ньому немає вікон."
-            )),
+                    "Переводить фокус на дисплей у цьому напрямку або на наступний чи попередній зліва направо (`next`, `prev`; з `--wrap-around` — по колу): його простір стає поточним, навіть якщо в ньому немає вікон."
+            ), flags: ["--wrap-around"]),
         CommandSpec(
             name: "layout", arguments: [.layout],
             summary: Localized(

@@ -456,7 +456,6 @@ public final class Reconciler {
     /// Set the workspaces that always exist, in this order (config `workspaces`). A workspace
     /// that is no longer in the list stays while it has windows or is shown.
     public func setFixed(_ names: [String]) {
-        guard !names.isEmpty else { return }
         fixed = names
         let listed = names.map { workspace(creating: $0) }
         workspaces = listed + workspaces.filter { space in !listed.contains { $0 === space } }
@@ -607,22 +606,25 @@ public final class Reconciler {
 
     // MARK: - Workspaces and displays
 
-    /// The display `target` names, seen from the display with focus: by direction, or the next
-    /// one left to right (wrapping around). Nil with one display or nothing in that direction.
-    public func displayIndex(_ target: DisplayTarget) -> Int? {
+    /// The display `target` names, seen from the display with focus: by direction, or the next or
+    /// previous one left to right, going round with `wrapAround`. Nil with one display or nothing
+    /// there.
+    public func displayIndex(_ target: DisplayTarget, wrapAround: Bool = false) -> Int? {
         guard displays.count > 1, let here = displays.firstIndex(where: { $0.workspace == workspace.name })
         else { return nil }
         switch target {
         case .direction(let direction):
             let frames = Dictionary(uniqueKeysWithValues: displays.indices.map { ($0, displays[$0].frame) })
             return Navigation.neighbour(of: here, direction, in: frames)
-        case .next:
+        case .next, .prev:
             let order = displays.indices.sorted {
                 (displays[$0].frame.minX, displays[$0].frame.minY)
                     < (displays[$1].frame.minX, displays[$1].frame.minY)
             }
             guard let position = order.firstIndex(of: here) else { return nil }
-            return order[(position + 1) % order.count]
+            let next = position + (target == .next ? 1 : -1)
+            if order.indices.contains(next) { return order[next] }
+            return wrapAround ? order[(next + order.count) % order.count] : nil
         }
     }
 
@@ -675,7 +677,7 @@ public final class Reconciler {
 
     /// Make the workspace on display `index` the current one, also when it has no windows.
     @discardableResult
-    public func focusDisplay(_ index: Int) -> ReconcileResult {
+    public func focusMonitor(_ index: Int) -> ReconcileResult {
         guard !isPaused, displays.indices.contains(index) else { return ReconcileResult() }
         return show(displays[index].workspace)
     }

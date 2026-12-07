@@ -2,17 +2,40 @@
 
 /// Space around and between windows, in points.
 public struct Gaps: Hashable, Sendable, Codable {
-    /// Between neighbouring windows.
-    public var inner: Double
-    /// Between the windows and the edges of the screen.
-    public var outer: Double
+    /// Between windows side by side.
+    public var innerHorizontal: Double
+    /// Between stacked windows.
+    public var innerVertical: Double
+    /// Between the windows and each edge of the screen.
+    public var left: Double
+    public var right: Double
+    public var top: Double
+    public var bottom: Double
 
+    /// The same gap between windows, and the same gap at every edge.
     public init(inner: Double = 0, outer: Double = 0) {
-        self.inner = max(0, inner)
-        self.outer = max(0, outer)
+        self.init(horizontal: inner, vertical: inner, left: outer, right: outer, top: outer, bottom: outer)
+    }
+
+    public init(
+        horizontal: Double, vertical: Double, left: Double, right: Double, top: Double, bottom: Double
+    ) {
+        innerHorizontal = max(0, horizontal)
+        innerVertical = max(0, vertical)
+        self.left = max(0, left)
+        self.right = max(0, right)
+        self.top = max(0, top)
+        self.bottom = max(0, bottom)
     }
 
     public static let none = Gaps()
+
+    /// `area` without the outer gaps.
+    func content(of area: Rect) -> Rect {
+        Rect(
+            x: area.minX + left, y: area.minY + top,
+            width: max(0, area.width - left - right), height: max(0, area.height - top - bottom))
+    }
 }
 
 extension Workspace {
@@ -26,13 +49,12 @@ extension Workspace {
     /// frames exactly fill the area and never overlap.
     public func layout(in area: Rect, gaps: Gaps = .none) -> [WindowID: Rect] {
         var frames: [WindowID: Rect] = [:]
-        let content = area.insetBy(gaps.outer)
-        layOut(root, in: content.rounded, gap: gaps.inner.rounded(), into: &frames)
+        layOut(root, in: gaps.content(of: area).rounded, gaps: gaps, into: &frames)
         return frames
     }
 
     private func layOut(
-        _ node: TreeNode, in rect: Rect, gap: Double, into frames: inout [WindowID: Rect]
+        _ node: TreeNode, in rect: Rect, gaps: Gaps, into frames: inout [WindowID: Rect]
     ) {
         if let window = node as? WindowNode {
             frames[window.id] = rect
@@ -53,11 +75,12 @@ extension Workspace {
                     horizontal
                     ? Rect(x: rect.minX + offset, y: rect.minY, width: length, height: rect.height)
                     : Rect(x: rect.minX, y: rect.minY + offset, width: rect.width, height: length)
-                layOut(child, in: childRect, gap: gap, into: &frames)
+                layOut(child, in: childRect, gaps: gaps, into: &frames)
             }
             return
         }
         let count = container.children.count
+        let gap = (horizontal ? gaps.innerHorizontal : gaps.innerVertical).rounded()
         let total = horizontal ? rect.width : rect.height
         let available = max(0, total - gap * Double(count - 1))
         let totalWeight = container.children.reduce(0) { $0 + max(0, $1.weight) }
@@ -73,7 +96,7 @@ extension Workspace {
                 horizontal
                 ? Rect(x: offset, y: rect.minY, width: length, height: rect.height)
                 : Rect(x: rect.minX, y: offset, width: rect.width, height: length)
-            layOut(child, in: childRect, gap: gap, into: &frames)
+            layOut(child, in: childRect, gaps: gaps, into: &frames)
             offset += length + gap
         }
     }

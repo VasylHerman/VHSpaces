@@ -10,7 +10,7 @@ struct KeybindingTests {
         #expect(combo.description == "alt-shift-h")
         #expect(combo.keyCode == 0x04)
         #expect(try KeyCombo.parse("Option-Command-Slash") == KeyCombo([.alt, .cmd], "slash"))
-        #expect(try KeyCombo.parse("ctrl-alt-cmd-escape") == Keybinding.panic)
+        #expect(try KeyCombo.parse("ctrl-alt-cmd-esc") == Keybinding.panic)
         #expect(Keybinding.panic.keyCode == 0x35)
         #expect(try KeyCombo.parse("alt-1").keyCode == 0x12)
         #expect(try KeyCombo.parse("alt-shift-space").keyCode == 0x31)

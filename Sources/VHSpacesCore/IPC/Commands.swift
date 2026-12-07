@@ -38,11 +38,14 @@ public struct ConfigStatus: Hashable, Sendable, Codable {
     public var exists: Bool
     /// Why the file could not be used, e.g. `line 3: unknown setting …`; the previous settings stay.
     public var error: String?
+    /// Settings in the file that VHSpaces does not support yet and leaves alone.
+    public var ignored: [String]
 
-    public init(path: String, exists: Bool, error: String? = nil) {
+    public init(path: String, exists: Bool, error: String? = nil, ignored: [String] = []) {
         self.path = path
         self.exists = exists
         self.error = error
+        self.ignored = ignored
     }
 }
 
@@ -131,17 +134,19 @@ public final class CommandHandler {
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.summon(number.raw)
                 return .success()
-            case .moveWorkspaceToDisplay(let target):
+            case .moveWorkspaceToMonitor(let target, let wrapAround):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
-                guard let index = reconciler.displayIndex(target) else {
+                guard let index = reconciler.displayIndex(target, wrapAround: wrapAround) else {
                     return .success()  // no display there: nothing to do, like focus at the edge
                 }
                 reconciler.moveWorkspace(toDisplay: index)
                 return .success()
-            case .focusDisplay(let target):
+            case .focusMonitor(let target, let wrapAround):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
-                guard let index = reconciler.displayIndex(target) else { return .success() }
-                reconciler.focusDisplay(index)
+                guard let index = reconciler.displayIndex(target, wrapAround: wrapAround) else {
+                    return .success()
+                }
+                reconciler.focusMonitor(index)
                 return .success()
             case .reloadConfig:
                 guard let control else { return .failure("\(command.name) is not available") }
@@ -149,9 +154,15 @@ public final class CommandHandler {
                 if let error = status.error {
                     return .failure("\(status.path): \(error); keeping the previous settings")
                 }
+                let ignored =
+                    status.ignored.isEmpty
+                    ? ""
+                    : "\nnot supported yet, ignored:\n"
+                        + status.ignored.map { "  \($0)" }.joined(separator: "\n")
                 return .success(
                     .string(
-                        status.exists ? "reloaded \(status.path)" : "no \(status.path); using the defaults"))
+                        (status.exists ? "reloaded \(status.path)" : "no \(status.path); using the defaults")
+                            + ignored))
             case .toggleFloating:
                 switch windowForCommand(allowFloating: true) {
                 case .success(let window):

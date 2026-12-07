@@ -125,6 +125,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let short = String(error.split(separator: "; ").first ?? Substring(error))
             menu.addItem(disabled(short.count > 60 ? String(short.prefix(59)) + "…" : short))
         }
+        let ignored = controller.config.ignored
+        if !ignored.isEmpty {
+            // Read from the file but not supported yet: each line says where and what.
+            let item = NSMenuItem(
+                title: "Config: \(ignored.count) not supported yet, ignored", action: nil, keyEquivalent: "")
+            let list = NSMenu()
+            list.autoenablesItems = false
+            for line in ignored {
+                list.addItem(disabled(line.count > 80 ? String(line.prefix(79)) + "…" : line))
+            }
+            item.submenu = list
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
         menu.addItem(disabled(VHSpacesInfo.versionLine))
         menu.addItem(action("Quit VHSpaces", #selector(quit), key: "q"))
