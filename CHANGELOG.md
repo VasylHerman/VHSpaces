@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.22.0] - 2026-12-07
+
+### Features
+
+- **core:** [#122](https://github.com/VasylHerman/VHSpaces/issues/122) pin workspaces to displays
+
 ## [0.21.0] - 2026-12-07
 
 ### Features
