@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.14.0] - 2026-12-07
+
+### Features
+
+- **app:** [#92](https://github.com/VasylHerman/VHSpaces/issues/92) list workspaces with their apps in the menu
+
 ## [0.13.0] - 2026-12-07
 
 ### Features
