@@ -70,7 +70,9 @@ public enum KeybindingReference {
         for binding in Keybinding.defaults {
             let spec = binding.command.spec
             // Commands whose keys differ by more than a direction or number get a row each.
-            let ownRow = spec.arguments.isEmpty || ["layout", "resize"].contains(spec.name)
+            let ownRow =
+                spec.arguments.isEmpty || ["layout", "resize"].contains(spec.name)
+                || binding.command.arguments == ["next"]
             let usage = ownRow ? binding.command.description : spec.usage
             if let index = rows.firstIndex(where: {
                 $0.usage == usage && $0.command.name == binding.command.name

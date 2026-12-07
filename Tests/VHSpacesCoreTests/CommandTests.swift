@@ -3,9 +3,15 @@ import VHSpacesCore
 import VHSpacesTestSupport
 
 /// One value of every command shape.
+private let displayTargets: [DisplayTarget] = Direction.allCases.map(DisplayTarget.direction) + [.next]
+private let displayCommands: [Command] =
+    displayTargets.map(Command.moveWorkspaceToDisplay) + displayTargets.map(Command.focusDisplay)
+
 let everyCommand: [Command] =
     Direction.allCases.map(Command.focus) + Direction.allCases.map(Command.move)
     + Command.workspaces.map(Command.workspace) + Command.workspaces.map(Command.moveNodeToWorkspace)
+    + Command.workspaces.map(Command.summonWorkspace)
+    + displayCommands
     + [
         .layout(.set(.horizontal)), .layout(.set(.vertical)), .layout(.toggle), .layout(.accordion),
         .layout(.tiles),

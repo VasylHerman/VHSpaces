@@ -150,6 +150,8 @@ public final class Reconciler {
     /// Where each floating or attached window was last seen on screen, to put it back there when its
     /// workspace is shown again.
     private var floatingFrames: [WindowID: Rect] = [:]
+    /// Where floating windows and dialogs go when their workspace moves to another display.
+    private var relocations: [WindowID: (from: Rect, to: Rect)] = [:]
     /// The focused window as of the last reconcile, to notice when focus moves to a window on a
     /// hidden workspace (the user clicked it in the Dock or switched to its app).
     private var lastSeenFocus: WindowID?
@@ -336,7 +338,15 @@ public final class Reconciler {
             let attachedHere = attached.filter { $0.value == space.name }.keys.sorted()
             for id in space.floating + attachedHere {
                 guard let window = current[id] ?? existing[id] else { continue }
-                if Parking.isParked(window.frame, on: screens) {
+                if let (from, to) = relocations.removeValue(forKey: id),
+                    !Parking.isParked(window.frame, on: screens)
+                {
+                    let frame = window.frame
+                    var moved = frame
+                    moved.origin = Point(
+                        x: frame.minX - from.minX + to.minX, y: frame.minY - from.minY + to.minY)
+                    targets[id] = WindowRescue.frame(moved, movedInto: to)
+                } else if Parking.isParked(window.frame, on: screens) {
                     targets[id] =
                         floatingFrames[id] ?? WindowRescue.frame(window.frame, movedInto: display.frame)
                 } else {
@@ -483,6 +493,99 @@ public final class Reconciler {
         if source === workspace, let neighbour, !dryRun {
             lastSeenFocus = neighbour
             try? system.focus(neighbour)
+        }
+        return result
+    }
+
+    // MARK: - Workspaces and displays
+
+    /// The display `target` names, seen from the display with focus: by direction, or the next
+    /// one left to right (wrapping around). Nil with one display or nothing in that direction.
+    public func displayIndex(_ target: DisplayTarget) -> Int? {
+        guard displays.count > 1, let here = displays.firstIndex(where: { $0.workspace == workspace.name })
+        else { return nil }
+        switch target {
+        case .direction(let direction):
+            let frames = Dictionary(uniqueKeysWithValues: displays.indices.map { ($0, displays[$0].frame) })
+            return Navigation.neighbour(of: here, direction, in: frames)
+        case .next:
+            let order = displays.indices.sorted {
+                (displays[$0].frame.minX, displays[$0].frame.minY)
+                    < (displays[$1].frame.minX, displays[$1].frame.minY)
+            }
+            guard let position = order.firstIndex(of: here) else { return nil }
+            return order[(position + 1) % order.count]
+        }
+    }
+
+    /// Move the current workspace to display `index`; it stays the current one. The workspace
+    /// that display showed is hidden, and the display left behind shows the first empty
+    /// workspace (the hidden one if every other workspace has windows).
+    @discardableResult
+    public func moveWorkspace(toDisplay index: Int) -> ReconcileResult {
+        guard !isPaused, displays.indices.contains(index),
+            let here = displays.firstIndex(where: { $0.workspace == workspace.name }), here != index
+        else { return ReconcileResult() }
+        let replaced = displays[index].workspace
+        var next = displays
+        next[index].workspace = workspace.name
+        next[here].workspace = filler(for: next, otherwise: replaced)
+        relocate(workspace, from: displays[here].frame, to: displays[index].frame)
+        displays = next
+        return switchTo(workspace, keepFocus: true)
+    }
+
+    /// Bring a workspace to the display with focus and make it the current one. If another
+    /// display shows it, that display gets the first empty workspace (the current one if every
+    /// other workspace has windows). A hidden workspace is just shown, like `show`.
+    @discardableResult
+    public func summon(_ name: String) -> ReconcileResult {
+        guard !isPaused, let space = workspace(named: name), space !== workspace else {
+            return ReconcileResult()
+        }
+        guard let here = displays.firstIndex(where: { $0.workspace == workspace.name }),
+            let there = displays.firstIndex(where: { $0.workspace == name })
+        else { return show(name) }
+        var next = displays
+        next[here].workspace = name
+        next[there].workspace = filler(for: next, otherwise: workspace.name)
+        relocate(space, from: displays[there].frame, to: displays[here].frame)
+        displays = next
+        return switchTo(space, keepFocus: false)
+    }
+
+    /// Make the workspace on display `index` the current one, also when it has no windows.
+    @discardableResult
+    public func focusDisplay(_ index: Int) -> ReconcileResult {
+        guard !isPaused, displays.indices.contains(index) else { return ReconcileResult() }
+        return show(displays[index].workspace)
+    }
+
+    /// The workspace for a display that gave its own away: the first one with no windows that
+    /// `displays` does not show, else `fallback`.
+    private func filler(for displays: [Display], otherwise fallback: String) -> String {
+        let shown = Set(displays.map(\.workspace))
+        return workspaces.first { !shown.contains($0.name) && $0.hasNoWindows }?.name ?? fallback
+    }
+
+    /// Floating windows and dialogs stay where they are on screen: when their workspace moves to
+    /// another display, take them along, at the same place relative to the display.
+    private func relocate(_ space: Workspace, from: Rect, to: Rect) {
+        for id in space.floating + attached.filter({ $0.value == space.name }).keys.sorted() {
+            relocations[id] = (from, to)
+        }
+    }
+
+    /// Make `space` the current workspace after the displays changed and reconcile. Focus goes
+    /// to the window last focused there, unless `keepFocus` (it moved with its workspace).
+    private func switchTo(_ space: Workspace, keepFocus: Bool) -> ReconcileResult {
+        workspace = space
+        let target = keepFocus ? nil : lastFocused ?? space.windowIDs.first
+        lastSeenFocus = system.focusedWindowID()
+        var result = reconcile()
+        result.switchedTo = space.name
+        if let target, !dryRun {
+            try? system.focus(target)
         }
         return result
     }

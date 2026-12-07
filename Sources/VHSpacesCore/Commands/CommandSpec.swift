@@ -61,6 +61,8 @@ public struct ArgumentSpec: Hashable, Sendable {
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(
         name: "workspace", values: Command.workspaces.map(String.init), range: Command.workspaces)
+    static let display = ArgumentSpec(
+        name: "display", values: Direction.allCases.map(\.rawValue) + ["next"])
     static let layout = ArgumentSpec(name: "layout", values: ["h", "v", "toggle", "accordion", "tiles"])
     static let dimension = ArgumentSpec(name: "dimension", values: ResizeDimension.allCases.map(\.rawValue))
     static let amount = ArgumentSpec(name: "amount", values: [], isAmount: true)
@@ -115,6 +117,30 @@ public struct CommandSpec: Hashable, Sendable {
             summary: Localized(
                 en: "Send the focused window to that workspace.",
                 uk: "Надсилає вікно у фокусі на цей робочий простір.")),
+        CommandSpec(
+            name: "move-workspace-to-display", arguments: [.display],
+            summary: Localized(
+                en:
+                    "Move the current workspace to the display in that direction, or the next one left to right (`next`), and keep it current. The workspace that display showed is hidden; the display left behind shows the first empty workspace.",
+                uk:
+                    "Переносить поточний робочий простір на дисплей у цьому напрямку або на наступний зліва направо (`next`), і простір лишається поточним. Простір, який показував той дисплей, ховається; дисплей, з якого його забрали, показує перший порожній простір."
+            )),
+        CommandSpec(
+            name: "summon-workspace", arguments: [.workspace],
+            summary: Localized(
+                en:
+                    "Bring that workspace to the display with focus and switch to it. If another display shows it, that display gets the first empty workspace. With one display, the same as `workspace`.",
+                uk:
+                    "Переносить цей робочий простір на дисплей у фокусі й перемикає на нього. Якщо його показує інший дисплей, той отримує перший порожній простір. З одним дисплеєм — те саме, що `workspace`."
+            )),
+        CommandSpec(
+            name: "focus-display", arguments: [.display],
+            summary: Localized(
+                en:
+                    "Focus the display in that direction, or the next one left to right (`next`): its workspace becomes the current one, also when it has no windows.",
+                uk:
+                    "Переводить фокус на дисплей у цьому напрямку або на наступний зліва направо (`next`): його простір стає поточним, навіть якщо в ньому немає вікон."
+            )),
         CommandSpec(
             name: "layout", arguments: [.layout],
             summary: Localized(

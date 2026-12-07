@@ -13,6 +13,9 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. At the edge of a display it goes to the next display, and focus goes with it. |
 | `workspace <1-9>` | Switch to that workspace: focus its display if it is shown, or show it on the focused display. |
 | `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
+| `move-workspace-to-display <left\|right\|up\|down\|next>` | Move the current workspace to the display in that direction, or the next one left to right (`next`), and keep it current. The workspace that display showed is hidden; the display left behind shows the first empty workspace. |
+| `summon-workspace <1-9>` | Bring that workspace to the display with focus and switch to it. If another display shows it, that display gets the first empty workspace. With one display, the same as `workspace`. |
+| `focus-display <left\|right\|up\|down\|next>` | Focus the display in that direction, or the next one left to right (`next`): its workspace becomes the current one, also when it has no windows. |
 | `layout <h\|v\|toggle\|accordion\|tiles>` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again. |
 | `resize <width\|height> <+N\|-N>` | Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead. |
 | `balance` | Give the windows of the current workspace equal sizes again. |
