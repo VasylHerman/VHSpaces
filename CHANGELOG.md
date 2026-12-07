@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.21.0] - 2026-12-07
+
+### Features
+
+- **core:** [#121](https://github.com/VasylHerman/VHSpaces/issues/121) match window rules by app name, title and workspace
+
 ## [0.20.3] - 2026-12-07
 
 ### Fixes
