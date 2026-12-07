@@ -168,6 +168,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case restoreWindows
     case debugState
     case listWindows
+    /// `list-windows` with a filter, `--format` or `--json`.
+    case queryWindows(WindowScope, QueryOutput)
+    case listWorkspaces(WorkspaceQuery)
+    case listMonitors(focused: Bool, QueryOutput)
     case ping
 
     /// The workspaces that exist from the start and have default keys: 1 to 9.
@@ -207,7 +211,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .disable: "disable"
         case .restoreWindows: "restore-windows"
         case .debugState: "debug-state"
-        case .listWindows: "list-windows"
+        case .listWindows, .queryWindows: "list-windows"
+        case .listWorkspaces: "list-workspaces"
+        case .listMonitors: "list-monitors"
         case .ping: "ping"
         }
     }
@@ -250,7 +256,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .focusWithin(_, let boundaries, let action):
             ["--boundaries", boundaries.rawValue, "--boundaries-action", action.rawValue]
-        default: []
+        default: queryWords ?? []
         }
     }
 
@@ -287,7 +293,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         for option in spec.options {
             guard let index = arguments.firstIndex(of: option.name) else { continue }
             let value = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
-            guard option.accepts(value) else { throw .invalidArgument(spec, argument: option, value: value) }
+            guard !value.isEmpty, option.accepts(value) else {
+                throw .invalidArgument(spec, argument: option, value: value)
+            }
             options[option.name] = value
             arguments.removeSubrange(index...min(index + 1, arguments.count - 1))
         }
@@ -384,7 +392,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "disable": return .disable
         case "restore-windows": return .restoreWindows
         case "debug-state": return .debugState
-        case "list-windows": return .listWindows
+        case "list-windows", "list-workspaces", "list-monitors":
+            return try parseQuery(name, flags: flags, options: options, spec: spec) ?? .ping
         default: return .ping
         }
     }
@@ -395,6 +404,8 @@ public enum CommandError: Error, Hashable, Sendable, CustomStringConvertible {
     case unknownCommand(String, suggestion: String?)
     case wrongArgumentCount(CommandSpec, given: Int)
     case invalidArgument(CommandSpec, argument: ArgumentSpec, value: String)
+    /// Two filters that exclude each other, such as `--all` and `--focused`.
+    case conflictingOptions(CommandSpec)
 
     public var description: String {
         switch self {
@@ -416,6 +427,8 @@ public enum CommandError: Error, Hashable, Sendable, CustomStringConvertible {
             return "\(spec.name) takes \(expected), got \(given); usage: \(spec.usage)"
         case .invalidArgument(let spec, let argument, let value):
             return "\(spec.name): '\(value)' is not a valid \(argument.name); use \(argument.choices)"
+        case .conflictingOptions(let spec):
+            return "\(spec.name): give only one filter; usage: \(spec.usage)"
         }
     }
 }

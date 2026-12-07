@@ -195,6 +195,30 @@ on-focus-changed = ['move-mouse window-lazy-center']
 - Програми запускаються після зміни й ніколи не затримують VHSpaces; теки Homebrew є в їхньому
   `PATH`. Їхній вивід відкидається.
 
+### Запити від рядка стану
+
+Рядок стану чи скрипт дізнається в VHSpaces, що є, через
+[команди](../../reference/commands/)-запити, які виводять по рядку на кожен елемент:
+
+```sh
+vhspaces list-workspaces --all                  # 1 … 9 та інші простори з вікнами
+vhspaces list-workspaces --monitor focused --empty no
+vhspaces list-windows --workspace focused --format '%{app-name}: %{window-title}'
+vhspaces list-windows --focused --json          # усі поля в JSON
+vhspaces list-monitors                          # 1 | LG HDR 4K, нумерація зліва направо
+```
+
+- `list-windows` приймає `--all`, `--focused` або `--workspace <name|focused|visible>`;
+  `list-workspaces` — `--all`, `--focused` або `--monitor <focused|all|N>`, а також
+  `--empty yes|no` і `--visible yes|no`.
+- Поля для `--format`: `%{window-id}`, `%{window-title}`, `%{app-name}`, `%{app-bundle-id}`,
+  `%{app-pid}`, `%{workspace}`, `%{workspace-is-focused}`, `%{workspace-is-visible}`,
+  `%{monitor-id}`, `%{monitor-name}` і `%{monitor-is-main}`, кожне там, де воно має сенс.
+- Простір, якого не видно, належить дисплею, на якому він з'явиться: тому, до якого його
+  прив'язано, або тому, де його показували востаннє.
+- Скрипти, написані для іншого віконного менеджера, працюють, щойно викликають `vhspaces` і
+  читають змінні `VHSPACES_*`, описані вище.
+
 ## Спробувати VHSpaces лише на кількох програмах
 
 Поки ви пробуєте VHSpaces, можна дозволити йому керувати лише кількома програмами або обчислювати

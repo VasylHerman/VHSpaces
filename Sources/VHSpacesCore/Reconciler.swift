@@ -111,7 +111,7 @@ public final class Reconciler {
     /// A pinned workspace shows only there while that display is connected.
     public var pins: [String: [DisplayPattern]] = [:]
     /// The names of the displays, in the order of `displays`.
-    private var displayNames: [String] = []
+    public private(set) var displayNames: [String] = []
 
     /// The display index `name` is pinned to among `frames` (the displays by default), nil when it
     /// is not pinned or none of its displays is connected.
@@ -1003,11 +1003,28 @@ public final class Reconciler {
     /// was never shown or that display is gone.
     private func place(_ space: Workspace) {
         guard !displays.isEmpty else { return }
-        let home = lastShownOn[space.name].flatMap { frame in
+        displays[homeDisplay(of: space.name)].workspace = space.name
+    }
+
+    /// The display a workspace is on, or comes back on when it is shown without a display named:
+    /// its pinned display, then the one it was last shown on, then the main display.
+    public func homeDisplay(of name: String) -> Int {
+        if let shown = displays.firstIndex(where: { $0.workspace == name }) { return shown }
+        let home = lastShownOn[name].flatMap { frame in
             displays.firstIndex { $0.frame.isClose(to: frame) }
         }
-        let index = pinnedDisplay(space.name) ?? home ?? 0
-        displays[index].workspace = space.name
+        return pinnedDisplay(name) ?? home ?? 0
+    }
+
+    /// The displays' numbers as config patterns count them: left to right, from 1.
+    public var displayNumbers: [Int] {
+        let frames = displays.map(\.frame)
+        let leftToRight = frames.indices.sorted {
+            (frames[$0].minX, frames[$0].minY) < (frames[$1].minX, frames[$1].minY)
+        }
+        var numbers = Array(repeating: 0, count: frames.count)
+        for (position, index) in leftToRight.enumerated() { numbers[index] = position + 1 }
+        return numbers
     }
 
     /// The shown workspace of the display holding most of `frame`; nil when it is on none.
