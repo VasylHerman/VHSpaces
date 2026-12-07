@@ -103,7 +103,7 @@ struct NamedWorkspaceTests {
     func ruleWithName() {
         let (fake, handler, _, _) = setUp()
         let reconciler = handler.reconciler
-        reconciler.rule = { window in
+        reconciler.rule = { window, _ in
             window.app.bundleID == "com.apple.Music"
                 ? WindowRule(app: "com.apple.Music", workspace: "M") : nil
         }

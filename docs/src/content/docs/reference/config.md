@@ -17,7 +17,7 @@ The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format comm
 | `accordion-padding` | number, 0 to 200 | `30` | Points each window of an accordion is shifted from the one before, so the edges of the others show. On a small screen it is less, so every window keeps most of the space. |
 | `[mode.main.binding]` | table |  | Keys and the commands they run, such as `alt-h = 'focus left'`, or a list of commands run in order. These are the only keys: without a config file VHSpaces uses its default keys. |
 | `[mode.<name>.binding]` | table |  | The keys of a binding mode, which `mode <name>` switches to instead of the main ones until `mode main`. Keys here may have no modifier, such as `esc` or `r`. |
-| `[[on-window-detected]]` | list of tables |  | A rule for one app's new windows: `if.app-id` (bundle ID) and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them. |
+| `[[on-window-detected]]` | list of tables |  | A rule for new windows: conditions `if.app-id` (bundle ID), `if.app-name-regex-substring`, `if.window-title-regex-substring` and `if.workspace`, all of which must hold, and `run`, either `move-node-to-workspace <name>` to open them on that workspace or `layout floating` to not tile them. The first matching rule applies; with `check-further-callbacks = true` the matching rules after it too. |
 | `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` or `[]` | `[]` | When a key or command moves focus to another display, move the mouse pointer to the middle of it, unless it is on that display already. Clicks never move it. |
 | `start-at-login` | true or false |  | Start VHSpaces when you log in, like Launch at Login in the menu. |
 

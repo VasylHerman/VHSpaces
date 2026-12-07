@@ -244,7 +244,7 @@ final class AppController: AppControl {
         reconciler.newWorkspaceOrientation = loaded.newWorkspaceOrientation
         reconciler.shouldManage = options.manages
         reconciler.dryRun = options.dryRun
-        reconciler.rule = loaded.rule(for:)
+        reconciler.rule = loaded.rule(for:on:)
         reconciler.setFixed(loaded.workspaces)
         if let startAtLogin = loaded.startAtLogin, startAtLogin != LoginItem.isEnabled,
             !LoginItem.needsApproval

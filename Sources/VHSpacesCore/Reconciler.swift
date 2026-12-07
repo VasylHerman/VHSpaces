@@ -111,7 +111,8 @@ public final class Reconciler {
     /// Which windows VHSpaces manages. The allowlist and per-app rules plug in here.
     public var shouldManage: (WindowInfo) -> Bool
     /// The config rule for a new window: float it, or open it on another workspace.
-    public var rule: (WindowInfo) -> WindowRule? = { _ in nil }
+    /// Called with the window and the workspace it opens on (or is on, for `run-callback`).
+    public var rule: (WindowInfo, String) -> WindowRule? = { _, _ in nil }
     /// Compute everything but never write frames.
     public var dryRun = false
     /// Asked to run `reconcile()` soon. The app coalesces requests into one reconcile per run
@@ -336,10 +337,9 @@ public final class Reconciler {
         var anchors: [String: WindowID] = [:]
         // A config rule can float the window or put it on another workspace (hidden, like i3).
         for window in managed.sorted(by: { $0.id < $1.id }) where workspaceOf(window.id) == nil {
-            let rule = rule(window)
-            let space =
-                rule?.workspace.map { workspace(creating: $0) }
-                ?? shownWorkspace(at: window.frame, screens: screens) ?? workspace
+            let opensOn = shownWorkspace(at: window.frame, screens: screens) ?? workspace
+            let rule = rule(window, opensOn.name)
+            let space = rule?.workspace.map { workspace(creating: $0) } ?? opensOn
             if rule?.float == true {
                 space.addFloating(window.id)
                 floatingFrames[window.id] = window.frame
@@ -705,7 +705,9 @@ public final class Reconciler {
         guard !isPaused else { return 0 }
         var changed = 0
         for id in windows ?? known.keys.sorted() {
-            guard let info = known[id], let rule = rule(info), let space = workspaceOf(id) else { continue }
+            guard let info = known[id], let space = workspaceOf(id), let rule = rule(info, space.name) else {
+                continue
+            }
             if rule.float, space.contains(id) {
                 toggleFloating(id)
                 changed += 1

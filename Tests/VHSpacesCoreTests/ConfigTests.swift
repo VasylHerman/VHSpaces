@@ -97,6 +97,7 @@ struct ConfigTests {
             config.rules == [
                 WindowRule(app: "com.googlecode.iterm2", workspace: "I"),
                 WindowRule(app: "com.apple.systempreferences", float: true),
+                WindowRule(appName: "chat", workspace: "C"),
             ])
         // Read and left alone, each with its line; never an error. Settings that match what
         // VHSpaces does anyway (normalization on) are not listed.
@@ -104,7 +105,6 @@ struct ConfigTests {
             config.ignored == [
                 "line 3: after-startup-command",
                 "line 18: gaps.outer.top: only a number is supported yet",
-                "line 45: [[on-window-detected]]: if.app-name-regex-substring, so the whole rule",
             ])
     }
 
@@ -213,6 +213,59 @@ struct ConfigTests {
 struct RuleTests {
     private let screen = Rect(x: 0, y: 25, width: 1200, height: 800)
 
+    @Test("conditions: app name and window title patterns, the workspace; all must hold")
+    func conditions() throws {
+        let config = try Config.parse(
+            #"""
+            [[on-window-detected]]
+            if.app-name-regex-substring = 'text'
+            if.window-title-regex-substring = '^notes\b'
+            run = 'move-node-to-workspace N'
+            [[on-window-detected]]
+            if.workspace = 's'
+            run = 'layout floating'
+            """#)
+        #expect(config.ignored.isEmpty)
+        let app = AppInfo(pid: 9, bundleID: "com.apple.TextEdit", name: "TextEdit")
+        let notes = WindowInfo(id: WindowID(1), app: app, title: "Notes 2026", frame: .zero)
+        #expect(config.rule(for: notes, on: "1")?.workspace == "N")
+        var other = notes
+        other.title = "My notes"
+        #expect(config.rule(for: other, on: "1") == nil, "the title must match too")
+        #expect(config.rule(for: other, on: "S")?.float == true, "workspace names ignore case")
+    }
+
+    @Test("check-further-callbacks lets later rules apply; otherwise the first rule wins")
+    func checkFurther() throws {
+        let config = try Config.parse(
+            """
+            [[on-window-detected]]
+            if.app-id = 'com.apple.TextEdit'
+            check-further-callbacks = true
+            run = 'layout floating'
+            [[on-window-detected]]
+            if.app-name-regex-substring = 'edit'
+            run = 'move-node-to-workspace E'
+            [[on-window-detected]]
+            if.app-id = 'com.apple.TextEdit'
+            run = 'move-node-to-workspace X'
+            """)
+        let app = AppInfo(pid: 9, bundleID: "com.apple.TextEdit", name: "TextEdit")
+        let rule = config.rule(for: WindowInfo(id: WindowID(1), app: app, frame: .zero), on: "1")
+        #expect(rule?.float == true && rule?.workspace == "E")
+    }
+
+    @Test("a broken pattern is an error on its line; unknown conditions skip the rule")
+    func badConditions() throws {
+        #expect(throws: ConfigError.self) {
+            try Config.parse(
+                "[[on-window-detected]]\nif.app-name-regex-substring = '(('\nrun = 'layout floating'")
+        }
+        let config = try Config.parse(
+            "[[on-window-detected]]\nif.app-id = 'a'\nif.during-startup = true\nrun = 'layout floating'")
+        #expect(config.rules.isEmpty && config.ignored.count == 1)
+    }
+
     @Test("a rule assigns a new window of that app to its workspace, or floats it")
     func rules() {
         let fake = FakeWindowSystem(screen: screen)
@@ -226,7 +279,7 @@ struct RuleTests {
             if.app-id = "com.apple.Terminal"
             run = "layout floating"
             """)
-        reconciler.rule = { config?.rule(for: $0) }
+        reconciler.rule = { config?.rule(for: $0, on: $1) }
         let a = fake.openWindow(app: .terminal, frame: Rect(x: 50, y: 60, width: 300, height: 200))
         let b = fake.openWindow(app: .safari)
         let c = fake.openWindow(app: AppInfo(pid: 9, bundleID: "com.apple.TextEdit", name: "TextEdit"))
@@ -264,7 +317,7 @@ struct RuleTests {
         let c = fake.openWindow(app: .textEdit)
         reconciler.start()
         // Windows that were there before the rules: nothing applied yet.
-        reconciler.rule = { config.rule(for: $0) }
+        reconciler.rule = { config.rule(for: $0, on: $1) }
         reconciler.move(c, toWorkspace: "2")
         fake.userFocus(b)
         #expect(handler.execute(.runCallback(forEveryWindow: false)).ok)

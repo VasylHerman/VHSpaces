@@ -125,6 +125,25 @@ if.app-id = 'com.apple.Music'
 run = 'move-node-to-workspace 9'
 ```
 
+Besides `if.app-id`, a rule can match the app's name or the window's title with a regular
+expression (found anywhere in it, case ignored), and the workspace the window opens on. Every
+condition of a rule must hold:
+
+```toml
+# Every chat app's windows go to workspace C
+[[on-window-detected]]
+if.app-name-regex-substring = 'slack|telegram|whatsapp'
+run = 'move-node-to-workspace C'
+
+# Picture in picture floats
+[[on-window-detected]]
+if.window-title-regex-substring = '^picture.in.picture$'
+run = 'layout floating'
+```
+
+The first rule that matches applies. With `check-further-callbacks = true` in it, the rules after
+it that match apply too: any of them can float the window, and the last workspace wins.
+
 A rule applies when VHSpaces first sees a window. To send windows that are already open back
 where the rules say, run `vhspaces run-callback --for-every-window on-window-detected`, or bind it
 to a key:
