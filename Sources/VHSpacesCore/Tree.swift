@@ -215,6 +215,8 @@ public final class Workspace {
         case .accordion: return parent.isAccordion
         case .tiles: return !parent.isAccordion
         case .toggle: return false
+        case .floating: return false
+        case .tiling: return true
         }
     }
 
@@ -229,6 +231,7 @@ public final class Workspace {
         case .toggle: toggleOrientation(around: window)
         case .accordion: setAccordion(true, around: window)
         case .tiles: setAccordion(false, around: window)
+        case .floating, .tiling: break  // the reconciler floats windows, not the tree
         }
     }
 
@@ -253,6 +256,52 @@ public final class Workspace {
         // An accordion stays one: only the direction it is shifted in changes.
         flip(parent, to: parent.orientation.opposite)
         normalize()
+    }
+
+    /// `join-with`: put `window` and its neighbour in `direction` into a new container of the
+    /// opposite orientation, at the neighbour's place. The neighbour is the sibling in that
+    /// direction of the window or of its nearest container that has one along that axis. Returns
+    /// false when there is none.
+    @discardableResult
+    public func join(_ window: WindowID, _ direction: Direction) -> Bool {
+        guard let node = index[window] else { return false }
+        var child: TreeNode = node
+        while let parent = child.parent {
+            if parent.orientation == direction.axis, let position = child.indexInParent {
+                let next = position + (direction.isForward ? 1 : -1)
+                if parent.children.indices.contains(next) {
+                    let target = parent.children[next]
+                    node.parent?.removeChild(node)
+                    guard let place = target.indexInParent else { return false }
+                    let container = Container(orientation: parent.orientation.opposite)
+                    container.weight = target.weight
+                    parent.removeChild(target)
+                    parent.insert(container, at: place)
+                    target.weight = 1
+                    node.weight = 1
+                    container.setChildren(direction.isForward ? [node, target] : [target, node])
+                    normalize()
+                    return true
+                }
+            }
+            child = parent
+        }
+        return false
+    }
+
+    /// `flatten-workspace-tree`: every window straight in the root, in their order, with equal
+    /// shares. Returns false when there was nothing to flatten.
+    @discardableResult
+    public func flatten() -> Bool {
+        guard root.children.contains(where: { $0 is Container }) else { return false }
+        let nodes = windowIDs.compactMap { index[$0] }
+        for node in nodes {
+            node.parent?.removeChild(node)
+            node.weight = 1
+        }
+        root.setChildren(nodes)
+        normalize()
+        return true
     }
 
     // MARK: - Normalization

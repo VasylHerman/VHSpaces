@@ -144,6 +144,9 @@ public protocol WindowSystem: AnyObject {
     /// Give a window keyboard focus and raise it, activating its app.
     func focus(_ window: WindowID) throws(WindowSystemError)
 
+    /// Close a window like the user clicking its close button; the app may ask to save first.
+    func close(_ window: WindowID) throws(WindowSystemError)
+
     /// Where the mouse pointer is.
     func mouseLocation() -> Point
 

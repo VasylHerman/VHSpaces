@@ -195,6 +195,25 @@ final class AppController: AppControl {
 
     var keybindings: KeybindingStatus { hotKeys.status }
 
+    /// The binding mode whose keys are registered: `main`, or one `mode <name>` switched to.
+    private(set) var mode = "main"
+
+    private var modeBindings: [Keybinding] {
+        mode == "main" ? currentConfig.bindings : currentConfig.modes[mode] ?? currentConfig.bindings
+    }
+
+    func setMode(_ name: String) -> Bool {
+        guard name == "main" || currentConfig.modes[name] != nil else { return false }
+        mode = name
+        // Later in this run loop turn: the key that asked may still be running its commands.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.hotKeys.isRegistered, self.hotKeys.status.mode != self.mode else { return }
+            self.hotKeys.register(self.modeBindings, mode: self.mode)
+            self.menu.update()
+        }
+        return true
+    }
+
     // MARK: - Config
 
     var config: ConfigStatus { configStatus }
@@ -240,8 +259,9 @@ final class AppController: AppControl {
             CrashGuard.install(options: options.forwarded)
             crashGuardInstalled = true
         }
+        mode = "main"
         if hotKeys.isRegistered {
-            hotKeys.register(loaded.bindings)
+            hotKeys.register(loaded.bindings, mode: mode)
         }
     }
 
@@ -263,7 +283,7 @@ final class AppController: AppControl {
                 observer.start()
                 reconciler.start()
             }
-            if !hotKeys.isRegistered { hotKeys.register(currentConfig.bindings) }
+            if !hotKeys.isRegistered { hotKeys.register(modeBindings, mode: mode) }
         } else if started, !reconciler.isPaused {
             hotKeys.unregister()
             settleTask?.cancel()

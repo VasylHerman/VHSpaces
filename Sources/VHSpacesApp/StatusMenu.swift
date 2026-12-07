@@ -40,14 +40,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 accessibilityDescription: "VHSpaces needs permission")
         } else {
             button.image = nil
-            button.attributedTitle = Self.title(controller.displayStatus)
+            button.attributedTitle = Self.title(controller.displayStatus, mode: controller.mode)
             button.appearsDisabled = !controller.isEnabled
         }
     }
 
     /// The workspaces of the displays, left to right, separated by a bar: the current one bold,
-    /// the others dimmed. With one display, just its workspace.
-    static func title(_ status: [DisplayStatus]) -> NSAttributedString {
+    /// the others dimmed. With one display, just its workspace. A binding mode other than `main`
+    /// follows in brackets, as its keys work instead of the usual ones.
+    static func title(_ status: [DisplayStatus], mode: String = "main") -> NSAttributedString {
         let size = NSFont.systemFontSize
         let title = NSMutableAttributedString()
         for (index, display) in status.enumerated() {
@@ -70,6 +71,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                             : NSFont.systemFont(ofSize: size),
                         .foregroundColor: current ? NSColor.labelColor : NSColor.tertiaryLabelColor,
                     ]))
+        }
+        if mode != "main" {
+            title.append(
+                NSAttributedString(
+                    string: "  [\(mode)]",
+                    attributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]))
         }
         return title
     }

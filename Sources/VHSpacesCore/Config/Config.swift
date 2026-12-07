@@ -32,6 +32,9 @@ public struct Config: Hashable, Sendable {
     /// How far each window of an accordion is shifted, in points.
     public var accordionPadding = Workspace.accordionStep
     public var bindings: [Keybinding] = Keybinding.defaults
+    /// The keys of each binding mode but `main` (`[mode.<name>.binding]`), which `mode <name>`
+    /// switches to.
+    public var modes: [String: [Keybinding]] = [:]
     public var rules: [WindowRule] = []
     /// The workspaces that always exist, in this order.
     public var workspaces: [String] = Command.defaultWorkspaces.map(\.raw)
@@ -57,7 +60,6 @@ public struct Config: Hashable, Sendable {
 
     // MARK: - Parsing
 
-    static let mainBindings = "mode.main.binding."
     static let gapKeys = [
         "gaps.inner.horizontal", "gaps.inner.vertical", "gaps.outer.left", "gaps.outer.right",
         "gaps.outer.top", "gaps.outer.bottom",
@@ -78,23 +80,22 @@ public struct Config: Hashable, Sendable {
         var version = 1
         var persistent: [String]?
         var gaps: [String: Double] = [:]
-        var ignoredModes: Set<String> = []
 
         for entry in document.entries {
             let line = entry.line
             let path = entry.path
-            if path.hasPrefix(mainBindings) {
-                let keys = String(path.dropFirst(mainBindings.count))
-                switch binding(keys, entry) {
-                case .success(let binding): config.bindings.append(binding)
-                case .failure(let skipped): config.ignored.append("line \(line): \(keys): \(skipped.reason)")
+            if path.hasPrefix("mode.") {
+                // mode.<name>.binding.<keys>
+                let parts = path.split(separator: ".", maxSplits: 3).map(String.init)
+                guard parts.count == 4, parts[2] == "binding" else {
+                    config.ignored.append("line \(line): \(path)")
+                    continue
                 }
-                continue
-            }
-            if path.hasPrefix("mode."), let mode = path.split(separator: ".").dropFirst().first {
-                if ignoredModes.insert(String(mode)).inserted {
-                    config.ignored.append(
-                        "line \(line): [mode.\(mode).binding]: binding modes are not supported yet")
+                let (mode, keys) = (parts[1], parts[3])
+                switch binding(keys, entry, requireModifier: mode == "main") {
+                case .success(let binding) where mode == "main": config.bindings.append(binding)
+                case .success(let binding): config.modes[mode, default: []].append(binding)
+                case .failure(let skipped): config.ignored.append("line \(line): \(keys): \(skipped.reason)")
                 }
                 continue
             }
@@ -184,10 +185,12 @@ public struct Config: Hashable, Sendable {
     }
 
     /// A key and its command, or why VHSpaces leaves it alone.
-    private static func binding(_ keys: String, _ entry: TOMLEntry) -> Result<Keybinding, BindingSkipped> {
+    private static func binding(_ keys: String, _ entry: TOMLEntry, requireModifier: Bool) -> Result<
+        Keybinding, BindingSkipped
+    > {
         let combo: KeyCombo
         do {
-            combo = try KeyCombo.parse(keys)
+            combo = try KeyCombo.parse(keys, requireModifier: requireModifier)
         } catch {
             return .failure(BindingSkipped(error.description))
         }
@@ -201,14 +204,18 @@ public struct Config: Hashable, Sendable {
             lines = values.compactMap { if case .string(let text) = $0 { text } else { nil } }
         default: return .failure(BindingSkipped("a command must be text in quotes"))
         }
-        guard lines.count == 1, let line = lines.first else {
-            return .failure(BindingSkipped("several commands on one key are not supported yet"))
+        var commands: [Command] = []
+        for line in lines {
+            do {
+                commands.append(try Command.parse(line))
+            } catch {
+                return .failure(BindingSkipped("\(line): \(error.description)"))
+            }
         }
-        do {
-            return .success(Keybinding(combo, try Command.parse(line)))
-        } catch {
-            return .failure(BindingSkipped("\(line): \(error.description)"))
+        guard let binding = Keybinding(combo, commands: commands) else {
+            return .failure(BindingSkipped("no command"))
         }
+        return .success(binding)
     }
 
     /// An `[[on-window-detected]]` table: `if.app-id` and `run` with `move-node-to-workspace <name>`
@@ -436,9 +443,17 @@ public struct ConfigOption: Hashable, Sendable {
             key: "[mode.main.binding]", type: Localized(en: "table", uk: "таблиця"), defaultValue: "",
             summary: Localized(
                 en:
-                    "Keys and the commands they run, such as `alt-h = 'focus left'`. These are the only keys: without a config file VHSpaces uses its default keys.",
+                    "Keys and the commands they run, such as `alt-h = 'focus left'`, or a list of commands run in order. These are the only keys: without a config file VHSpaces uses its default keys.",
                 uk:
-                    "Клавіші й команди, які вони виконують, наприклад `alt-h = 'focus left'`. Діють лише ці клавіші: без файла налаштувань VHSpaces використовує свої типові."
+                    "Клавіші й команди, які вони виконують, наприклад `alt-h = 'focus left'`, або список команд, що виконуються по черзі. Діють лише ці клавіші: без файла налаштувань VHSpaces використовує свої типові."
+            )),
+        ConfigOption(
+            key: "[mode.<name>.binding]", type: Localized(en: "table", uk: "таблиця"), defaultValue: "",
+            summary: Localized(
+                en:
+                    "The keys of a binding mode, which `mode <name>` switches to instead of the main ones until `mode main`. Keys here may have no modifier, such as `esc` or `r`.",
+                uk:
+                    "Клавіші режиму, на які `mode <name>` замінює основні до `mode main`. Тут клавіші можуть бути без модифікатора, як `esc` чи `r`."
             )),
         ConfigOption(
             key: "[[on-window-detected]]", type: Localized(en: "list of tables", uk: "список таблиць"),

@@ -71,6 +71,10 @@ public enum LayoutChange: Hashable, Sendable {
     case accordion
     /// Windows side by side or stacked again, keeping the orientation.
     case tiles
+    /// The focused window out of the tiling, like `toggle-floating`.
+    case floating
+    /// The focused window back in the tiling.
+    case tiling
 
     public init?(word: String) {
         switch word {
@@ -79,6 +83,8 @@ public enum LayoutChange: Hashable, Sendable {
         case "toggle": self = .toggle
         case "accordion": self = .accordion
         case "tiles": self = .tiles
+        case "floating": self = .floating
+        case "tiling": self = .tiling
         default: return nil
         }
     }
@@ -90,6 +96,8 @@ public enum LayoutChange: Hashable, Sendable {
         case .toggle: "toggle"
         case .accordion: "accordion"
         case .tiles: "tiles"
+        case .floating: "floating"
+        case .tiling: "tiling"
         }
     }
 }
@@ -112,6 +120,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     /// with `--for-every-window`, to every window.
     case runCallback(forEveryWindow: Bool)
     case toggleFloating
+    case joinWith(Direction)
+    case flattenWorkspaceTree
+    case closeAllWindowsButCurrent
+    case mode(String)
     case reloadConfig
     case enable
     case disable
@@ -138,6 +150,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .balance: "balance"
         case .runCallback: "run-callback"
         case .toggleFloating: "toggle-floating"
+        case .joinWith: "join-with"
+        case .flattenWorkspaceTree: "flatten-workspace-tree"
+        case .closeAllWindowsButCurrent: "close-all-windows-but-current"
+        case .mode: "mode"
         case .reloadConfig: "reload-config"
         case .enable: "enable"
         case .disable: "disable"
@@ -150,7 +166,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
 
     public var arguments: [String] {
         switch self {
-        case .focus(let direction), .move(let direction): [direction.rawValue]
+        case .focus(let direction), .move(let direction), .joinWith(let direction): [direction.rawValue]
+        case .mode(let name): [name]
         case .workspace(let name), .moveNodeToWorkspace(let name), .summonWorkspace(let name): [name.raw]
         case .moveWorkspaceToMonitor(let target, let wrap), .focusMonitor(let target, let wrap):
             (wrap ? ["--wrap-around"] : []) + [target.description]
@@ -232,6 +249,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
             _ = try value(0) { ArgumentSpec.callback.accepts($0) ? $0 : nil }
             return .runCallback(forEveryWindow: flags.contains("--for-every-window"))
         case "toggle-floating": return .toggleFloating
+        case "join-with": return .joinWith(try value(0, direction))
+        case "flatten-workspace-tree": return .flattenWorkspaceTree
+        case "close-all-windows-but-current": return .closeAllWindowsButCurrent
+        case "mode": return .mode(try value(0) { ArgumentSpec.mode.accepts($0) ? $0 : nil })
         case "reload-config": return .reloadConfig
         case "enable": return .enable
         case "disable": return .disable

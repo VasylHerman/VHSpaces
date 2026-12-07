@@ -34,7 +34,9 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
         self.key = key
     }
 
-    public static func parse(_ text: String) throws(KeyComboError) -> KeyCombo {
+    /// `alt-h`; a key without modifiers, such as `esc`, only with `requireModifier: false` (in
+    /// binding modes, which are on only for a moment).
+    public static func parse(_ text: String, requireModifier: Bool = true) throws(KeyComboError) -> KeyCombo {
         let parts = text.lowercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
         guard let key = parts.last, !key.isEmpty else { throw .noKey(text) }
         var modifiers: Set<Modifier> = []
@@ -43,7 +45,7 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
             guard modifiers.insert(modifier).inserted else { throw .repeatedModifier(part, in: text) }
         }
         guard keyCodes[key] != nil else { throw .unknownKey(key, in: text) }
-        guard !modifiers.isEmpty else { throw .noModifier(text) }
+        guard !modifiers.isEmpty || !requireModifier else { throw .noModifier(text) }
         return KeyCombo(modifiers, key)
     }
 
@@ -101,12 +103,25 @@ public enum KeyComboError: Error, Hashable, Sendable, CustomStringConvertible {
 
 public struct Keybinding: Hashable, Sendable {
     public var keys: KeyCombo
-    public var command: Command
+    /// What the key runs, in order; never empty.
+    public private(set) var commands: [Command]
+    /// The first command.
+    public var command: Command { commands[0] }
 
     public init(_ keys: KeyCombo, _ command: Command) {
         self.keys = keys
-        self.command = command
+        self.commands = [command]
     }
+
+    /// Nil without commands.
+    public init?(_ keys: KeyCombo, commands: [Command]) {
+        guard !commands.isEmpty else { return nil }
+        self.keys = keys
+        self.commands = commands
+    }
+
+    /// `focus left`, or `reload-config; mode main` for several.
+    public var commandsDescription: String { commands.map(\.description).joined(separator: "; ") }
 
     /// The i3-style defaults. A binding whose command is still planned is not registered, so its
     /// keys keep working as usual until the command ships.

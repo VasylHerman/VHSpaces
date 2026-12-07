@@ -87,6 +87,29 @@ ctrl-alt-left = 'focus left'      # стрілки теж працюють
 `shift` і `cmd`; клавіші — літери, цифри, назви на зразок `slash`, `space`, `enter`, `esc`,
 `left` і `f1`–`f12`.
 
+Клавіша може виконувати кілька команд по черзі: `alt-r = ['reload-config', 'balance']`.
+
+### Режими клавіш
+
+Режим — це другий набір клавіш для команд, потрібних час від часу. `mode <name>` замінює основні
+клавіші клавішами з `[mode.<name>.binding]`, а `mode main` повертає основні. Поки режим увімкнено,
+рядок меню показує його назву, наприклад `1 │ 2  [service]`. Клавіші режиму можуть бути без
+модифікатора, бо їх перехоплено лише на цей час:
+
+```toml
+[mode.main.binding]
+alt-shift-semicolon = 'mode service'
+
+[mode.service.binding]
+esc = ['reload-config', 'mode main']
+r = ['flatten-workspace-tree', 'mode main']          # скинути розкладку
+f = ['layout floating tiling', 'mode main']          # вікно плаває або в розкладці
+backspace = ['close-all-windows-but-current', 'mode main']
+alt-shift-h = ['join-with left', 'mode main']        # поставити під вікном ліворуч
+```
+
+Перечитування налаштувань повертає режим `main`.
+
 ## Правила для програм
 
 Правило `[[on-window-detected]]` діє на нові вікна однієї програми, яку знаходять за
