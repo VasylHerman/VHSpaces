@@ -12,6 +12,7 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `focus <left\|right\|up\|down>` | Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. |
 | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. At the edge of a display it goes to the next display, and focus goes with it. |
 | `workspace <name>` | Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace. |
+| `workspace-back-and-forth` | Switch to the workspace that was current before this one; again to come back. On another display, focus goes there. |
 | `move-node-to-workspace <name>` | Send the focused window to that workspace. |
 | `move-workspace-to-display <left\|right\|up\|down\|next>` | Move the current workspace to the display in that direction, or the next one left to right (`next`), and keep it current. The workspace that display showed is hidden; the display left behind shows the first empty workspace. |
 | `summon-workspace <name>` | Bring that workspace to the display with focus and switch to it. If another display shows it, that display gets the first empty workspace. With one display, the same as `workspace`. |

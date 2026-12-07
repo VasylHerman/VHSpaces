@@ -66,6 +66,6 @@ struct KeybindingTests {
             #expect(byKeys["alt-\(letter)"] == nil, "alt-\(letter)")
             #expect(byKeys["alt-shift-\(letter)"] == nil, "alt-shift-\(letter)")
         }
-        #expect(bindings.count == 4 + 4 + 9 + 9 + 4 + 1 + 9 + 4 + 2 + 5 + 2)
+        #expect(bindings.count == 4 + 4 + 9 + 9 + 4 + 2 + 9 + 4 + 2 + 5 + 2)
     }
 }
