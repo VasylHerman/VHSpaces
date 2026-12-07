@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.20.1] - 2026-12-07
+
+### Fixes
+
+- **core:** [#88](https://github.com/VasylHerman/VHSpaces/issues/88) show a hidden workspace on its last display
+
 ## [0.20.0] - 2026-12-07
 
 ### Features
