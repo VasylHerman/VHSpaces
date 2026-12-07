@@ -90,6 +90,11 @@ easy to tell apart and the title keeps its width. The menu lists every workspace
   left to right, going round) moves the whole current workspace to another display; it stays current. The
   workspace that display showed is hidden, and the display left behind shows the first empty
   workspace.
+- `move-node-to-monitor <direction|next|prev>` sends the focused window to the workspace on
+  another display; with `--focus-follows-window` focus goes with it.
+- `workspace next` and `workspace prev` go to the workspace after or before the current one in the
+  menu's list, and `move-node-to-workspace next|prev` sends the window there; `--wrap-around` goes
+  round. A workspace can therefore not be named `next` or `prev`.
 - `summon-workspace <name>` (`alt-ctrl-1` … `alt-ctrl-9`) brings a workspace to the display with
   focus, also from another display, which then shows the first empty workspace.
 - `focus-monitor` (`alt-ctrl-h/j/k/l`) moves focus to another display, also one whose workspace

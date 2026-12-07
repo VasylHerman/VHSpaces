@@ -116,6 +116,14 @@ public final class FakeWindowSystem: WindowSystem {
         closeWindow(window)
     }
 
+    /// Apps asked to quit through `quit(_:)`; they quit at once.
+    public private(set) var quitRequests: [ProcessID] = []
+
+    public func quit(_ app: ProcessID) {
+        quitRequests.append(app)
+        quitApp(app)
+    }
+
     /// Where the mouse pointer is; the user moves it by setting this.
     public var mouse = Point.zero
     /// Every `moveMouse` call, oldest first.

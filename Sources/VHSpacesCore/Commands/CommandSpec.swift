@@ -113,6 +113,10 @@ public struct CommandSpec: Hashable, Sendable {
         self.plannedIn = plannedIn
     }
 
+    public init(name: String, arguments: [ArgumentSpec], flags: [String], summary: Localized) {
+        self.init(name: name, arguments: arguments, summary: summary, flags: flags)
+    }
+
     /// `focus <left|right|up|down>`
     public var usage: String {
         ([name] + flags.map { "[\($0)]" }
@@ -138,12 +142,12 @@ public struct CommandSpec: Hashable, Sendable {
                     "Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім вікном, переносить у сусідній контейнер або виносить зі свого контейнера. На краю дисплея переносить його на сусідній дисплей разом із фокусом."
             )),
         CommandSpec(
-            name: "workspace", arguments: [.workspace],
+            name: "workspace", arguments: [.workspace], flags: ["--wrap-around"],
             summary: Localized(
                 en:
-                    "Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace.",
+                    "Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace. `next` and `prev` go to the workspace after or before this one in the menu's list (`--wrap-around` goes round).",
                 uk:
-                    "Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі. Назва на зразок `1` чи `S`; нова назва створює простір."
+                    "Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі. Назва на зразок `1` чи `S`; нова назва створює простір. `next` і `prev` переходять до простору після чи перед цим у списку меню (`--wrap-around` іде по колу)."
             )),
         CommandSpec(
             name: "workspace-back-and-forth", arguments: [],
@@ -155,9 +159,13 @@ public struct CommandSpec: Hashable, Sendable {
             )),
         CommandSpec(
             name: "move-node-to-workspace", arguments: [.workspace],
+            flags: ["--focus-follows-window", "--wrap-around"],
             summary: Localized(
-                en: "Send the focused window to that workspace.",
-                uk: "Надсилає вікно у фокусі на цей робочий простір.")),
+                en:
+                    "Send the focused window to that workspace, or to the `next` or `prev` one in the menu's list (`--wrap-around` goes round). With `--focus-follows-window` focus goes with it.",
+                uk:
+                    "Надсилає вікно у фокусі на цей робочий простір або на наступний (`next`) чи попередній (`prev`) у списку меню (`--wrap-around` іде по колу). З `--focus-follows-window` фокус іде разом із ним."
+            )),
         CommandSpec(
             name: "move-workspace-to-monitor", arguments: [.display],
             summary: Localized(
@@ -246,6 +254,37 @@ public struct CommandSpec: Hashable, Sendable {
                     "Switch the keys to those of a binding mode, `[mode.<name>.binding]` in the config; `mode main` switches back.",
                 uk:
                     "Перемикає клавіші на клавіші режиму, `[mode.<name>.binding]` у налаштуваннях; `mode main` повертає основні."
+            )),
+        CommandSpec(
+            name: "move-node-to-monitor", arguments: [.display],
+            flags: ["--focus-follows-window", "--wrap-around"],
+            summary: Localized(
+                en:
+                    "Send the focused window to the workspace on another display: by direction, or the next or previous one left to right (`--wrap-around` goes round). With `--focus-follows-window` focus goes with it.",
+                uk:
+                    "Надсилає вікно у фокусі в простір іншого дисплея: за напрямком або наступного чи попереднього зліва направо (`--wrap-around` іде по колу). З `--focus-follows-window` фокус іде разом із ним."
+            )),
+        CommandSpec(
+            name: "swap", arguments: [.direction],
+            summary: Localized(
+                en:
+                    "Swap the focused window with its neighbour in that direction: each takes the other's place and size.",
+                uk:
+                    "Міняє вікно у фокусі місцями із сусідом у цьому напрямку: кожне займає місце й розмір іншого."
+            )),
+        CommandSpec(
+            name: "close", arguments: [], flags: ["--quit-if-last-window"],
+            summary: Localized(
+                en:
+                    "Close the focused window, like its close button. With `--quit-if-last-window`, quit the app when it was its last window.",
+                uk:
+                    "Закриває вікно у фокусі, як кнопка закриття. З `--quit-if-last-window` завершує програму, якщо це було її останнє вікно."
+            )),
+        CommandSpec(
+            name: "focus-back-and-forth", arguments: [],
+            summary: Localized(
+                en: "Focus the window that had focus before this one, also on another workspace.",
+                uk: "Переводить фокус на вікно, яке мало його перед цим, навіть в іншому просторі."
             )),
         CommandSpec(
             name: "exec-and-forget", arguments: [.shellCommand],

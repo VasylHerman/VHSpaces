@@ -11,9 +11,9 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | --- | --- |
 | `focus <left\|right\|up\|down>` | Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. |
 | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. At the edge of a display it goes to the next display, and focus goes with it. |
-| `workspace <name>` | Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace. |
+| `workspace [--wrap-around] <name>` | Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace. `next` and `prev` go to the workspace after or before this one in the menu's list (`--wrap-around` goes round). |
 | `workspace-back-and-forth` | Switch to the workspace that was current before this one; again to come back. On another display, focus goes there. |
-| `move-node-to-workspace <name>` | Send the focused window to that workspace. |
+| `move-node-to-workspace [--focus-follows-window] [--wrap-around] <name>` | Send the focused window to that workspace, or to the `next` or `prev` one in the menu's list (`--wrap-around` goes round). With `--focus-follows-window` focus goes with it. |
 | `move-workspace-to-monitor [--wrap-around] <left\|right\|up\|down\|next\|prev>` | Move the current workspace to the display in that direction, or the next or previous one left to right (`next`, `prev`), and keep it current. With `--wrap-around`, `next` on the last display goes to the first (and `prev` the other way). The workspace that display showed is hidden; the display left behind shows the first empty workspace. |
 | `summon-workspace <name>` | Bring that workspace to the display with focus and switch to it. If another display shows it, that display gets the first empty workspace. With one display, the same as `workspace`. |
 | `focus-monitor [--wrap-around] <left\|right\|up\|down\|next\|prev>` | Focus the display in that direction, or the next or previous one left to right (`next`, `prev`; `--wrap-around` goes round): its workspace becomes the current one, also when it has no windows. |
@@ -26,6 +26,10 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `flatten-workspace-tree` | Remove every nested container of the current workspace: its windows end up in one row. |
 | `close-all-windows-but-current` | Close every window of the current workspace but the focused one, like clicking their close buttons. |
 | `mode <name>` | Switch the keys to those of a binding mode, `[mode.<name>.binding]` in the config; `mode main` switches back. |
+| `move-node-to-monitor [--focus-follows-window] [--wrap-around] <left\|right\|up\|down\|next\|prev>` | Send the focused window to the workspace on another display: by direction, or the next or previous one left to right (`--wrap-around` goes round). With `--focus-follows-window` focus goes with it. |
+| `swap <left\|right\|up\|down>` | Swap the focused window with its neighbour in that direction: each takes the other's place and size. |
+| `close [--quit-if-last-window]` | Close the focused window, like its close button. With `--quit-if-last-window`, quit the app when it was its last window. |
+| `focus-back-and-forth` | Focus the window that had focus before this one, also on another workspace. |
 | `exec-and-forget <shell command>...` | Run a shell command with `/bin/bash -c` and do not wait for it, e.g. `exec-and-forget open -a Mail`. Homebrew's folders are on its `PATH`. |
 | `move-mouse <monitor-lazy-center\|window-lazy-center>` | Move the mouse pointer to the middle of the display with focus (`monitor-lazy-center`) or of the focused window (`window-lazy-center`), unless it is there already. |
 | `reload-config` | Read the config file again. |

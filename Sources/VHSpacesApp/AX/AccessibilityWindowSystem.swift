@@ -165,6 +165,10 @@ final class AccessibilityWindowSystem: WindowSystem {
         try check(button.perform(AX.Action.press), window, "close")
     }
 
+    func quit(_ app: ProcessID) {
+        NSRunningApplication(processIdentifier: app)?.terminate()
+    }
+
     func setMinimized(_ window: WindowID, _ minimized: Bool) throws(WindowSystemError) {
         let element = try windowElement(window)
         try check(

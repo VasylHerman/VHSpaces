@@ -150,6 +150,9 @@ public protocol WindowSystem: AnyObject {
     /// Close a window like the user clicking its close button; the app may ask to save first.
     func close(_ window: WindowID) throws(WindowSystemError)
 
+    /// Ask an app to quit, like choosing Quit in its menu; it may ask to save first.
+    func quit(_ app: ProcessID)
+
     /// Where the mouse pointer is.
     func mouseLocation() -> Point
 
