@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.13.0] - 2026-12-07
+
+### Features
+
+- **core:** [#79](https://github.com/VasylHerman/VHSpaces/issues/79) follow the focused window and clicks across displays
+
 ## [0.12.1] - 2026-12-07
 
 ### Fixes
