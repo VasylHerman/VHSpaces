@@ -33,7 +33,16 @@ h[1 v[2 3]]      1 on the left; 2 above 3 on the right
 
 `vhspaces focus left` (or `right`, `up`, `down`) focuses the nearest window in that direction: the
 one beside the focused window, and if several are, the one best lined up with it. At the edge of
-the screen nothing happens; focus does not wrap around.
+a display focus goes on to the next display; past the last one nothing happens.
+
+Two options change that, for example `focus --boundaries workspace --boundaries-action
+wrap-around-the-workspace left`:
+
+- `--boundaries workspace` looks only at the windows of the current workspace;
+  `all-monitors-outer-frame` (the default) at the windows of every display.
+- `--boundaries-action` says what happens when no window is that way: `stop` does nothing (the
+  default), `fail` reports an error, `wrap-around-the-workspace` comes back in from the far side
+  of the workspace, and `wrap-around-all-monitors` from the far side of all displays.
 
 ## Moving windows
 

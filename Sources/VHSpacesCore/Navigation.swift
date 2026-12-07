@@ -40,6 +40,37 @@ public enum Navigation {
             return ka != kb ? ka < kb : a.key < b.key
         }?.key
     }
+
+    /// The window focus wraps around to from `window` going `direction` past the last one: the
+    /// one at the far side, coming back in from the opposite edge. Windows that overlap on the
+    /// other axis come first, then the one nearest that edge, then the one best lined up.
+    public static func wrapTarget<Key: Hashable & Comparable>(
+        of window: Key, _ direction: Direction, in frames: [Key: Rect]
+    ) -> Key? {
+        guard let from = frames[window] else { return nil }
+        let all = frames.values
+        func depth(_ to: Rect) -> Double {
+            switch direction {
+            case .right: to.minX - (all.map(\.minX).min() ?? 0)
+            case .left: (all.map(\.maxX).max() ?? 0) - to.maxX
+            case .down: to.minY - (all.map(\.minY).min() ?? 0)
+            case .up: (all.map(\.maxY).max() ?? 0) - to.maxY
+            }
+        }
+        func overlap(_ to: Rect) -> Double {
+            direction.axis == .horizontal
+                ? min(from.maxY, to.maxY) - max(from.minY, to.minY)
+                : min(from.maxX, to.maxX) - max(from.minX, to.minX)
+        }
+        func offset(_ to: Rect) -> Double {
+            direction.axis == .horizontal ? abs(from.midY - to.midY) : abs(from.midX - to.midX)
+        }
+        return frames.filter { $0.key != window }.min { a, b in
+            let key = { (rect: Rect) in (overlap(rect) > 0 ? 0 : 1, depth(rect).rounded(), offset(rect)) }
+            let (ka, kb) = (key(a.value), key(b.value))
+            return ka != kb ? ka < kb : a.key < b.key
+        }?.key
+    }
 }
 
 extension Workspace {

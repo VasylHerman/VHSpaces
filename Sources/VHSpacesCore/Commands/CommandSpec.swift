@@ -76,6 +76,10 @@ public struct ArgumentSpec: Hashable, Sendable {
         return value
     }
 
+    static let boundaries = ArgumentSpec(
+        name: "--boundaries", values: FocusBoundaries.allCases.map(\.rawValue))
+    static let boundariesAction = ArgumentSpec(
+        name: "--boundaries-action", values: FocusBoundariesAction.allCases.map(\.rawValue))
     /// Only for the error message: `on` and `off` are written as flags, both optional.
     static let onOff = ArgumentSpec(name: "state", values: ["on", "off"])
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
@@ -103,6 +107,8 @@ public struct CommandSpec: Hashable, Sendable {
     public var plannedIn: Int?
     /// Options such as `--wrap-around`, written before the arguments.
     public var flags: [String]
+    /// Options with a value, such as `--boundaries workspace`; the name is the option.
+    public var options: [ArgumentSpec] = []
 
     public init(
         name: String, arguments: [ArgumentSpec], summary: Localized, plannedIn: Int? = nil,
@@ -119,9 +125,14 @@ public struct CommandSpec: Hashable, Sendable {
         self.init(name: name, arguments: arguments, summary: summary, flags: flags)
     }
 
+    public init(name: String, arguments: [ArgumentSpec], summary: Localized, options: [ArgumentSpec]) {
+        self.init(name: name, arguments: arguments, summary: summary)
+        self.options = options
+    }
+
     /// `focus <left|right|up|down>`
     public var usage: String {
-        ([name] + flags.map { "[\($0)]" }
+        ([name] + flags.map { "[\($0)]" } + options.map { "[\($0.name) \($0.placeholder)]" }
             + arguments.map { "<\($0.placeholder)>" + ($0.isVariadic ? "..." : "") })
             .joined(separator: " ")
     }
@@ -131,10 +142,11 @@ public struct CommandSpec: Hashable, Sendable {
             name: "focus", arguments: [.direction],
             summary: Localized(
                 en:
-                    "Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing.",
+                    "Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. `--boundaries workspace` keeps focus on the current workspace; `--boundaries-action` says what happens with no window that way: `stop` (the default), `fail`, or wrap around to the far side of the workspace or of all displays.",
                 uk:
-                    "Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї. За останнім дисплеєм нічого не робить."
-            )),
+                    "Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї. За останнім дисплеєм нічого не робить. `--boundaries workspace` лишає фокус у поточному просторі; `--boundaries-action` каже, що робити, коли вікна в тому напрямку немає: `stop` (типово), `fail` або перейти по колу на інший бік простору чи всіх дисплеїв."
+            ),
+            options: [.boundaries, .boundariesAction]),
         CommandSpec(
             name: "move", arguments: [.direction],
             summary: Localized(

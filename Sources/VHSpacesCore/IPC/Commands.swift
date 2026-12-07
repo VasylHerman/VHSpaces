@@ -189,6 +189,8 @@ public final class CommandHandler {
                     reconciler.reconcile()
                 }
                 return .success()
+            case .focusWithin(let direction, let boundaries, let action):
+                return focus(direction, boundaries: boundaries, action: action)
             case .focus(let direction):
                 return focus(direction)
             case .move(let direction):
@@ -410,7 +412,10 @@ public final class CommandHandler {
 
     /// From a floating window, which usually overlaps the tiled ones, every direction goes back
     /// to the last focused tiled window.
-    private func focus(_ direction: Direction) -> IPCResponse {
+    private func focus(
+        _ direction: Direction, boundaries: FocusBoundaries = .allMonitorsOuterFrame,
+        action: FocusBoundariesAction = .stop
+    ) -> IPCResponse {
         let window: WindowID
         switch windowForCommand(allowFloating: true) {
         case .success(let found): window = found
@@ -425,11 +430,22 @@ public final class CommandHandler {
             return focusWindow(next)
         }
         // Every window on screen, so focus crosses to the next display at the edge of this one.
-        let frames = reconciler.layoutFrames()
-        guard let target = Navigation.neighbour(of: window, direction, in: frames) else {
-            return .success()  // the edge of the screens: nothing to do, like i3
+        let allFrames = reconciler.layoutFrames()
+        let workspaceFrames = allFrames.filter { workspace.contains($0.key) }
+        let frames = boundaries == .workspace ? workspaceFrames : allFrames
+        if let target = Navigation.neighbour(of: window, direction, in: frames) {
+            return focusWindow(target)
         }
-        return focusWindow(target)
+        let wrapped: WindowID?
+        switch action {
+        case .stop: return .success()  // the edge: nothing to do, like i3
+        case .fail: return .failure("no window \(direction.rawValue) of the focused one")
+        case .wrapAroundTheWorkspace:
+            wrapped = Navigation.wrapTarget(of: window, direction, in: workspaceFrames)
+        case .wrapAroundAllMonitors: wrapped = Navigation.wrapTarget(of: window, direction, in: allFrames)
+        }
+        guard let wrapped else { return .success() }  // the only window
+        return focusWindow(wrapped)
     }
 
     /// Send the focused window to workspace `name`; with `follow`, focus goes with it, showing

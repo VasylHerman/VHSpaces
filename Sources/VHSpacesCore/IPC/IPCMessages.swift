@@ -15,6 +15,11 @@ public struct IPCRequest: Hashable, Sendable, Codable {
         self.command = command
         self.args = args
     }
+
+    /// The request that runs `command` in the app: every word of it, options included.
+    public init(_ command: Command) {
+        self.init(command: command.name, args: Array(command.words.dropFirst()))
+    }
 }
 
 public struct IPCResponse: Hashable, Sendable, Codable {

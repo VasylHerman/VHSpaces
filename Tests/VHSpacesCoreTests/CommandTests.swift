@@ -30,6 +30,8 @@ let everyCommand: [Command] =
         .fullscreen(nil, noOuterGaps: false), .fullscreen(true, noOuterGaps: true),
         .fullscreen(false, noOuterGaps: false),
         .nativeFullscreen(nil), .nativeFullscreen(true), .nativeFullscreen(false),
+        .focusWithin(.left, boundaries: .workspace, action: .wrapAroundTheWorkspace),
+        .focusWithin(.down, boundaries: .allMonitorsOuterFrame, action: .fail),
         .workspace("S"), .workspaceBackAndForth, .moveNodeToWorkspace("mail-2"), .summonWorkspace("Пошта"),
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .runCallback(forEveryWindow: true), .runCallback(forEveryWindow: false),
@@ -42,6 +44,8 @@ struct CommandTests {
     func roundTrip(command: Command) throws {
         #expect(try Command.parse(command.description) == command)
         #expect(try Command.parse(words: command.words) == command)
+        let request = IPCRequest(command)
+        #expect(try Command.parse(words: [request.command] + request.args) == command, "as the CLI sends it")
     }
 
     @Test("every spec belongs to a command and every command to a spec")
@@ -63,6 +67,21 @@ struct CommandTests {
         }
     }
 
+    @Test("focus options take a value, in any order, before or after the direction")
+    func focusOptions() throws {
+        #expect(
+            try Command.parse("focus --boundaries workspace left")
+                == .focusWithin(.left, boundaries: .workspace, action: .stop))
+        #expect(
+            try Command.parse("focus right --boundaries-action wrap-around-all-monitors")
+                == .focusWithin(.right, boundaries: .allMonitorsOuterFrame, action: .wrapAroundAllMonitors))
+        #expect(throws: CommandError.self) { try Command.parse("focus --boundaries left") }
+        #expect(throws: CommandError.self) { try Command.parse("focus left --boundaries") }
+        #expect(
+            CommandSpec.named("focus")?.usage.contains("[--boundaries workspace|all-monitors-outer-frame]")
+                == true)
+    }
+
     @Test("extra spaces and tabs are fine")
     func whitespace() throws {
         #expect(try Command.parse("  focus \t left ") == .focus(.left))
@@ -76,8 +95,14 @@ struct CommandTests {
             ("debug", "unknown command 'debug'; did you mean 'debug-state'?"),
             ("Ping", "unknown command 'Ping'; did you mean 'ping'?"),
             ("xyzzy", "unknown command 'xyzzy'; run `vhspaces --help` for the list"),
-            ("focus", "focus takes 1 argument, got 0; usage: focus <left|right|up|down>"),
-            ("focus left right", "focus takes 1 argument, got 2; usage: focus <left|right|up|down>"),
+            (
+                "focus",
+                "focus takes 1 argument, got 0; usage: focus [--boundaries workspace|all-monitors-outer-frame] [--boundaries-action stop|fail|wrap-around-the-workspace|wrap-around-all-monitors] <left|right|up|down>"
+            ),
+            (
+                "focus left right",
+                "focus takes 1 argument, got 2; usage: focus [--boundaries workspace|all-monitors-outer-frame] [--boundaries-action stop|fail|wrap-around-the-workspace|wrap-around-all-monitors] <left|right|up|down>"
+            ),
             ("ping now", "ping takes no arguments, got 1; usage: ping"),
             ("focus west", "focus: 'west' is not a valid direction; use left, right, up or down"),
             (

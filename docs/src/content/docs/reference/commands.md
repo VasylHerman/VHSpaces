@@ -9,7 +9,7 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 
 | Command | What it does |
 | --- | --- |
-| `focus <left\|right\|up\|down>` | Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. |
+| `focus [--boundaries workspace\|all-monitors-outer-frame] [--boundaries-action stop\|fail\|wrap-around-the-workspace\|wrap-around-all-monitors] <left\|right\|up\|down>` | Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. `--boundaries workspace` keeps focus on the current workspace; `--boundaries-action` says what happens with no window that way: `stop` (the default), `fail`, or wrap around to the far side of the workspace or of all displays. |
 | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. At the edge of a display it goes to the next display, and focus goes with it. |
 | `workspace [--wrap-around] <name>` | Switch to that workspace: focus its display if it is shown, or show it on the focused display. A name such as `1` or `S`; a new name creates the workspace. `next` and `prev` go to the workspace after or before this one in the menu's list (`--wrap-around` goes round). |
 | `workspace-back-and-forth` | Switch to the workspace that was current before this one; again to come back. On another display, focus goes there. |
@@ -50,7 +50,7 @@ VHSpaces refuses a command it does not understand and says why:
 $ vhspaces focsu left
 vhspaces: unknown command 'focsu'; did you mean 'focus'?
 $ vhspaces focus
-vhspaces: focus takes 1 argument, got 0; usage: focus <left|right|up|down>
+vhspaces: focus takes 1 argument, got 0; usage: focus [--boundaries workspace|all-monitors-outer-frame] [--boundaries-action stop|fail|wrap-around-the-workspace|wrap-around-all-monitors] <left|right|up|down>
 $ vhspaces focus west
 vhspaces: focus: 'west' is not a valid direction; use left, right, up or down
 $ vhspaces workspace 10
