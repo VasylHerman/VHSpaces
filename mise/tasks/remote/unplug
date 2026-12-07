@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Simulate unplugging the test Mac's other displays (mirroring them onto the main one), or plug them back"
+#USAGE flag "--back" help="Plug them back in (stop mirroring)"
+set -euo pipefail
+host="${VHSPACES_TEST_HOST:?set VHSPACES_TEST_HOST in mise.local.toml}"
+mkdir -p .build/tools
+tool=.build/tools/display-mirror
+if [[ ! -x "$tool" || scripts/display-mirror.swift -nt "$tool" ]]; then
+    swiftc -O scripts/display-mirror.swift -o "$tool" -target arm64-apple-macos15
+fi
+scp -q "$tool" "$host:/tmp/vhs-display-mirror"
+mode=on; [[ "${usage_back:-false}" == "true" ]] && mode=off
+ssh -o BatchMode=yes "$host" "/tmp/vhs-display-mirror $mode"

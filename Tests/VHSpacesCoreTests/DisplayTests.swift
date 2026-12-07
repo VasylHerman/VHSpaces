@@ -164,6 +164,25 @@ struct DisplayTests {
         #expect(frame(fake, c) == right)
     }
 
+    @Test("a display that comes back shows the workspace it showed last, not an earlier one")
+    func backToLastWorkspace() {
+        let (fake, handler, _, _, c) = twoDisplays()
+        fake.userFocus(c)
+        settle(fake, handler)
+        #expect(handler.execute(.workspace(3)).ok)
+        settle(fake, handler)
+        let d = fake.openWindow(app: .textEdit, frame: Rect(x: 1700, y: 100, width: 600, height: 400))
+        settle(fake, handler)
+        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "3"])
+
+        fake.changeScreens(main: main, others: [])
+        settle(fake, handler)
+        fake.changeScreens(main: main, others: [right])
+        settle(fake, handler)
+        #expect(handler.reconciler.displays.map(\.workspace) == ["1", "3"])
+        #expect(frame(fake, d) == right)
+    }
+
     @Test("a new display gets the first empty workspace")
     func newDisplay() {
         let fake = FakeWindowSystem(screen: main)

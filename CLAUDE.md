@@ -22,8 +22,9 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
 - **No test hooks in the app.** Drive the test Mac from outside with `scripts/test-mac.sh`
   (`screencapture`, `osascript` + System Events: move/minimize/close a window by title, open the
   menu, press keys, an untrusted copy with its own bundle ID). `mise run remote:shot [--menu]`
-  copies a screenshot to `.build/shots/`. SSH has Accessibility (`sshd-session`) and Screen
-  Recording (`sshd-keygen-wrapper`) on the test Mac. `check` and `release:build` fail on hooks.
+  copies a screenshot to `.build/shots/`. `mise run remote:unplug [--back]` mirrors the other
+  displays onto the main one, which the app sees as unplugging them. SSH has Accessibility
+  (`sshd-session`) and Screen Recording (`sshd-keygen-wrapper`) on the test Mac. `check` and `release:build` fail on hooks.
 - Config: `~/.config/vhspaces/vhspaces.toml` (or `VHSPACES_CONFIG`), reloaded within a second of
   a change. `--allow`, `--dry-run`, `--gaps` and `VHSPACES_ALLOW` win over it. Remove the test
   Mac's config after testing; `vhspaces debug-state | jq .config` shows which file is in use.

@@ -512,8 +512,10 @@ public final class Reconciler {
         displays = zip(screens, assigned).compactMap { screen, name in
             name.map { Display(frame: screen, workspace: $0) }
         }
-        // The main display is always there; remember only the others.
+        // The main display is always there; remember only the others, each with the workspace it
+        // shows now, not the ones it showed before.
         for display in displays.dropFirst() {
+            homes = homes.filter { !$0.value.isClose(to: display.frame) }
             homes[display.workspace] = display.frame
         }
         if !isShown(workspace), let main = displays.first.flatMap({ workspace(named: $0.workspace) }) {

@@ -44,7 +44,8 @@ other display the next empty workspace.
   on this one, and focus goes with it.
 - **Unplugging a display** hides its workspace: its windows wait like those of any hidden
   workspace, and `workspace <1-9>` shows them on another display. **Plugging it back in**
-  brings the same workspace back to it.
+  brings the same workspace back to it, unless that workspace is now shown on another display:
+  then the display gets the first empty workspace.
 
 ## Where hidden windows go
 
