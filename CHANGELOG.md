@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.23.0] - 2026-12-07
+
+### Features
+
+- **core:** [#123](https://github.com/VasylHerman/VHSpaces/issues/123) set gaps per display
+
 ## [0.22.0] - 2026-12-07
 
 ### Features
