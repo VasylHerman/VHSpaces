@@ -71,6 +71,7 @@ struct ConfigTests {
             """)
         #expect(config.workspaces == ["1", "2", "A", "S"])
         #expect(config.startAtLogin == true)
+        #expect(config.accordionPadding == 15)
         #expect(config.gaps == Gaps(horizontal: 3, vertical: 4, left: 5, right: 7, top: 0, bottom: 6))
         let bindings = Dictionary(
             uniqueKeysWithValues: config.bindings.map { ($0.keys.description, $0.command) })
@@ -92,7 +93,6 @@ struct ConfigTests {
         #expect(
             config.ignored == [
                 "line 3: after-startup-command",
-                "line 6: accordion-padding",
                 "line 18: gaps.outer.top: only a number is supported yet",
                 "line 25: alt-minus: resize smart -50: resize: 'smart' is not a valid dimension; use width or height",
                 "line 30: alt-shift-semicolon: mode service: unknown command 'mode'; did you mean 'move'?",

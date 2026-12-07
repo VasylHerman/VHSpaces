@@ -24,6 +24,8 @@ public struct WindowRule: Hashable, Sendable {
 
 public struct Config: Hashable, Sendable {
     public var gaps = Gaps(inner: 8, outer: 8)
+    /// How far each window of an accordion is shifted, in points.
+    public var accordionPadding = Workspace.accordionStep
     public var bindings: [Keybinding] = Keybinding.defaults
     public var rules: [WindowRule] = []
     /// The workspaces that always exist, in this order.
@@ -92,6 +94,7 @@ public struct Config: Hashable, Sendable {
             case "config-version": version = try integer(entry, in: 1...2)
             case "persistent-workspaces": persistent = try workspaceNames(entry)
             case "start-at-login": config.startAtLogin = try boolean(entry)
+            case "accordion-padding": config.accordionPadding = Double(try integer(entry, in: 0...200))
             // What VHSpaces does anyway: nothing to ignore.
             case "key-mapping.preset" where entry.value == .string("qwerty"),
                 "enable-normalization-flatten-containers" where entry.value == .boolean(true),
@@ -366,6 +369,15 @@ public struct ConfigOption: Hashable, Sendable {
                     "Points between windows side by side (`inner.horizontal`) and stacked (`inner.vertical`), and at each edge of the screen (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). One number for every display.",
                 uk:
                     "Відстань у пунктах між вікнами поруч (`inner.horizontal`) і одне над одним (`inner.vertical`) та біля кожного краю екрана (`outer.left`, `outer.right`, `outer.top`, `outer.bottom`). Одне число для всіх дисплеїв."
+            )),
+        ConfigOption(
+            key: "accordion-padding", type: Localized(en: "number, 0 to 200", uk: "число від 0 до 200"),
+            defaultValue: "`30`",
+            summary: Localized(
+                en:
+                    "Points each window of an accordion is shifted from the one before, so the edges of the others show. On a small screen it is less, so every window keeps most of the space.",
+                uk:
+                    "На скільки пунктів кожне вікно акордеона зсунуте від попереднього, щоб було видно краї інших. На малому екрані менше, щоб кожне вікно мало більшу частину місця."
             )),
         ConfigOption(
             key: "[mode.main.binding]", type: Localized(en: "table", uk: "таблиця"), defaultValue: "",

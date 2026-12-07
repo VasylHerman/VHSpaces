@@ -93,6 +93,8 @@ public final class Reconciler {
     /// comes back gets its workspace back.
     private var homes: [String: Rect] = [:]
     public var gaps: Gaps
+    /// How far each window of an accordion is shifted, in points (`accordion-padding`).
+    public var accordionPadding = Workspace.accordionStep
     /// Which windows VHSpaces manages. The allowlist and per-app rules plug in here.
     public var shouldManage: (WindowInfo) -> Bool
     /// The config rule for a new window: float it, or open it on another workspace.
@@ -727,7 +729,9 @@ public final class Reconciler {
         var frames: [WindowID: Rect] = [:]
         for display in displays {
             guard let space = workspace(named: display.workspace) else { continue }
-            frames.merge(space.layout(in: display.frame, gaps: gaps)) { first, _ in first }
+            frames.merge(space.layout(in: display.frame, gaps: gaps, accordionPadding: accordionPadding)) {
+                first, _ in first
+            }
         }
         return frames
     }
