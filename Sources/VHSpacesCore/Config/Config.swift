@@ -77,6 +77,8 @@ public struct Config: Hashable, Sendable {
     public var startupCommands: [Command] = []
     /// `on-focus-changed`: commands run when another window gets focus.
     public var focusChangeCommands: [Command] = []
+    /// `on-mode-changed`: commands run when the binding mode changes.
+    public var modeChangeCommands: [Command] = []
     /// `exec-on-workspace-change`: a program and its arguments, run on every workspace change.
     public var workspaceChangeProgram: [String] = []
     /// `[gaps]` values that differ per display.
@@ -177,9 +179,10 @@ public struct Config: Hashable, Sendable {
                 "enable-normalization-opposite-orientation-for-nested-containers"
             where entry.value == .boolean(true),
                 "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false),
-                "after-login-command" where entry.value == .array([]),
-                "on-mode-changed" where entry.value == .array([]):
+                "after-login-command" where entry.value == .array([]):
                 break
+            case "on-mode-changed":
+                config.modeChangeCommands = commandList(entry, ignored: &config.ignored)
             case "after-startup-command":
                 config.startupCommands = commandList(entry, ignored: &config.ignored)
             case "on-focus-changed":
@@ -686,6 +689,15 @@ public struct ConfigOption: Hashable, Sendable {
                     "Commands run whenever another window gets focus, such as `move-mouse window-lazy-center`.",
                 uk:
                     "Команди, що виконуються щоразу, коли фокус переходить до іншого вікна, як-от `move-mouse window-lazy-center`."
+            )),
+        ConfigOption(
+            key: "on-mode-changed", type: Localized(en: "list of commands", uk: "список команд"),
+            defaultValue: "`[]`",
+            summary: Localized(
+                en:
+                    "Commands run whenever the `mode` command switches the binding mode; `exec-and-forget` gets the new mode in `VHSPACES_MODE`.",
+                uk:
+                    "Команди, що виконуються щоразу, коли команда `mode` перемикає режим клавіш; `exec-and-forget` отримує новий режим у `VHSPACES_MODE`."
             )),
         ConfigOption(
             key: "start-at-login", type: Localized(en: "true or false", uk: "true або false"),

@@ -117,7 +117,8 @@ backspace = ['close-all-windows-but-current', 'mode main']
 alt-shift-h = ['join-with left', 'mode main']        # stack below the window on the left
 ```
 
-Reloading the config goes back to `main`.
+Reloading the config goes back to `main`. `on-mode-changed` runs commands on every switch, for
+example to show the mode in a status bar (see [Running programs](#running-programs)).
 
 ## Rules for apps
 
@@ -180,10 +181,14 @@ exec-on-workspace-change = ['/bin/bash', '-c',
 
 # Whenever another window gets focus
 on-focus-changed = ['move-mouse window-lazy-center']
+
+# Whenever the `mode` command switches the binding mode
+on-mode-changed = ['exec-and-forget sketchybar --trigger mode_change MODE=$VHSPACES_MODE']
 ```
 
-- `after-startup-command` and `on-focus-changed` take [commands](../../reference/commands/);
-  `exec-and-forget <shell command>` runs a command with `/bin/bash -c` without waiting.
+- `after-startup-command`, `on-focus-changed` and `on-mode-changed` take
+  [commands](../../reference/commands/); `exec-and-forget <shell command>` runs a command with
+  `/bin/bash -c` without waiting, with the binding mode in `VHSPACES_MODE`.
 - `exec-on-workspace-change` is a program and its arguments, run directly (use `/bin/bash -c` for
   a shell). `VHSPACES_FOCUSED_WORKSPACE` and `VHSPACES_PREV_WORKSPACE` hold the workspaces; scripts
   written for another window manager need these names. A program still running after 10 seconds
