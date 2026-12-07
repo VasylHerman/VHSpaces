@@ -1,8 +1,9 @@
 import AppKit
 import VHSpacesCore
 
-/// The menu bar item: the current workspace number, and a menu to enable or disable VHSpaces,
-/// restore windows, fix the Accessibility permission and quit.
+/// The menu bar item: the workspace of every display, left to right, the current one
+/// highlighted; and a menu to enable or disable VHSpaces, restore windows, fix the Accessibility
+/// permission and quit.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
     private unowned let controller: AppController
@@ -39,9 +40,40 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 accessibilityDescription: "VHSpaces needs permission")
         } else {
             button.image = nil
-            button.title = controller.workspaceName
+            button.attributedTitle = Self.title(controller.displayStatus)
             button.appearsDisabled = !controller.isEnabled
         }
+    }
+
+    /// The workspace numbers of the displays, left to right: the current one bold, the others
+    /// dimmed. With one display, just its number.
+    static func title(_ status: [DisplayStatus]) -> NSAttributedString {
+        let size = NSFont.systemFontSize
+        let title = NSMutableAttributedString()
+        for (index, display) in status.enumerated() {
+            if index > 0 {
+                title.append(
+                    NSAttributedString(
+                        string: " ", attributes: [.font: NSFont.systemFont(ofSize: size), .kern: 3]))
+            }
+            let current = display.isCurrent || status.count == 1
+            title.append(
+                NSAttributedString(
+                    string: display.workspace,
+                    attributes: [
+                        .font: current
+                            ? NSFont.systemFont(ofSize: size, weight: .bold)
+                            : NSFont.systemFont(ofSize: size),
+                        .foregroundColor: current ? NSColor.labelColor : NSColor.tertiaryLabelColor,
+                    ]))
+        }
+        return title
+    }
+
+    /// The name macOS gives the display with this visible frame (Accessibility coordinates).
+    static func name(of frame: Rect) -> String {
+        NSScreen.screens.first { ScreenGeometry.axRect(fromAppKit: $0.visibleFrame).isClose(to: frame) }?
+            .localizedName ?? "Display"
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -52,7 +84,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             menu.addItem(action("Open Accessibility Settings…", #selector(openSettings)))
             menu.addItem(.separator())
         } else {
-            menu.addItem(disabled("Workspace \(controller.workspaceName)"))
+            let status = controller.displayStatus
+            if status.count > 1 {
+                for display in status {
+                    let current = display.isCurrent ? " (current)" : ""
+                    menu.addItem(
+                        disabled("\(Self.name(of: display.frame)): workspace \(display.workspace)\(current)"))
+                }
+            } else {
+                menu.addItem(disabled("Workspace \(controller.workspaceName)"))
+            }
             menu.addItem(.separator())
         }
         let enabled = action("Enabled", #selector(toggleEnabled))

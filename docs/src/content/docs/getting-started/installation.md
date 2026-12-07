@@ -69,7 +69,7 @@ managing windows until you turn it on again.
 ## The menu bar item
 
 VHSpaces has no Dock icon and no window. It lives in the menu bar, where it shows the number of the
-current workspace. Its menu has:
+current workspace (with several displays, the workspace of each, the current one in bold). Its menu has:
 
 - **Enabled**: turn tiling off and on. Turning it off brings every window back on screen and leaves
   the windows alone; VHSpaces keeps running.
