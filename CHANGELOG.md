@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.26.0] - 2026-12-07
+
+### Features
+
+- **cli:** [#134](https://github.com/VasylHerman/VHSpaces/issues/134) add list-workspaces, list-monitors and list-windows filters
+- **config:** [#135](https://github.com/VasylHerman/VHSpaces/issues/135) run on-mode-changed commands when the binding mode switches
+
 ## [0.25.0] - 2026-12-07
 
 ### Features
