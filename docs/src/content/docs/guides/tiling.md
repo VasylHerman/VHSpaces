@@ -71,6 +71,11 @@ side-by-side accordion, `up`/`down` in a stacked one) and brings each to the fro
 accordion's direction and keep it an accordion. `debug-state` shows an accordion with `"accordion": true`,
 and its notation with an `a` in front: `ah[1 2 3]`.
 
+A workspace starts with tiles, side by side on a display wider than tall and stacked on a taller
+one. To start every workspace as an accordion, or always in one direction, set
+`default-root-container-layout = 'accordion'` and `default-root-container-orientation` in the
+[config](../configuration/).
+
 ## Resizing
 
 `vhspaces resize width +50` makes the focused window 50 points wider; `-50` makes it narrower,

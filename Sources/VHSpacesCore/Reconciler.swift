@@ -93,6 +93,10 @@ public final class Reconciler {
     /// comes back gets its workspace back.
     private var homes: [String: Rect] = [:]
     public var gaps: Gaps
+    /// How a workspace lays out its first window: an accordion or tiles, and side by side,
+    /// stacked, or nil for side by side on a wide display and stacked on a tall one.
+    public var newWorkspaceAccordion = false
+    public var newWorkspaceOrientation: Orientation?
     /// How far each window of an accordion is shifted, in points (`accordion-padding`).
     public var accordionPadding = Workspace.accordionStep
     /// Which windows VHSpaces manages. The allowlist and per-app rules plug in here.
@@ -327,6 +331,7 @@ public final class Reconciler {
                 floatingFrames[window.id] = window.frame
             } else {
                 let last = focusMemory[space.name].flatMap { space.contains($0) ? $0 : nil }
+                prepare(space)
                 space.insert(window.id, after: anchors[space.name] ?? last ?? space.windowIDs.last)
                 anchors[space.name] = window.id
             }
@@ -497,6 +502,7 @@ public final class Reconciler {
             let anchor = focusMemory[space.name].flatMap { space.contains($0) ? $0 : nil }
             space.removeFloating(window)
             floatingFrames[window] = nil
+            prepare(space)
             space.insert(window, after: anchor ?? space.windowIDs.last)
             focusMemory[space.name] = window
         }
@@ -551,6 +557,7 @@ public final class Reconciler {
             return result
         }
         source.remove(window)
+        prepare(target)
         target.insert(
             window,
             after: focusMemory[target.name].flatMap { target.contains($0) ? $0 : nil }
@@ -682,6 +689,16 @@ public final class Reconciler {
     public func focusMonitor(_ index: Int) -> ReconcileResult {
         guard !isPaused, displays.indices.contains(index) else { return ReconcileResult() }
         return show(displays[index].workspace)
+    }
+
+    /// An empty workspace about to get its first tiled window starts with the configured layout.
+    private func prepare(_ space: Workspace) {
+        guard space.isEmpty else { return }
+        let frame = display(of: space)?.frame ?? displays.first?.frame
+        let wide = frame.map { $0.width >= $0.height } ?? true
+        space.startEmpty(
+            orientation: newWorkspaceOrientation ?? (wide ? .horizontal : .vertical),
+            accordion: newWorkspaceAccordion)
     }
 
     /// The workspace for a display that gave its own away: the first one with no windows that
