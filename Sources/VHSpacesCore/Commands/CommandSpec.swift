@@ -89,21 +89,27 @@ public struct CommandSpec: Hashable, Sendable {
         CommandSpec(
             name: "focus", arguments: [.direction],
             summary: Localized(
-                en: "Focus the nearest window in that direction. At the edge of the screen it does nothing.",
-                uk: "Переводить фокус на найближче вікно в цьому напрямку. На краю екрана нічого не робить.")),
+                en:
+                    "Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing.",
+                uk:
+                    "Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї. За останнім дисплеєм нічого не робить."
+            )),
         CommandSpec(
             name: "move", arguments: [.direction],
             summary: Localized(
                 en:
-                    "Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container.",
+                    "Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. At the edge of a display it goes to the next display, and focus goes with it.",
                 uk:
-                    "Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім вікном, переносить у сусідній контейнер або виносить зі свого контейнера."
+                    "Переміщує вікно у фокусі в цьому напрямку: міняє його місцями із сусіднім вікном, переносить у сусідній контейнер або виносить зі свого контейнера. На краю дисплея переносить його на сусідній дисплей разом із фокусом."
             )),
         CommandSpec(
             name: "workspace", arguments: [.workspace],
             summary: Localized(
-                en: "Switch to that workspace.",
-                uk: "Перемикає на цей робочий простір.")),
+                en:
+                    "Switch to that workspace: focus its display if it is shown, or show it on the focused display.",
+                uk:
+                    "Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі."
+            )),
         CommandSpec(
             name: "move-node-to-workspace", arguments: [.workspace],
             summary: Localized(

@@ -11,9 +11,9 @@ These are the default keys. VHSpaces listens to them in every app while it manag
 
 | Keys | Command | What it does |
 | --- | --- | --- |
-| `alt-h` `alt-j` `alt-k` `alt-l` | `focus <left\|right\|up\|down>` | Focus the nearest window in that direction. At the edge of the screen it does nothing. |
-| `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. |
-| `alt-1` … `alt-9` | `workspace <1-9>` | Switch to that workspace. |
+| `alt-h` `alt-j` `alt-k` `alt-l` | `focus <left\|right\|up\|down>` | Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. |
+| `alt-shift-h` `alt-shift-j` `alt-shift-k` `alt-shift-l` | `move <left\|right\|up\|down>` | Move the focused window in that direction: swap it with the window next to it, move it into the container next to it, or move it out of its own container. At the edge of a display it goes to the next display, and focus goes with it. |
+| `alt-1` … `alt-9` | `workspace <1-9>` | Switch to that workspace: focus its display if it is shown, or show it on the focused display. |
 | `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <1-9>` | Send the focused window to that workspace. |
 | `alt-slash` | `layout toggle` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again. |
 | `alt-w` | `layout accordion` | Arrange the focused window and its siblings side by side (`h`), stacked (`v`), or switch between the two (`toggle`). `accordion` puts them on top of each other, each shifted a little so the edges of the others show; `tiles` lays them out again. |
