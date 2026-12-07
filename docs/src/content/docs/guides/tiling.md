@@ -114,6 +114,17 @@ window.
   their app's [workspace](../workspaces/).
 - `vhspaces debug-state` and `list-windows` show `floating: true`.
 
+## Fullscreen
+
+`vhspaces fullscreen` makes the focused tiled window fill its display, inside the outer gaps; run
+it again, or `fullscreen off`, to put it back. With `--no-outer-gaps` it covers the whole display.
+The other windows keep their places behind it, and only one window per workspace is fullscreen:
+making another one fullscreen puts the first back. `fullscreen on` and `fullscreen off` set it
+rather than toggle, which suits a key in the config.
+
+`vhspaces macos-native-fullscreen` is the green button instead: the window moves to its own
+macOS Space and leaves the layout until it comes back (`on` and `off` work here too).
+
 ## Keys
 
 While VHSpaces manages windows, these keys work in every app (`alt` is the Option key):

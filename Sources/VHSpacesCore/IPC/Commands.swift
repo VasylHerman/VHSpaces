@@ -291,6 +291,36 @@ public final class CommandHandler {
                     reconciler.reconcile()
                 }
                 return .success()
+            case .fullscreen(let state, let noOuterGaps):
+                switch windowForCommand(allowFloating: false) {
+                case .success(let window):
+                    let on = state ?? (reconciler.fullscreen[window] == nil)
+                    let now = reconciler.setFullscreen(window, on, noOuterGaps: noOuterGaps)
+                    return .success(.string(now ? "fullscreen" : "tiled"))
+                case .failure(let failure):
+                    return .failure(failure.message)
+                }
+            case .nativeFullscreen(let state):
+                let system = reconciler.system
+                let window: WindowID
+                // A window in macOS fullscreen is out of the layout, but it can still be taken out.
+                if !reconciler.isPaused, let focused = system.focusedWindowID(),
+                    system.windows().contains(where: { $0.id == focused && $0.isFullscreen })
+                {
+                    window = focused
+                } else {
+                    switch windowForCommand(allowFloating: true) {
+                    case .success(let found): window = found
+                    case .failure(let failure): return .failure(failure.message)
+                    }
+                }
+                let on = state ?? !(system.windows().first { $0.id == window }?.isFullscreen ?? false)
+                do {
+                    try system.setNativeFullscreen(window, on)
+                } catch {
+                    return .failure("could not change fullscreen of window \(window): \(error)")
+                }
+                return .success(.string(on ? "fullscreen" : "windowed"))
             case .close(let quitIfLast):
                 let window: WindowID
                 switch windowForCommand(allowFloating: true) {

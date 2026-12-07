@@ -131,4 +131,64 @@ struct WindowCommandTests {
         settle(fake, handler)
         #expect(fake.focusedWindowID() == windows[2])
     }
+
+    @Test("fullscreen fills the display over the gaps, the others keep their places, off puts it back")
+    func fullscreen() throws {
+        let (fake, handler, windows) = setUp()
+        let reconciler = handler.reconciler
+        reconciler.gaps = Gaps(inner: 10, outer: 20)
+        reconciler.reconcile()
+        settle(fake, handler)
+        let frame = { (window: WindowID) in fake.windows().first { $0.id == window }?.frame ?? .zero }
+        let tiled = windows.map(frame)
+        fake.userFocus(windows[1])
+        settle(fake, handler)
+        #expect(handler.execute(try Command.parse("fullscreen")).ok)
+        settle(fake, handler)
+        let inside = Rect(x: 20, y: 45, width: 1160, height: 760)
+        #expect(frame(windows[1]).isClose(to: inside))
+        #expect(frame(windows[0]).isClose(to: tiled[0]) && frame(windows[2]).isClose(to: tiled[2]))
+        #expect(fake.focusedWindowID() == windows[1])
+        #expect(handler.execute(try Command.parse("fullscreen on --no-outer-gaps")).ok)
+        settle(fake, handler)
+        #expect(frame(windows[1]).isClose(to: main))
+        fake.userFocus(windows[2])
+        settle(fake, handler)
+        #expect(handler.execute(try Command.parse("fullscreen on")).ok)
+        settle(fake, handler)
+        #expect(reconciler.fullscreen.keys.sorted() == [windows[2]], "one per workspace")
+        #expect(frame(windows[1]).isClose(to: tiled[1]))
+        #expect(handler.execute(try Command.parse("fullscreen")).ok, "toggles off")
+        settle(fake, handler)
+        #expect(reconciler.fullscreen.isEmpty)
+        #expect(windows.map(frame).elementsEqual(tiled) { $0.isClose(to: $1) })
+        #expect(throws: CommandError.self) { try Command.parse("fullscreen on off") }
+    }
+
+    @Test("a fullscreen window that closes is forgotten")
+    func fullscreenClosed() throws {
+        let (fake, handler, windows) = setUp()
+        fake.userFocus(windows[0])
+        settle(fake, handler)
+        #expect(handler.execute(try Command.parse("fullscreen")).ok)
+        fake.closeWindow(windows[0])
+        settle(fake, handler)
+        #expect(handler.reconciler.fullscreen.isEmpty)
+    }
+
+    @Test("macos-native-fullscreen toggles the window, which leaves the layout and comes back")
+    func nativeFullscreen() throws {
+        let (fake, handler, windows) = setUp()
+        let reconciler = handler.reconciler
+        fake.userFocus(windows[0])
+        settle(fake, handler)
+        #expect(handler.execute(try Command.parse("macos-native-fullscreen")).ok)
+        settle(fake, handler)
+        #expect(fake.windows().first { $0.id == windows[0] }?.isFullscreen == true)
+        #expect(!reconciler.workspace.contains(windows[0]))
+        #expect(handler.execute(try Command.parse("macos-native-fullscreen")).ok, "toggles off")
+        settle(fake, handler)
+        #expect(fake.windows().first { $0.id == windows[0] }?.isFullscreen == false)
+        #expect(reconciler.workspace.contains(windows[0]))
+    }
 }

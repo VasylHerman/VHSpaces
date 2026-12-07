@@ -76,6 +76,8 @@ public struct ArgumentSpec: Hashable, Sendable {
         return value
     }
 
+    /// Only for the error message: `on` and `off` are written as flags, both optional.
+    static let onOff = ArgumentSpec(name: "state", values: ["on", "off"])
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(name: "workspace", values: [], isWorkspaceName: true)
     static let shellCommand = ArgumentSpec(name: "shell command", values: [], isVariadic: true, isText: true)
@@ -285,6 +287,22 @@ public struct CommandSpec: Hashable, Sendable {
             summary: Localized(
                 en: "Focus the window that had focus before this one, also on another workspace.",
                 uk: "Переводить фокус на вікно, яке мало його перед цим, навіть в іншому просторі."
+            )),
+        CommandSpec(
+            name: "fullscreen", arguments: [], flags: ["on", "off", "--no-outer-gaps"],
+            summary: Localized(
+                en:
+                    "Make the focused window fill its display, over the gaps, or put it back in the layout; without `on` or `off` it toggles. With `--no-outer-gaps` it covers the outer gaps too. The other windows keep their places behind it.",
+                uk:
+                    "Розгортає вікно у фокусі на весь дисплей, поверх проміжків, або повертає його в розкладку; без `on` чи `off` перемикає. З `--no-outer-gaps` воно закриває й зовнішні проміжки. Інші вікна лишаються на своїх місцях за ним."
+            )),
+        CommandSpec(
+            name: "macos-native-fullscreen", arguments: [], flags: ["on", "off"],
+            summary: Localized(
+                en:
+                    "Put the focused window into macOS fullscreen in its own Space, like the green button, or take it out; without `on` or `off` it toggles. VHSpaces leaves such windows alone.",
+                uk:
+                    "Вмикає для вікна у фокусі повноекранний режим macOS в окремому просторі, як зелена кнопка, або вимикає його; без `on` чи `off` перемикає. VHSpaces не чіпає такі вікна."
             )),
         CommandSpec(
             name: "exec-and-forget", arguments: [.shellCommand],

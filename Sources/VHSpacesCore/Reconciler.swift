@@ -408,6 +408,7 @@ public final class Reconciler {
                 space.remove(id)
                 known[id] = nil
                 minimumSizes[id] = nil
+                fullscreen[id] = nil
                 accepted[id] = nil
                 result.removed.append(id)
                 rescueIfParked(existing[id], screens: screens, into: &result)
@@ -417,6 +418,7 @@ public final class Reconciler {
                 space.removeFloating(id)
                 known[id] = nil
                 minimumSizes[id] = nil
+                fullscreen[id] = nil
                 floatingFrames[id] = nil
                 result.removed.append(id)
                 rescueIfParked(existing[id], screens: screens, into: &result)
@@ -965,15 +967,36 @@ public final class Reconciler {
         var frames: [WindowID: Rect] = [:]
         for (index, display) in displays.enumerated() {
             guard let space = workspace(named: display.workspace) else { continue }
-            frames.merge(
-                space.layout(
-                    in: display.frame, gaps: gaps(onDisplay: index), accordionPadding: accordionPadding,
-                    minimums: minimumSizes)
-            ) {
-                first, _ in first
+            let gaps = gaps(onDisplay: index)
+            var layout = space.layout(
+                in: display.frame, gaps: gaps, accordionPadding: accordionPadding, minimums: minimumSizes)
+            // A fullscreen window covers the display; the others keep their places behind it.
+            for (id, noOuterGaps) in fullscreen where layout[id] != nil {
+                layout[id] = noOuterGaps ? display.frame : gaps.content(of: display.frame).rounded
             }
+            frames.merge(layout) { first, _ in first }
         }
         return frames
+    }
+
+    /// Tiled windows made fullscreen with `fullscreen`, each with whether it covers the outer gaps
+    /// too. At most one per workspace.
+    public private(set) var fullscreen: [WindowID: Bool] = [:]
+
+    /// `fullscreen`: make the window fill its display, or put it back in the layout. Returns
+    /// whether it is fullscreen now.
+    @discardableResult
+    public func setFullscreen(_ window: WindowID, _ on: Bool, noOuterGaps: Bool = false) -> Bool {
+        guard !isPaused, let space = workspaceOf(window), space.contains(window) else { return false }
+        if on {
+            for other in space.windowIDs where other != window { fullscreen[other] = nil }
+            fullscreen[window] = noOuterGaps
+        } else {
+            fullscreen[window] = nil
+        }
+        reconcile()
+        if on, !dryRun { try? system.focus(window) }  // on top of the others
+        return on
     }
 
     /// Put the hidden `space` on the display it was last shown on, or on the main display if it
