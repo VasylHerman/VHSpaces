@@ -2,6 +2,14 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.25.0] - 2026-12-07
+
+### Features
+
+- **core:** [#133](https://github.com/VasylHerman/VHSpaces/issues/133) add swap, close, focus-back-and-forth and workspace steps
+- **core:** [#133](https://github.com/VasylHerman/VHSpaces/issues/133) add fullscreen and macos-native-fullscreen
+- **core:** [#133](https://github.com/VasylHerman/VHSpaces/issues/133) add focus --boundaries and --boundaries-action
+
 ## [0.24.0] - 2026-12-07
 
 ### Features
