@@ -183,9 +183,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "resize", arguments: [.dimension, .amount],
             summary: Localized(
                 en:
-                    "Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead.",
+                    "Make the focused window wider or taller (`+N`), or narrower or shorter (`-N`), by N points. `smart` resizes along its container's direction (width among windows side by side, height among stacked ones), `smart-opposite` across it. The space comes from the windows next to it. When the window fills that dimension, its container is resized instead.",
                 uk:
-                    "Робить вікно у фокусі ширшим чи вищим (`+N`) або вужчим чи нижчим (`-N`) на N точок. Місце береться в сусідніх вікон. Якщо вікно вже займає всю ширину чи висоту, змінюється розмір його контейнера."
+                    "Робить вікно у фокусі ширшим чи вищим (`+N`) або вужчим чи нижчим (`-N`) на N точок. `smart` змінює розмір уздовж напрямку його контейнера (ширину серед вікон поруч, висоту серед вікон одне над одним), `smart-opposite` — упоперек. Місце береться в сусідніх вікон. Якщо вікно вже займає всю ширину чи висоту, змінюється розмір його контейнера."
             )),
         CommandSpec(
             name: "balance", arguments: [],

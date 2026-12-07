@@ -87,12 +87,18 @@ struct CommandTests {
                 "layout stacked",
                 "layout: 'stacked' is not a valid layout; use h, v, horizontal, vertical, toggle, accordion or tiles"
             ),
-            ("resize depth +5", "resize: 'depth' is not a valid dimension; use width or height"),
+            (
+                "resize depth +5",
+                "resize: 'depth' is not a valid dimension; use width, height, smart or smart-opposite"
+            ),
             (
                 "resize width 0",
                 "resize: '0' is not a valid amount; use a number of points such as +50 or -50"
             ),
-            ("resize width", "resize takes 2 arguments, got 1; usage: resize <width|height> <+N|-N>"),
+            (
+                "resize width",
+                "resize takes 2 arguments, got 1; usage: resize <width|height|smart|smart-opposite> <+N|-N>"
+            ),
         ])
     func errors(line: String, message: String) {
         #expect(throws: (any Error).self) { try Command.parse(line) }
