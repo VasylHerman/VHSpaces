@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.9.1] - 2026-12-07
+
+### Fixes
+
+- **app:** [#68](https://github.com/VasylHerman/VHSpaces/issues/68) keep the menu bar workspace number current
+
 ## [0.9.0] - 2026-12-07
 
 ### Features
