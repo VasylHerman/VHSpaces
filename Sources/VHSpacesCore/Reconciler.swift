@@ -80,7 +80,10 @@ public final class Reconciler {
     public private(set) var fixed: [String] = Command.defaultWorkspaces.map(\.raw)
     /// The current workspace: the one on the display with focus. Commands act on it.
     public private(set) var workspace: Workspace {
-        didSet { statusMayHaveChanged() }
+        didSet {
+            if oldValue !== workspace { previousWorkspace = oldValue.name }
+            statusMayHaveChanged()
+        }
     }
     /// Every display and the workspace on it, main display first, as of the last reconcile.
     public private(set) var displays: [Display] = [] {
@@ -657,6 +660,17 @@ public final class Reconciler {
         relocate(space, from: displays[there].frame, to: displays[here].frame)
         displays = next
         return switchTo(space, keepFocus: false)
+    }
+
+    /// The workspace that was current before this one, for `workspace-back-and-forth`.
+    public private(set) var previousWorkspace: String?
+
+    /// Switch to the workspace that was current before this one, like `show`: focus its display if
+    /// it is shown, else show it here. One that went away in the meantime comes back empty.
+    @discardableResult
+    public func backAndForth() -> ReconcileResult {
+        guard let previous = previousWorkspace else { return ReconcileResult() }
+        return show(previous)
     }
 
     /// Make the workspace on display `index` the current one, also when it has no windows.

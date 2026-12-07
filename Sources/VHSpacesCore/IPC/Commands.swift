@@ -123,6 +123,10 @@ public final class CommandHandler {
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.show(number.raw)
                 return .success()
+            case .workspaceBackAndForth:
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                reconciler.backAndForth()
+                return .success()
             case .summonWorkspace(let number):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.summon(number.raw)

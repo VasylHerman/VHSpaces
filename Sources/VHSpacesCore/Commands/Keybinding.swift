@@ -121,7 +121,10 @@ public struct Keybinding: Hashable, Sendable {
             + vim.map {
                 Keybinding(KeyCombo([.alt, .ctrl, .shift], $0.0), .moveWorkspaceToDisplay(.direction($0.1)))
             }
-            + [Keybinding(KeyCombo([.alt, .shift], "tab"), .moveWorkspaceToDisplay(.next))]
+            + [
+                Keybinding(KeyCombo([.alt], "tab"), .workspaceBackAndForth),
+                Keybinding(KeyCombo([.alt, .shift], "tab"), .moveWorkspaceToDisplay(.next)),
+            ]
             + Command.defaultWorkspaces.map {
                 Keybinding(KeyCombo([.alt, .ctrl], $0.raw), .summonWorkspace($0))
             }

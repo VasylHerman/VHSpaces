@@ -94,6 +94,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case focus(Direction)
     case move(Direction)
     case workspace(WorkspaceName)
+    case workspaceBackAndForth
     case moveNodeToWorkspace(WorkspaceName)
     case moveWorkspaceToDisplay(DisplayTarget)
     case summonWorkspace(WorkspaceName)
@@ -119,6 +120,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .focus: "focus"
         case .move: "move"
         case .workspace: "workspace"
+        case .workspaceBackAndForth: "workspace-back-and-forth"
         case .moveNodeToWorkspace: "move-node-to-workspace"
         case .moveWorkspaceToDisplay: "move-workspace-to-display"
         case .summonWorkspace: "summon-workspace"
@@ -190,6 +192,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "focus": return .focus(try value(0, direction))
         case "move": return .move(try value(0, direction))
         case "workspace": return .workspace(try value(0, workspace))
+        case "workspace-back-and-forth": return .workspaceBackAndForth
         case "move-node-to-workspace": return .moveNodeToWorkspace(try value(0, workspace))
         case "move-workspace-to-display": return .moveWorkspaceToDisplay(try value(0, DisplayTarget.init))
         case "summon-workspace": return .summonWorkspace(try value(0, workspace))

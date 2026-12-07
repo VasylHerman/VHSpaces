@@ -14,6 +14,7 @@ animation and takes a fraction of a second.
 | --- | --- | --- |
 | `alt-1` … `alt-9` | `workspace <name>` | show that workspace |
 | `alt-shift-1` … `alt-shift-9` | `move-node-to-workspace <name>` | send the focused window there |
+| `alt-tab` | `workspace-back-and-forth` | back to the workspace you came from; again to return |
 
 - **Switching** lays out the windows of the new workspace and focuses the window that had focus
   there last. Switching to the current workspace does nothing.

@@ -127,6 +127,14 @@ public struct CommandSpec: Hashable, Sendable {
                     "Перемикає на цей робочий простір: фокусує його дисплей, якщо простір уже показано, або показує його на дисплеї у фокусі. Назва на зразок `1` чи `S`; нова назва створює простір."
             )),
         CommandSpec(
+            name: "workspace-back-and-forth", arguments: [],
+            summary: Localized(
+                en:
+                    "Switch to the workspace that was current before this one; again to come back. On another display, focus goes there.",
+                uk:
+                    "Перемикає на робочий простір, який був поточним перед цим; ще раз — щоб повернутися. Якщо він на іншому дисплеї, фокус переходить туди."
+            )),
+        CommandSpec(
             name: "move-node-to-workspace", arguments: [.workspace],
             summary: Localized(
                 en: "Send the focused window to that workspace.",

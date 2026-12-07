@@ -16,7 +16,7 @@ let everyCommand: [Command] =
     + [
         .layout([.set(.horizontal)]), .layout([.set(.vertical)]), .layout([.toggle]), .layout([.accordion]),
         .layout([.tiles]), .layout([.tiles, .set(.horizontal), .set(.vertical)]),
-        .workspace("S"), .moveNodeToWorkspace("mail-2"), .summonWorkspace("Пошта"),
+        .workspace("S"), .workspaceBackAndForth, .moveNodeToWorkspace("mail-2"), .summonWorkspace("Пошта"),
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .reloadConfig, .enable, .disable, .restoreWindows, .debugState, .listWindows, .ping,
     ]
