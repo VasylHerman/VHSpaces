@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.18.0] - 2026-12-07
+
+### Features
+
+- **core:** [#96](https://github.com/VasylHerman/VHSpaces/issues/96) add run-callback on-window-detected
+
 ## [0.17.0] - 2026-12-07
 
 ### Features
