@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.20.2] - 2026-12-07
+
+### Fixes
+
+- **app:** [#116](https://github.com/VasylHerman/VHSpaces/issues/116) show workspace names in a monospaced font in the menu bar
+
 ## [0.20.1] - 2026-12-07
 
 ### Fixes
