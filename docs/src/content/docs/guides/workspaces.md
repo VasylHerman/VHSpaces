@@ -64,6 +64,12 @@ Each display shows its own workspace, and the one with focus is the **current** 
 commands and keys act on it. When VHSpaces starts, the main display shows workspace 1 and every
 other display the next empty workspace.
 
+A click anywhere on a display, on a window or on its desktop, makes its workspace the current one.
+When you move the last window of the current workspace to another display, the window keeps
+focus, so that display's workspace becomes the current one, and moving the window back works
+right away. Whenever no window of the current workspace has focus, window commands act on the
+window that has focus on another display.
+
 The menu bar shows the workspace of every display, left to right as the displays are arranged,
 the current one in bold: `1 │ 2` with **2** bold means two displays, and the right one has focus.
 With one display it shows just its workspace. The menu names each display and its workspace.

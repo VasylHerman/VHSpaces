@@ -529,7 +529,11 @@ public final class Reconciler {
                 ?? target.windowIDs.last)
         focusMemory[target.name] = window
         if focusMemory[source.name] == window { focusMemory[source.name] = neighbour }
-        if follow, isShown(target) {
+        // The last window of the current workspace went to another display: macOS keeps it
+        // focused, so its workspace becomes the current one, as if `follow` was given.
+        let keepsFocus =
+            source === workspace && source.hasNoWindows && system.focusedWindowID() == window
+        if follow || keepsFocus, isShown(target) {
             workspace = target
             lastSeenFocus = window
             var result = reconcile()
@@ -543,6 +547,35 @@ public final class Reconciler {
             try? system.focus(neighbour)
         }
         return result
+    }
+
+    /// macOS focuses a window on another display while no window of the current workspace has
+    /// focus (none was focused there, or its last one moved away): that window's workspace
+    /// becomes the current one. Returns the window, nil when this does not apply.
+    @discardableResult
+    public func followSystemFocus() -> WindowID? {
+        guard !isPaused, lastFocused == nil, let focused = system.focusedWindowID(),
+            !workspace.holds(focused), let space = workspaceOf(focused), isShown(space)
+        else { return nil }
+        workspace = space
+        if space.contains(focused) { focusMemory[space.name] = focused }
+        lastSeenFocus = focused
+        return focused
+    }
+
+    /// The user clicked at `point` (a mouse button went up there): the workspace of that display
+    /// becomes the current one, also for a click on its desktop or on a window that already has
+    /// focus, which macOS reports no event for. Focus itself is left to macOS.
+    public func click(at point: Point) {
+        guard !isPaused, let display = displays.first(where: { $0.frame.contains(point) }),
+            display.workspace != workspace.name, let space = workspace(named: display.workspace)
+        else { return }
+        let focused = system.focusedWindowID()
+        // A window of the current workspace that reaches onto the other display (floating).
+        if let focused, workspace.holds(focused), known[focused]?.frame.contains(point) == true { return }
+        workspace = space
+        if let focused, space.contains(focused) { focusMemory[space.name] = focused }
+        lastSeenFocus = focused
     }
 
     // MARK: - Workspaces and displays
