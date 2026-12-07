@@ -2,6 +2,23 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.9.0] - 2026-12-07
+
+### Features
+
+- **app:** [#18](https://github.com/VasylHerman/VHSpaces/issues/18) add launch at login to the menu
+- **core:** [#17](https://github.com/VasylHerman/VHSpaces/issues/17) add resize and balance with weighted splits
+- **core:** [#16](https://github.com/VasylHerman/VHSpaces/issues/16) show a workspace on every display
+- **core:** [#17](https://github.com/VasylHerman/VHSpaces/issues/17) add the accordion layout
+
+### Fixes
+
+- **docs:** [#22](https://github.com/VasylHerman/VHSpaces/issues/22) explain updating and uninstalling step by step
+- **docs:** [#22](https://github.com/VasylHerman/VHSpaces/issues/22) build the docs without warnings and check translations
+- **core:** [#16](https://github.com/VasylHerman/VHSpaces/issues/16) park hidden windows away from other displays
+- **core:** [#16](https://github.com/VasylHerman/VHSpaces/issues/16) bring back the workspace a display showed last
+- **test:** [#16](https://github.com/VasylHerman/VHSpaces/issues/16) add remote:unplug to simulate unplugging displays
+
 ## [0.8.0] - 2026-12-06
 
 ### Features
