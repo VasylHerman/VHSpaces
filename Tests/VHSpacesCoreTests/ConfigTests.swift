@@ -5,84 +5,126 @@ import VHSpacesTestSupport
 
 @Suite("Config")
 struct ConfigTests {
-    @Test("an empty file is the defaults")
-    func empty() throws {
-        #expect(try Config.parse("") == Config.defaults)
-        #expect(try Config.parse("# nothing\n") == Config.defaults)
+    @Test("without a file: the defaults; a file replaces them")
+    func defaults() throws {
         #expect(Config.defaults.gaps == Gaps(inner: 8, outer: 8))
         #expect(Config.defaults.bindings == Keybinding.defaults)
+        #expect(Config.defaults.workspaces == (1...9).map(String.init))
+        let empty = try Config.parse("# nothing\n")
+        #expect(empty.bindings.isEmpty)
+        #expect(empty.workspaces.isEmpty)
+        #expect(empty.gaps == Gaps.none)
+        #expect(empty.ignored.isEmpty)
     }
 
-    @Test("every setting")
-    func settings() throws {
+    @Test("a config in the common format, as people use it every day")
+    func everyday() throws {
         let config = try Config.parse(
             """
-            allow = ["com.apple.TextEdit"]
-            dry-run = true
+            # Comments everywhere
+            config-version = 2
+            after-startup-command = ['exec-and-forget open -a Mail']
+            start-at-login = true
+            enable-normalization-flatten-containers = true
+            accordion-padding = 15
+            persistent-workspaces = ["1", "2", "A",
+                                     "S"]
+
+            [key-mapping]
+                preset = 'qwerty'
 
             [gaps]
-            inner = 0
-            outer = 20
+                inner.horizontal = 3
+                inner.vertical =   4
+                outer.left =       5
+                outer.bottom =     6
+                outer.top =        [{ monitor.main = 16 }, 24]
+                outer.right =      7
 
-            [bindings]
-            alt-enter = "layout toggle"
-            alt-slash = ""
-            alt-h = "focus right"
+            [mode.main.binding]
+                alt-slash = 'layout tiles horizontal vertical'
+                alt-h = 'focus left'
+                alt-shift-h = "move left"
+                alt-minus = 'resize smart -50'
+                alt-1 = 'workspace 1'
+                alt-shift-s = 'move-node-to-workspace S'
+                alt-tab = 'workspace-back-and-forth'
+                alt-shift-tab = 'move-workspace-to-monitor --wrap-around next'
+                alt-shift-semicolon = 'mode service'
+                alt-r = ['reload-config', 'balance']
 
-            [[rule]]
-            app = "com.apple.Music"
-            workspace = 9
+            [mode.service.binding]
+                esc = ['reload-config', 'mode main']
+                r = ['flatten-workspace-tree', 'mode main']
 
-            [[rule]]
-            app = "com.apple.systempreferences"
-            float = true
+            [[on-window-detected]]
+            if.app-id = 'com.googlecode.iterm2'
+            run = "move-node-to-workspace I"
+
+            [[on-window-detected]]
+            if.app-id = 'com.apple.systempreferences'
+            run = ['layout floating']
+
+            [[on-window-detected]]
+            if.app-name-regex-substring = 'chat'
+            run = 'move-node-to-workspace C'
             """)
-        #expect(config.allow == ["com.apple.TextEdit"])
-        #expect(config.dryRun)
-        #expect(config.gaps == Gaps(inner: 0, outer: 20))
+        #expect(config.workspaces == ["1", "2", "A", "S"])
+        #expect(config.startAtLogin == true)
+        #expect(config.gaps == Gaps(horizontal: 3, vertical: 4, left: 5, right: 7, top: 0, bottom: 6))
         let bindings = Dictionary(
             uniqueKeysWithValues: config.bindings.map { ($0.keys.description, $0.command) })
-        #expect(bindings["alt-enter"] == .layout([.toggle]))
-        #expect(bindings["alt-slash"] == nil, "turned off")
-        #expect(bindings["alt-h"] == .focus(.right))
-        #expect(bindings["alt-l"] == .focus(.right), "the other defaults stay")
-        #expect(config.bindings.count == Keybinding.defaults.count)
+        #expect(bindings["alt-slash"] == .layout([.tiles, .set(.horizontal), .set(.vertical)]))
+        #expect(bindings["alt-h"] == .focus(.left))
+        #expect(bindings["alt-shift-h"] == .move(.left))
+        #expect(bindings["alt-1"] == .workspace(1))
+        #expect(bindings["alt-shift-s"] == .moveNodeToWorkspace("S"))
+        #expect(bindings["alt-tab"] == .workspaceBackAndForth)
+        #expect(bindings["alt-shift-tab"] == .moveWorkspaceToMonitor(.next, wrapAround: true))
+        #expect(config.bindings.count == 7, "only these keys; the defaults are gone")
         #expect(
             config.rules == [
-                WindowRule(app: "com.apple.Music", workspace: "9"),
+                WindowRule(app: "com.googlecode.iterm2", workspace: "I"),
                 WindowRule(app: "com.apple.systempreferences", float: true),
             ])
-        let music = WindowInfo(
-            id: WindowID(1), app: AppInfo(pid: 1, bundleID: "com.apple.Music", name: "Music"), title: "",
-            frame: .zero)
-        #expect(config.rule(for: music)?.workspace == "9")
+        // Read and left alone, each with its line; never an error. Settings that match what
+        // VHSpaces does anyway (normalization on) are not listed.
+        #expect(
+            config.ignored == [
+                "line 3: after-startup-command",
+                "line 6: accordion-padding",
+                "line 18: gaps.outer.top: only a number is supported yet",
+                "line 25: alt-minus: resize smart -50: resize: 'smart' is not a valid dimension; use width or height",
+                "line 30: alt-shift-semicolon: mode service: unknown command 'mode'; did you mean 'move'?",
+                "line 31: alt-r: several commands on one key are not supported yet",
+                "line 34: [mode.service.binding]: binding modes are not supported yet",
+                "line 45: [[on-window-detected]]: if.app-name-regex-substring, so the whole rule",
+            ])
+    }
+
+    @Test("config-version 1: the workspaces the keys name always exist")
+    func versionOne() throws {
+        let config = try Config.parse(
+            """
+            [mode.main.binding]
+            alt-s = 'workspace S'
+            alt-shift-s = 'move-node-to-workspace s'
+            alt-1 = 'workspace 1'
+            """)
+        #expect(config.workspaces == ["S", "1"])
+        let two = try Config.parse("config-version = 2\n[mode.main.binding]\nalt-s = 'workspace S'")
+        #expect(two.workspaces.isEmpty)
     }
 
     @Test(
-        "mistakes are explained with the line",
+        "real mistakes are explained with the line",
         arguments: [
-            ("gapz.inner = 1", 1, "unknown setting `gapz.inner`; did you mean `gaps.inner`?"),
-            ("[gaps]\ninner = \"8\"", 2, "`gaps.inner` must be a number from 0 to 200, not a string"),
-            ("[gaps]\nouter = 500", 2, "must be from 0 to 200, not 500"),
-            ("dry-run = 1", 1, "`dry-run` must be true or false"),
-            ("allow = \"com.apple.TextEdit\"", 1, "`allow` must be a list of text"),
-            ("[bindings]\nalt-q = \"focsu left\"", 2, "alt-q: unknown command 'focsu'"),
-            ("[bindings]\nhyper-h = \"focus left\"", 2, "unknown modifier 'hyper'"),
-            ("[bindings]\nctrl-alt-cmd-escape = \"focus left\"", 2, "panic key"),
-            (
-                "[bindings]\nalt-shift-h = \"\"\nshift-alt-h = \"move left\"", 3,
-                "bound twice (first on line 2)"
-            ),
-            ("[bindings]\nalt-h = 1", 2, "must be text in quotes"),
-            ("[[rule]]\nfloat = true", 1, "[[rule]] needs `app`"),
-            ("[[rule]]\napp = \"a\"\nworkspace = \"a b\"", 3, "\"a b\" is not a workspace name"),
-            ("[[rule]]\napp = \"a\"\nworkspace = true", 3, "must be a workspace name"),
-            ("workspaces = [\"1\", \"S\", \"s\"]", 1, "lists \"S\" twice (names ignore case)"),
-            ("workspaces = []", 1, "must be a list of workspace names"),
-            ("[[rule]]\napp = \"a\"\nfloating = true", 3, "did you mean `float`?"),
-            ("[[rules]]\napp = \"a\"", 1, "did you mean `[[rule]]`?"),
-            ("[keys]\n", 1, "unknown setting `[keys]`"),
-            ("gaps = 8", 1, "`gaps` is a table"),
+            ("[gaps]\nouter.left = 500", 2, "must be from 0 to 200, not 500"),
+            ("config-version = 3", 1, "must be from 1 to 2"),
+            ("start-at-login = 1", 1, "`start-at-login` must be true or false"),
+            ("persistent-workspaces = [\"1\", \"S\", \"s\"]", 1, "lists \"S\" twice (names ignore case)"),
+            ("persistent-workspaces = [\"a b\"]", 1, "\"a b\" is not a workspace name"),
+            ("[[on-window-detected]]\nif.app-id = 1", 2, "must be text in quotes"),
             ("a = 1 2", 1, "unexpected"),
         ])
     func errors(text: String, line: Int, message: String) {
@@ -94,12 +136,31 @@ struct ConfigTests {
         }
     }
 
+    @Test("keys that cannot work are listed, not errors")
+    func skippedKeys() throws {
+        let config = try Config.parse(
+            """
+            [mode.main.binding]
+            ctrl-alt-cmd-esc = 'focus left'
+            hyper-h = 'focus left'
+            alt-q = 'focsu left'
+            alt-w = 1
+            """)
+        #expect(config.bindings.isEmpty)
+        #expect(config.ignored.count == 4)
+        #expect(config.ignored[0].contains("panic key"))
+        #expect(config.ignored[1].contains("unknown modifier 'hyper'"))
+        #expect(config.ignored[2].contains("unknown command 'focsu'"))
+        #expect(config.ignored[3].contains("text in quotes"))
+    }
+
     @Test("the example in the docs parses")
     func example() throws {
         let config = try Config.parse(ConfigOption.example)
-        #expect(config.rules.count == 3)
+        #expect(config.rules.count == 2)
         #expect(config.workspaces == ["1", "2", "3", "S"])
         #expect(config.rules.last?.workspace == "S")
+        #expect(config.ignored.isEmpty)
     }
 
     @Test("every toml example in the Configuration guide parses", arguments: ["", "uk/"])
@@ -112,7 +173,8 @@ struct ConfigTests {
         }
         #expect(blocks.count >= 3)
         for block in blocks {
-            #expect(throws: Never.self, "\(block)") { _ = try Config.parse(block) }
+            let config = try Config.parse(block)
+            #expect(config.ignored.isEmpty, "\(block)")
         }
     }
 }
@@ -128,12 +190,12 @@ struct RuleTests {
         let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
         let config = try? Config.parse(
             """
-            [[rule]]
-            app = "com.apple.Safari"
-            workspace = 3
-            [[rule]]
-            app = "com.apple.Terminal"
-            float = true
+            [[on-window-detected]]
+            if.app-id = "com.apple.Safari"
+            run = "move-node-to-workspace 3"
+            [[on-window-detected]]
+            if.app-id = "com.apple.Terminal"
+            run = "layout floating"
             """)
         reconciler.rule = { config?.rule(for: $0) }
         let a = fake.openWindow(app: .terminal, frame: Rect(x: 50, y: 60, width: 300, height: 200))

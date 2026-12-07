@@ -66,8 +66,6 @@ final class AppController: AppControl {
         /// The config's settings, except those given explicitly.
         func applying(_ config: Config) -> Options {
             var options = self
-            if !explicit.contains("allow") { options.allow = Set(config.allow) }
-            if !explicit.contains("dry-run") { options.dryRun = config.dryRun }
             if !explicit.contains("gaps") { options.gaps = config.gaps }
             return options
         }
@@ -225,6 +223,11 @@ final class AppController: AppControl {
         reconciler.dryRun = options.dryRun
         reconciler.rule = loaded.rule(for:)
         reconciler.setFixed(loaded.workspaces)
+        if let startAtLogin = loaded.startAtLogin, startAtLogin != LoginItem.isEnabled,
+            !LoginItem.needsApproval
+        {
+            LoginItem.set(startAtLogin)
+        }
         commands.settings.allowlist = options.allow.sorted()
         commands.settings.dryRun = options.dryRun
         if previous.forwarded != options.forwarded || !crashGuardInstalled {
@@ -270,7 +273,7 @@ final class AppController: AppControl {
 
     // MARK: - Safety
 
-    /// `ctrl-alt-cmd-escape`: bring every window back and quit, whatever state VHSpaces is in.
+    /// `ctrl-alt-cmd-esc`: bring every window back and quit, whatever state VHSpaces is in.
     private func registerPanicHotKey() {
         let keys = Keybinding.panic
         panicHotKey = HotKey(

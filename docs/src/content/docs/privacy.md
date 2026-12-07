@@ -10,7 +10,7 @@ A window manager needs a powerful permission, so here is exactly what VHSpaces u
 - **Accessibility**, and nothing else. VHSpaces uses it to see which windows are open (app, title,
   position, size, whether minimized or fullscreen), to move and resize them, and to bring a
   window to the front. Without it VHSpaces does not touch any window.
-- **Global keys** (`ctrl-alt-cmd-escape` always, the [keybindings](../reference/keybindings/)
+- **Global keys** (`ctrl-alt-cmd-esc` always, the [keybindings](../reference/keybindings/)
   while it manages windows) through the system hotkey API. This needs no permission and sees only the keys VHSpaces registered, never other
   typing.
 

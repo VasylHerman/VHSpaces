@@ -15,7 +15,7 @@ VHSpaces brings every window it manages back on screen whenever it stops managin
 
 - when you turn it off: **Enabled** in the menu, or `vhspaces disable`
 - when you quit it, or it is stopped with `kill` (SIGTERM, SIGINT or SIGHUP)
-- when you press the **panic key `ctrl-alt-cmd-escape`**: it restores every window and quits,
+- when you press the **panic key `ctrl-alt-cmd-esc`**: it restores every window and quits,
   whatever state VHSpaces is in
 - when it crashes: a fresh VHSpaces starts in its place, restores the windows and exits
 

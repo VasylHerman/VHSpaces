@@ -18,8 +18,8 @@ public enum ConfigReference {
             "<!-- Generated from Sources/VHSpacesCore/Config/Config.swift by `mise run docs:generate`. Do not edit by hand. -->",
             "",
             en
-                ? "The config file is `~/.config/vhspaces/vhspaces.toml`. Every option is optional; without the file VHSpaces uses the defaults. See the [Configuration guide](../../guides/configuration/) for how it is read and reloaded."
-                : "Файл налаштувань — `~/.config/vhspaces/vhspaces.toml`. Усі параметри необов'язкові; без файлу VHSpaces використовує типові значення. Як файл читається й перечитується — у [посібнику з налаштування](../../guides/configuration/).",
+                ? "The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format common to macOS tiling window managers. Every option is optional; without the file VHSpaces uses its defaults, and a file replaces them. Settings not listed here are read and ignored. See the [Configuration guide](../../guides/configuration/) for how it is read and reloaded."
+                : "Файл налаштувань — `~/.config/vhspaces/vhspaces.toml`, у форматі, поширеному серед віконних менеджерів macOS із розкладанням вікон. Усі параметри необов'язкові; без файлу VHSpaces використовує типові значення, а файл їх замінює. Параметри, яких тут немає, читаються й пропускаються. Як файл читається й перечитується — у [посібнику з налаштування](../../guides/configuration/).",
             "",
             en ? "| Option | Type | Default | What it does |" : "| Параметр | Тип | Типово | Що робить |",
             "| --- | --- | --- | --- |",
@@ -43,14 +43,14 @@ public enum ConfigReference {
             en ? "## Default keybindings" : "## Типові гарячі клавіші",
             "",
             en
-                ? "`[bindings]` starts from these; the [Keybindings reference](../keybindings/) explains each."
-                : "`[bindings]` починається з них; кожна пояснена в [довіднику гарячих клавіш](../keybindings/).",
+                ? "These keys work without a config file. To keep them with one, copy them into it; the [Keybindings reference](../keybindings/) explains each."
+                : "Ці клавіші діють без файлу налаштувань. Щоб зберегти їх із файлом, скопіюйте їх у нього; кожна пояснена в [довіднику гарячих клавіш](../keybindings/).",
             "",
             "```toml",
-            "[bindings]",
+            "[mode.main.binding]",
         ]
         for binding in Keybinding.defaults where binding.command.spec.plannedIn == nil {
-            lines.append("\(binding.keys) = \"\(binding.command)\"")
+            lines.append("\(binding.keys) = '\(binding.command)'")
         }
         lines += ["```", ""]
         return lines.joined(separator: "\n")

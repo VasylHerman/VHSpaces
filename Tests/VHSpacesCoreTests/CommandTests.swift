@@ -3,9 +3,11 @@ import VHSpacesCore
 import VHSpacesTestSupport
 
 /// One value of every command shape.
-private let displayTargets: [DisplayTarget] = Direction.allCases.map(DisplayTarget.direction) + [.next]
+private let displayTargets: [DisplayTarget] =
+    Direction.allCases.map(DisplayTarget.direction) + [.next, .prev]
 private let displayCommands: [Command] =
-    displayTargets.map(Command.moveWorkspaceToDisplay) + displayTargets.map(Command.focusDisplay)
+    displayTargets.map { Command.moveWorkspaceToMonitor($0, wrapAround: false) }
+    + displayTargets.map { Command.focusMonitor($0, wrapAround: true) }
 
 let everyCommand: [Command] =
     Direction.allCases.map(Command.focus) + Direction.allCases.map(Command.move)
@@ -35,12 +37,13 @@ struct CommandTests {
         #expect(Set(CommandSpec.all.map(\.name)).count == CommandSpec.all.count, "duplicate names")
         for command in everyCommand {
             let spec = command.spec.arguments
+            let arguments = command.arguments.filter { !command.spec.flags.contains($0) }
             if spec.last?.isVariadic == true {
-                #expect(command.arguments.count >= spec.count, "\(command)")
+                #expect(arguments.count >= spec.count, "\(command)")
             } else {
-                #expect(spec.count == command.arguments.count, "\(command)")
+                #expect(spec.count == arguments.count, "\(command)")
             }
-            for (index, value) in command.arguments.enumerated() {
+            for (index, value) in arguments.enumerated() {
                 let argument = spec[min(index, spec.count - 1)]
                 #expect(argument.accepts(value), "\(command)")
             }

@@ -49,7 +49,7 @@ final class ConfigFile {
             logger.notice(
                 "config loaded from \(self.path, privacy: .public): \(config.bindings.count) keybindings, \(config.rules.count) rules"
             )
-            return (config, ConfigStatus(path: path, exists: true))
+            return (config, ConfigStatus(path: path, exists: true, ignored: config.ignored))
         } catch {
             logger.error("config \(self.path, privacy: .public): \(error.description, privacy: .public)")
             return (nil, ConfigStatus(path: path, exists: true, error: error.description))

@@ -2,8 +2,8 @@
 //
 // Supported: `# comments`, `[table]`, `[[array of tables]]`, `key = value` with bare or quoted
 // keys and dotted keys, basic ("…") and literal ('…') strings, integers, booleans, and arrays
-// (on one line or several). Not supported (an error says so): floats, dates, inline tables and
-// multi-line strings.
+// (on one line or several), and inline tables `{ key = value, … }` on one line. Not supported
+// (an error says so): floats, dates and multi-line strings.
 //
 // Keys are flattened into paths: `inner = 8` under `[gaps]` is `gaps.inner`.
 
@@ -12,6 +12,8 @@ public enum TOMLValue: Hashable, Sendable, CustomStringConvertible {
     case integer(Int)
     case boolean(Bool)
     case array([TOMLValue])
+    /// An inline table `{ a.b = 1 }`: keys flattened into paths, in order.
+    case table([TOMLPair])
 
     public var description: String {
         switch self {
@@ -19,6 +21,7 @@ public enum TOMLValue: Hashable, Sendable, CustomStringConvertible {
         case .integer(let number): String(number)
         case .boolean(let flag): String(flag)
         case .array(let values): "[" + values.map(\.description).joined(separator: ", ") + "]"
+        case .table(let pairs): "{ " + pairs.map { "\($0.path) = \($0.value)" }.joined(separator: ", ") + " }"
         }
     }
 
@@ -29,7 +32,19 @@ public enum TOMLValue: Hashable, Sendable, CustomStringConvertible {
         case .integer: "a number"
         case .boolean: "true or false"
         case .array: "a list"
+        case .table: "a table"
         }
+    }
+}
+
+/// A `key = value` of an inline table.
+public struct TOMLPair: Hashable, Sendable {
+    public var path: String
+    public var value: TOMLValue
+
+    public init(path: String, value: TOMLValue) {
+        self.path = path
+        self.value = value
     }
 }
 
@@ -211,12 +226,12 @@ private struct Parser {
         case "\"": return .string(try basicString())
         case "'": return .string(try literalString())
         case "[": return try array()
-        case "{": throw fail("inline tables `{ … }` are not supported; use a [table]")
+        case "{": return try inlineTable()
         case nil, "\n", "#": throw fail("expected a value")
         default: break
         }
         var word = ""
-        while let character = current, !character.isWhitespace, !",]#".contains(character) {
+        while let character = current, !character.isWhitespace, !",]}#".contains(character) {
             word.append(character)
             advance()
         }
@@ -233,6 +248,33 @@ private struct Parser {
             throw fail("`\(word)`: only whole numbers are supported")
         }
         throw fail("`\(word)` is not a value: write text in quotes, such as \"\(word)\"")
+    }
+
+    mutating func inlineTable() throws(TOMLError) -> TOMLValue {
+        advance()
+        var pairs: [TOMLPair] = []
+        while true {
+            skipBlank(newlines: false)
+            if current == "}", pairs.isEmpty {
+                advance()
+                return .table(pairs)
+            }
+            let path = try keyPath()
+            skipBlank(newlines: false)
+            guard current == "=" else { throw fail("expected `=` after `\(path)`") }
+            advance()
+            skipBlank(newlines: false)
+            if pairs.contains(where: { $0.path == path }) { throw fail("`\(path)` is set twice in `{ … }`") }
+            pairs.append(TOMLPair(path: path, value: try value()))
+            skipBlank(newlines: false)
+            switch current {
+            case ",": advance()
+            case "}":
+                advance()
+                return .table(pairs)
+            default: throw fail("expected `,` or `}` in the inline table")
+            }
+        }
     }
 
     mutating func array() throws(TOMLError) -> TOMLValue {

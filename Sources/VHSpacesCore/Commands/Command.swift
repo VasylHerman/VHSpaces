@@ -38,10 +38,13 @@ public struct WorkspaceName: Hashable, Sendable, CustomStringConvertible, Expres
 public enum DisplayTarget: Hashable, Sendable, CustomStringConvertible {
     case direction(Direction)
     case next
+    case prev
 
     public init?(rawValue: String) {
         if rawValue == "next" {
             self = .next
+        } else if rawValue == "prev" {
+            self = .prev
         } else if let direction = Direction(rawValue: rawValue) {
             self = .direction(direction)
         } else {
@@ -53,6 +56,7 @@ public enum DisplayTarget: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .direction(let direction): direction.rawValue
         case .next: "next"
+        case .prev: "prev"
         }
     }
 }
@@ -96,9 +100,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case workspace(WorkspaceName)
     case workspaceBackAndForth
     case moveNodeToWorkspace(WorkspaceName)
-    case moveWorkspaceToDisplay(DisplayTarget)
+    /// `--wrap-around`: `next` after the last display (`prev` before the first) goes round.
+    case moveWorkspaceToMonitor(DisplayTarget, wrapAround: Bool)
     case summonWorkspace(WorkspaceName)
-    case focusDisplay(DisplayTarget)
+    case focusMonitor(DisplayTarget, wrapAround: Bool)
     /// One or more values: the container takes the first it does not match already.
     case layout([LayoutChange])
     case resize(ResizeDimension, Int)
@@ -122,9 +127,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .workspace: "workspace"
         case .workspaceBackAndForth: "workspace-back-and-forth"
         case .moveNodeToWorkspace: "move-node-to-workspace"
-        case .moveWorkspaceToDisplay: "move-workspace-to-display"
+        case .moveWorkspaceToMonitor: "move-workspace-to-monitor"
         case .summonWorkspace: "summon-workspace"
-        case .focusDisplay: "focus-display"
+        case .focusMonitor: "focus-monitor"
         case .layout: "layout"
         case .resize: "resize"
         case .balance: "balance"
@@ -143,7 +148,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .focus(let direction), .move(let direction): [direction.rawValue]
         case .workspace(let name), .moveNodeToWorkspace(let name), .summonWorkspace(let name): [name.raw]
-        case .moveWorkspaceToDisplay(let target), .focusDisplay(let target): [target.description]
+        case .moveWorkspaceToMonitor(let target, let wrap), .focusMonitor(let target, let wrap):
+            (wrap ? ["--wrap-around"] : []) + [target.description]
         case .layout(let changes): changes.map(\.word)
         case .resize(let dimension, let amount):
             [dimension.rawValue, amount > 0 ? "+\(amount)" : String(amount)]
@@ -172,7 +178,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         guard let spec = CommandSpec.named(name) else {
             throw .unknownCommand(name, suggestion: CommandSpec.closestName(to: name))
         }
-        let arguments = Array(words.dropFirst())
+        var arguments = Array(words.dropFirst())
+        let flags = Set(arguments.filter { spec.flags.contains($0) })
+        arguments.removeAll { spec.flags.contains($0) }
         let countFits =
             spec.arguments.last?.isVariadic == true
             ? arguments.count >= spec.arguments.count : arguments.count == spec.arguments.count
@@ -194,9 +202,13 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "workspace": return .workspace(try value(0, workspace))
         case "workspace-back-and-forth": return .workspaceBackAndForth
         case "move-node-to-workspace": return .moveNodeToWorkspace(try value(0, workspace))
-        case "move-workspace-to-display": return .moveWorkspaceToDisplay(try value(0, DisplayTarget.init))
+        case "move-workspace-to-monitor":
+            return .moveWorkspaceToMonitor(
+                try value(0, DisplayTarget.init), wrapAround: flags.contains("--wrap-around"))
         case "summon-workspace": return .summonWorkspace(try value(0, workspace))
-        case "focus-display": return .focusDisplay(try value(0, DisplayTarget.init))
+        case "focus-monitor":
+            return .focusMonitor(
+                try value(0, DisplayTarget.init), wrapAround: flags.contains("--wrap-around"))
         case "layout":
             var changes: [LayoutChange] = []
             for index in arguments.indices {
