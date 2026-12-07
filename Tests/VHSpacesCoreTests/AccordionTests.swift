@@ -20,6 +20,17 @@ struct AccordionTests {
         #expect(workspace.invariantViolations().isEmpty)
     }
 
+    @Test("accordion-padding sets the step; 0 puts the windows exactly on top of each other")
+    func padding() throws {
+        let workspace = try Workspace.make("h[1 2 3]")
+        workspace.setAccordion(true, around: id(2))
+        let frames = workspace.layout(in: area, accordionPadding: 15)
+        #expect(frames[id(1)] == Rect(x: 0, y: 0, width: 970, height: 600))
+        #expect(frames[id(3)] == Rect(x: 30, y: 0, width: 970, height: 600))
+        let none = workspace.layout(in: area, accordionPadding: 0)
+        #expect(none[id(1)] == area && none[id(3)] == area)
+    }
+
     @Test("a vertical accordion shifts down; a nested one keeps its place in the tiles")
     func nested() throws {
         let workspace = try Workspace.make("h[1 v[2 3]]")

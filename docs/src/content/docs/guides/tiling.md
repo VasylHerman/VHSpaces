@@ -64,7 +64,7 @@ this:
 ## Accordion
 
 `vhspaces layout accordion` puts the focused window and its siblings on top of each other, each
-shifted 30 points along the container's direction, so the edges of the others show: a stack of
+shifted 30 points (`accordion-padding` in the [config](../configuration/)) along the container's direction, so the edges of the others show: a stack of
 cards in the space the container had. `focus` steps through them in order (`left`/`right` in a
 side-by-side accordion, `up`/`down` in a stacked one) and brings each to the front.
 `layout tiles` lays them out again; `layout h`, `layout v` and `layout toggle` change the

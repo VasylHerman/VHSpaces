@@ -39,7 +39,8 @@ public struct Gaps: Hashable, Sendable, Codable {
 }
 
 extension Workspace {
-    /// How far each window of an accordion is shifted from the one before, in points.
+    /// How far each window of an accordion is shifted from the one before, in points, unless the
+    /// config's `accordion-padding` says otherwise.
     public static let accordionStep = 30.0
 
     /// The frame of every window when the tree fills `area` (usually the screen's visible frame).
@@ -47,14 +48,16 @@ extension Workspace {
     /// Each container splits its length among its children by their weights, minus the inner gaps.
     /// Frames are whole points: the remainder of the division goes to the last child, so the
     /// frames exactly fill the area and never overlap.
-    public func layout(in area: Rect, gaps: Gaps = .none) -> [WindowID: Rect] {
+    public func layout(in area: Rect, gaps: Gaps = .none, accordionPadding: Double = accordionStep)
+        -> [WindowID: Rect]
+    {
         var frames: [WindowID: Rect] = [:]
-        layOut(root, in: gaps.content(of: area).rounded, gaps: gaps, into: &frames)
+        layOut(root, in: gaps.content(of: area).rounded, gaps: gaps, padding: accordionPadding, into: &frames)
         return frames
     }
 
     private func layOut(
-        _ node: TreeNode, in rect: Rect, gaps: Gaps, into frames: inout [WindowID: Rect]
+        _ node: TreeNode, in rect: Rect, gaps: Gaps, padding: Double, into frames: inout [WindowID: Rect]
     ) {
         if let window = node as? WindowNode {
             frames[window.id] = rect
@@ -67,7 +70,7 @@ extension Workspace {
             // each, so the edges of the others show.
             let count = Double(container.children.count)
             let total = horizontal ? rect.width : rect.height
-            let step = min(Self.accordionStep, (total / (2 * count)).rounded(.down))
+            let step = min(max(0, padding), (total / (2 * count)).rounded(.down))
             let length = total - step * (count - 1)
             for (position, child) in container.children.enumerated() {
                 let offset = step * Double(position)
@@ -75,7 +78,7 @@ extension Workspace {
                     horizontal
                     ? Rect(x: rect.minX + offset, y: rect.minY, width: length, height: rect.height)
                     : Rect(x: rect.minX, y: rect.minY + offset, width: rect.width, height: length)
-                layOut(child, in: childRect, gaps: gaps, into: &frames)
+                layOut(child, in: childRect, gaps: gaps, padding: padding, into: &frames)
             }
             return
         }
@@ -96,7 +99,7 @@ extension Workspace {
                 horizontal
                 ? Rect(x: offset, y: rect.minY, width: length, height: rect.height)
                 : Rect(x: rect.minX, y: offset, width: rect.width, height: length)
-            layOut(child, in: childRect, gaps: gaps, into: &frames)
+            layOut(child, in: childRect, gaps: gaps, padding: padding, into: &frames)
             offset += length + gap
         }
     }

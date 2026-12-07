@@ -219,6 +219,7 @@ final class AppController: AppControl {
         currentConfig = loaded
         options = commandLine.applying(loaded)
         reconciler.gaps = options.gaps
+        reconciler.accordionPadding = loaded.accordionPadding
         reconciler.shouldManage = options.manages
         reconciler.dryRun = options.dryRun
         reconciler.rule = loaded.rule(for:)
