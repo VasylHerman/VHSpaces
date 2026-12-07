@@ -132,6 +132,14 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case mode(String)
     case execAndForget(String)
     case moveMouse(MouseTarget)
+    /// `workspace next|prev`: the workspace after or before the current one in the list.
+    case workspaceStep(next: Bool, wrapAround: Bool)
+    /// `move-node-to-workspace` with `next|prev` or `--focus-follows-window`.
+    case moveNodeToWorkspaceStep(next: Bool?, name: WorkspaceName?, follow: Bool, wrapAround: Bool)
+    case moveNodeToMonitor(DisplayTarget, wrapAround: Bool, follow: Bool)
+    case swap(Direction)
+    case close(quitIfLastWindow: Bool)
+    case focusBackAndForth
     case reloadConfig
     case enable
     case disable
@@ -164,6 +172,12 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .mode: "mode"
         case .execAndForget: "exec-and-forget"
         case .moveMouse: "move-mouse"
+        case .workspaceStep: "workspace"
+        case .moveNodeToWorkspaceStep: "move-node-to-workspace"
+        case .moveNodeToMonitor: "move-node-to-monitor"
+        case .swap: "swap"
+        case .close: "close"
+        case .focusBackAndForth: "focus-back-and-forth"
         case .reloadConfig: "reload-config"
         case .enable: "enable"
         case .disable: "disable"
@@ -180,6 +194,16 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .mode(let name): [name]
         case .execAndForget(let text): [text]
         case .moveMouse(let target): [target.rawValue]
+        case .workspaceStep(let next, let wrap): (wrap ? ["--wrap-around"] : []) + [next ? "next" : "prev"]
+        case .moveNodeToWorkspaceStep(let next, let name, let follow, let wrap):
+            (follow ? ["--focus-follows-window"] : []) + (wrap ? ["--wrap-around"] : [])
+                + [next.map { $0 ? "next" : "prev" } ?? name?.raw ?? ""]
+        case .moveNodeToMonitor(let target, let wrap, let follow):
+            (follow ? ["--focus-follows-window"] : []) + (wrap ? ["--wrap-around"] : []) + [
+                target.description
+            ]
+        case .swap(let direction): [direction.rawValue]
+        case .close(let quit): quit ? ["--quit-if-last-window"] : []
         case .workspace(let name), .moveNodeToWorkspace(let name), .summonWorkspace(let name): [name.raw]
         case .moveWorkspaceToMonitor(let target, let wrap), .focusMonitor(let target, let wrap):
             (wrap ? ["--wrap-around"] : []) + [target.description]
@@ -242,9 +266,29 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         switch name {
         case "focus": return .focus(try value(0, direction))
         case "move": return .move(try value(0, direction))
-        case "workspace": return .workspace(try value(0, workspace))
+        case "workspace":
+            if let word = arguments.first, word == "next" || word == "prev" {
+                return .workspaceStep(next: word == "next", wrapAround: flags.contains("--wrap-around"))
+            }
+            return .workspace(try value(0, workspace))
         case "workspace-back-and-forth": return .workspaceBackAndForth
-        case "move-node-to-workspace": return .moveNodeToWorkspace(try value(0, workspace))
+        case "move-node-to-workspace":
+            let follow = flags.contains("--focus-follows-window")
+            let wrap = flags.contains("--wrap-around")
+            if let word = arguments.first, word == "next" || word == "prev" {
+                return .moveNodeToWorkspaceStep(
+                    next: word == "next", name: nil, follow: follow, wrapAround: wrap)
+            }
+            let name = try value(0, workspace)
+            guard follow else { return .moveNodeToWorkspace(name) }
+            return .moveNodeToWorkspaceStep(next: nil, name: name, follow: true, wrapAround: false)
+        case "move-node-to-monitor":
+            return .moveNodeToMonitor(
+                try value(0, DisplayTarget.init), wrapAround: flags.contains("--wrap-around"),
+                follow: flags.contains("--focus-follows-window"))
+        case "swap": return .swap(try value(0, direction))
+        case "close": return .close(quitIfLastWindow: flags.contains("--quit-if-last-window"))
+        case "focus-back-and-forth": return .focusBackAndForth
         case "move-workspace-to-monitor":
             return .moveWorkspaceToMonitor(
                 try value(0, DisplayTarget.init), wrapAround: flags.contains("--wrap-around"))

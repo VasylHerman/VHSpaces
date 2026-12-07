@@ -262,6 +262,60 @@ public final class CommandHandler {
                 guard let runner else { return .failure("\(command.name) is not available") }
                 runner.run(["/bin/bash", "-c", text], environment: [:], timeout: nil)
                 return .success()
+            case .workspaceStep(let next, let wrap):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                if let name = reconciler.workspaceName(after: next, wrapAround: wrap) {
+                    reconciler.show(name)
+                }
+                return .success()
+            case .moveNodeToWorkspaceStep(let next, let name, let follow, let wrap):
+                let target =
+                    next.flatMap { reconciler.workspaceName(after: $0, wrapAround: wrap) } ?? name?.raw
+                guard let target else { return .success() }  // the end of the list
+                return moveFocusedWindow(to: target, follow: follow)
+            case .moveNodeToMonitor(let target, let wrap, let follow):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                guard let index = reconciler.displayIndex(target, wrapAround: wrap) else { return .success() }
+                return moveFocusedWindow(to: reconciler.displays[index].workspace, follow: follow)
+            case .swap(let direction):
+                let window: WindowID
+                switch windowForCommand() {
+                case .success(let found): window = found
+                case .failure(let failure): return .failure(failure.message)
+                }
+                let workspace = reconciler.workspace
+                let frames = reconciler.layoutFrames().filter { workspace.contains($0.key) }
+                if let other = Navigation.neighbour(of: window, direction, in: frames),
+                    workspace.swap(window, other)
+                {
+                    reconciler.reconcile()
+                }
+                return .success()
+            case .close(let quitIfLast):
+                let window: WindowID
+                switch windowForCommand(allowFloating: true) {
+                case .success(let found): window = found
+                case .failure(let failure): return .failure(failure.message)
+                }
+                let system = reconciler.system
+                let app = system.windows().first { $0.id == window }?.app.pid
+                do {
+                    try system.close(window)
+                } catch {
+                    return .failure("could not close window \(window): \(error)")
+                }
+                if quitIfLast, let app,
+                    !system.windows().contains(where: { $0.app.pid == app && $0.id != window })
+                {
+                    system.quit(app)
+                }
+                return .success()
+            case .focusBackAndForth:
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                guard let previous = reconciler.previousFocus,
+                    reconciler.system.windows().contains(where: { $0.id == previous })
+                else { return .success() }
+                return focusWindow(previous)
             case .moveMouse(let target):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 reconciler.moveMouse(to: target)
@@ -346,6 +400,22 @@ public final class CommandHandler {
             return .success()  // the edge of the screens: nothing to do, like i3
         }
         return focusWindow(target)
+    }
+
+    /// Send the focused window to workspace `name`; with `follow`, focus goes with it, showing
+    /// that workspace if it is hidden.
+    private func moveFocusedWindow(to name: String, follow: Bool) -> IPCResponse {
+        let window: WindowID
+        switch windowForCommand(allowFloating: true) {
+        case .success(let found): window = found
+        case .failure(let failure): return .failure(failure.message)
+        }
+        reconciler.move(window, toWorkspace: name, follow: follow)
+        if follow, !Reconciler.sameName(reconciler.workspace.name, name) {
+            reconciler.show(name)
+            return focusWindow(window)
+        }
+        return .success()
     }
 
     private func focusWindow(_ target: WindowID) -> IPCResponse {

@@ -48,6 +48,11 @@ the screen nothing happens; focus does not wrap around.
 
 At the edge of the screen nothing happens.
 
+`swap <direction>` exchanges the focused window with its neighbour that way: each takes the
+other's place and size, also across containers. `close` closes the focused window (with
+`--quit-if-last-window`, the app quits after its last one), and `focus-back-and-forth` returns to
+the window that had focus before.
+
 ## Changing a split
 
 `vhspaces layout v` stacks the focused window and its siblings, `layout h` puts them side by

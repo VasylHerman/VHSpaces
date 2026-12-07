@@ -289,6 +289,29 @@ public final class Workspace {
         return false
     }
 
+    /// `swap`: exchange the places of two windows of this workspace, each taking the other's size.
+    @discardableResult
+    public func swap(_ a: WindowID, _ b: WindowID) -> Bool {
+        guard a != b, let first = index[a], let second = index[b], let firstParent = first.parent,
+            let secondParent = second.parent, let firstIndex = first.indexInParent,
+            let secondIndex = second.indexInParent
+        else { return false }
+        (first.weight, second.weight) = (second.weight, first.weight)
+        if firstParent === secondParent {
+            var children = firstParent.children
+            children.swapAt(firstIndex, secondIndex)
+            firstParent.setChildren(children)
+        } else {
+            var firstChildren = firstParent.children
+            var secondChildren = secondParent.children
+            firstChildren[firstIndex] = second
+            secondChildren[secondIndex] = first
+            firstParent.setChildren(firstChildren)
+            secondParent.setChildren(secondChildren)
+        }
+        return true
+    }
+
     /// `flatten-workspace-tree`: every window straight in the root, in their order, with equal
     /// shares. Returns false when there was nothing to flatten.
     @discardableResult

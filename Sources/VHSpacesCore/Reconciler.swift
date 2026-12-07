@@ -272,8 +272,23 @@ public final class Reconciler {
     /// hidden workspace (the user clicked it in the Dock or switched to its app).
     private var lastSeenFocus: WindowID? {
         didSet {
-            if let window = lastSeenFocus, window != oldValue { queueHook(.focusChanged(window)) }
+            if let window = lastSeenFocus, window != oldValue {
+                if let oldValue { previousFocus = oldValue }
+                queueHook(.focusChanged(window))
+            }
         }
+    }
+    /// The window that had focus before the one that has it now, for `focus-back-and-forth`.
+    public private(set) var previousFocus: WindowID?
+
+    /// The workspace before or after the current one in the menu's list, going round with
+    /// `wrapAround`; nil at the end of the list.
+    public func workspaceName(after next: Bool, wrapAround: Bool) -> String? {
+        let names = workspaceList.map(\.name)
+        guard let here = names.firstIndex(of: workspace.name), names.count > 1 else { return nil }
+        let index = here + (next ? 1 : -1)
+        if names.indices.contains(index) { return names[index] }
+        return wrapAround ? names[(index + names.count) % names.count] : nil
     }
 
     // MARK: - Hooks
