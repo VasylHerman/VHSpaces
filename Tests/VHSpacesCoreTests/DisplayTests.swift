@@ -183,6 +183,33 @@ struct DisplayTests {
         #expect(frame(fake, d) == right)
     }
 
+    @Test("every change of the current workspace is reported, once, whatever made it")
+    func workspaceChangeReported() {
+        let (fake, handler, _, b, c) = twoDisplays()
+        let reconciler = handler.reconciler
+        var reported: [String] = []
+        reconciler.onWorkspaceChange = { reported.append($0) }
+
+        fake.userFocus(c)  // a click on the other display
+        settle(fake, handler)
+        #expect(handler.execute(.focus(.left)).ok)  // focus across displays
+        settle(fake, handler)
+        fake.userFocus(b)
+        settle(fake, handler)
+        #expect(handler.execute(.move(.right)).ok)  // move across displays, focus follows
+        settle(fake, handler)
+        #expect(handler.execute(.workspace(3)).ok)  // a hidden workspace on this display
+        settle(fake, handler)
+        #expect(handler.execute(.workspace(1)).ok)  // a shown one on the other display
+        settle(fake, handler)
+        #expect(handler.execute(.workspace(3)).ok)
+        settle(fake, handler)
+        fake.changeScreens(main: main, others: [])  // the display with focus goes away
+        settle(fake, handler)
+        #expect(reported == ["2", "1", "2", "3", "1", "3", "1"])
+        #expect(reported.last == reconciler.workspace.name)
+    }
+
     @Test("a new display gets the first empty workspace")
     func newDisplay() {
         let fake = FakeWindowSystem(screen: main)

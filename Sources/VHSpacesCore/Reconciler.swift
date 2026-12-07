@@ -63,7 +63,11 @@ public final class Reconciler {
     /// others are parked (see `Parking`).
     public let workspaces: [Workspace]
     /// The current workspace: the one on the display with focus. Commands act on it.
-    public private(set) var workspace: Workspace
+    public private(set) var workspace: Workspace {
+        didSet {
+            if workspace !== oldValue { onWorkspaceChange?(workspace.name) }
+        }
+    }
     /// Every display and the workspace on it, main display first, as of the last reconcile.
     public private(set) var displays: [Display] = []
     /// The display other than the main one each workspace was last shown on, so a display that
@@ -82,6 +86,9 @@ public final class Reconciler {
     public var requestReconcile: ((ReconcileUrgency) -> Void)?
     /// Called after each reconcile that changed something.
     public var onReconcile: ((ReconcileResult) -> Void)?
+    /// Called with the name of the new current workspace whenever it changes: a command, focus
+    /// moving to another display or a hidden workspace, a display coming or going.
+    public var onWorkspaceChange: ((String) -> Void)?
 
     public private(set) var reconcileCount = 0
     /// While paused (VHSpaces disabled, or no Accessibility permission) events are ignored and
