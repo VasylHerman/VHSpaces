@@ -2,6 +2,14 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.17.0] - 2026-12-07
+
+### Features
+
+- **config:** [#99](https://github.com/VasylHerman/VHSpaces/issues/99) add accordion-padding
+- **config:** [#95](https://github.com/VasylHerman/VHSpaces/issues/95) set the layout new workspaces start with
+- **core:** [#97](https://github.com/VasylHerman/VHSpaces/issues/97) add resize smart and smart-opposite
+
 ## [0.16.0] - 2026-12-07
 
 ### Features
