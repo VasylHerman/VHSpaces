@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.11.0] - 2026-12-07
+
+### Features
+
+- **core:** [#74](https://github.com/VasylHerman/VHSpaces/issues/74) move workspaces between displays, summon them, focus a display
+
 ## [0.10.0] - 2026-12-07
 
 ### Features
