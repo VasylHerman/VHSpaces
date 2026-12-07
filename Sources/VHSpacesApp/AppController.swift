@@ -214,6 +214,7 @@ final class AppController: AppControl {
         reconciler.shouldManage = options.manages
         reconciler.dryRun = options.dryRun
         reconciler.rule = loaded.rule(for:)
+        reconciler.setFixed(loaded.workspaces)
         commands.settings.allowlist = options.allow.sorted()
         commands.settings.dryRun = options.dryRun
         if previous.forwarded != options.forwarded || !crashGuardInstalled {

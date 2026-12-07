@@ -12,7 +12,7 @@ VHSpaces works without a config file. To change its settings, create
 ## Reloading
 
 VHSpaces notices when you save the file and uses it within a second. You can also choose
-**Reload Config** in the menu, press `alt-shift-r`, or run `vhspaces reload-config`.
+**Reload Config** in the menu, press `ctrl-alt-r`, or run `vhspaces reload-config`.
 
 If the file has a mistake, VHSpaces keeps the settings it had and says what is wrong and on
 which line: in the menu, in the answer to `vhspaces reload-config`, and in `vhspaces debug-state`
@@ -67,6 +67,11 @@ float = true
 [[rule]]
 app = "com.apple.Music"
 workspace = 9
+
+# Slack on a named workspace
+[[rule]]
+app = "com.tinyspeck.slackmacgap"
+workspace = "S"
 ```
 
 A rule applies when VHSpaces first sees a window, so it does not move windows that are already

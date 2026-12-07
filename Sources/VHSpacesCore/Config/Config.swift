@@ -10,9 +10,9 @@ public struct WindowRule: Hashable, Sendable {
     /// Do not tile its windows.
     public var float = false
     /// Open its windows on this workspace.
-    public var workspace: Int?
+    public var workspace: String?
 
-    public init(app: String, float: Bool = false, workspace: Int? = nil) {
+    public init(app: String, float: Bool = false, workspace: String? = nil) {
         self.app = app
         self.float = float
         self.workspace = workspace
@@ -26,6 +26,8 @@ public struct Config: Hashable, Sendable {
     public var dryRun = false
     public var bindings: [Keybinding] = Keybinding.defaults
     public var rules: [WindowRule] = []
+    /// The workspaces that always exist, in this order.
+    public var workspaces: [String] = Command.defaultWorkspaces.map(\.raw)
 
     public init() {}
 
@@ -86,6 +88,7 @@ public struct Config: Hashable, Sendable {
             case "gaps.outer": config.gaps.outer = Double(try integer(entry, in: 0...200))
             case "allow": config.allow = try strings(entry)
             case "dry-run": config.dryRun = try boolean(entry)
+            case "workspaces": config.workspaces = try workspaceNames(entry)
             case "bindings", "gaps", "rule":
                 throw ConfigError(line: line, message: "`\(entry.path)` is a table: write [\(entry.path)]")
             default:
@@ -111,7 +114,7 @@ public struct Config: Hashable, Sendable {
             switch entry.path {
             case "app": rule.app = try string(entry)
             case "float": rule.float = try boolean(entry)
-            case "workspace": rule.workspace = try integer(entry, in: Command.workspaces)
+            case "workspace": rule.workspace = try workspaceName(entry)
             default:
                 throw ConfigError(
                     line: entry.line,
@@ -141,6 +144,48 @@ public struct Config: Hashable, Sendable {
             result.append(text)
         }
         return result
+    }
+
+    /// A workspace name in quotes, or a whole number such as 9.
+    private static func workspaceName(_ entry: TOMLEntry) throws(ConfigError) -> String {
+        let text: String
+        switch entry.value {
+        case .string(let value): text = value
+        case .integer(let number): text = String(number)
+        default: throw wrongType(entry, "a workspace name such as \"S\" or a number")
+        }
+        guard WorkspaceName.isValid(text) else { throw invalidName(entry, text) }
+        return text
+    }
+
+    private static func workspaceNames(_ entry: TOMLEntry) throws(ConfigError) -> [String] {
+        guard case .array(let values) = entry.value, !values.isEmpty else {
+            throw wrongType(entry, "a list of workspace names such as [\"1\", \"2\", \"S\"]")
+        }
+        var names: [String] = []
+        for value in values {
+            let text: String
+            switch value {
+            case .string(let value): text = value
+            case .integer(let number): text = String(number)
+            default: throw wrongType(entry, "a list of workspace names such as [\"1\", \"2\", \"S\"]")
+            }
+            guard WorkspaceName.isValid(text) else { throw invalidName(entry, text) }
+            if let same = names.first(where: { $0.caseInsensitiveCompare(text) == .orderedSame }) {
+                throw ConfigError(
+                    line: entry.line, message: "`\(entry.path)` lists \"\(same)\" twice (names ignore case)")
+            }
+            names.append(text)
+        }
+        return names
+    }
+
+    private static func invalidName(_ entry: TOMLEntry, _ text: String) -> ConfigError {
+        ConfigError(
+            line: entry.line,
+            message:
+                "`\(entry.path)`: \"\(text)\" is not a workspace name; use up to \(WorkspaceName.maxLength) letters, digits, - or _"
+        )
     }
 
     private static func boolean(_ entry: TOMLEntry) throws(ConfigError) -> Bool {
@@ -226,6 +271,15 @@ public struct ConfigOption: Hashable, Sendable {
                 en: "Work out the layout but never move a window. For trying VHSpaces out.",
                 uk: "Обчислювати розкладку, але не рухати вікна. Щоб спробувати VHSpaces.")),
         ConfigOption(
+            key: "workspaces", type: Localized(en: "list of names", uk: "список назв"),
+            defaultValue: "`[\"1\", …, \"9\"]`",
+            summary: Localized(
+                en:
+                    "The workspaces that always exist, in this order, even when empty, such as `[\"1\", \"2\", \"S\"]`. Any other name is created when used and goes away when it is empty and not on a display. A name is up to 16 letters, digits, `-` or `_`; case does not matter.",
+                uk:
+                    "Робочі простори, які існують завжди, у цьому порядку, навіть порожні, наприклад `[\"1\", \"2\", \"S\"]`. Будь-яка інша назва створюється, коли її вжито, і зникає, коли простір порожній і його немає на дисплеї. Назва — до 16 літер, цифр, `-` або `_`; регістр не важить."
+            )),
+        ConfigOption(
             key: "[bindings]", type: Localized(en: "table", uk: "таблиця"),
             defaultValue: "",
             summary: Localized(
@@ -238,9 +292,9 @@ public struct ConfigOption: Hashable, Sendable {
             key: "[[rule]]", type: Localized(en: "list of tables", uk: "список таблиць"), defaultValue: "",
             summary: Localized(
                 en:
-                    "A rule for one app's new windows: `app` (bundle ID, required), `float = true` to not tile them, `workspace = 1-9` to open them there.",
+                    "A rule for one app's new windows: `app` (bundle ID, required), `float = true` to not tile them, `workspace = \"S\"` (or a number) to open them on that workspace.",
                 uk:
-                    "Правило для нових вікон однієї програми: `app` (ідентифікатор програми, обов'язково), `float = true`, щоб не розкладати їх, `workspace = 1-9`, щоб відкривати їх у цьому просторі."
+                    "Правило для нових вікон однієї програми: `app` (ідентифікатор програми, обов'язково), `float = true`, щоб не розкладати їх, `workspace = \"S\"` (або число), щоб відкривати їх у цьому просторі."
             )),
     ]
 
@@ -249,6 +303,8 @@ public struct ConfigOption: Hashable, Sendable {
     /// A complete config file, shown in the docs; a test checks that it parses.
     public static let example = """
         # ~/.config/vhspaces/vhspaces.toml
+        workspaces = ["1", "2", "3", "S"]   # always there, in this order
+
         [gaps]
         inner = 12
         outer = 4
@@ -256,6 +312,8 @@ public struct ConfigOption: Hashable, Sendable {
         [bindings]
         alt-enter = "layout toggle"   # an extra key
         alt-slash = ""                # turn a default key off
+        alt-s = "workspace S"         # a workspace with a name
+        alt-shift-s = "move-node-to-workspace S"
 
         # System Settings: never tile it
         [[rule]]
@@ -266,6 +324,11 @@ public struct ConfigOption: Hashable, Sendable {
         [[rule]]
         app = "com.apple.Music"
         workspace = 9
+
+        # Slack: always on workspace S
+        [[rule]]
+        app = "com.tinyspeck.slackmacgap"
+        workspace = "S"
 
         """
 }

@@ -12,7 +12,7 @@ VHSpaces працює й без файлу налаштувань. Щоб змі
 ## Перечитування
 
 VHSpaces помічає, що ви зберегли файл, і застосовує його протягом секунди. Також можна вибрати
-**Reload Config** у меню, натиснути `alt-shift-r` або виконати `vhspaces reload-config`.
+**Reload Config** у меню, натиснути `ctrl-alt-r` або виконати `vhspaces reload-config`.
 
 Якщо у файлі помилка, VHSpaces залишає попередні налаштування й пише, що не так і в якому рядку
 (англійською): у меню, у відповіді на `vhspaces reload-config` і в `vhspaces debug-state` у полі
@@ -67,6 +67,11 @@ float = true
 [[rule]]
 app = "com.apple.Music"
 workspace = 9
+
+# Slack — у просторі з назвою
+[[rule]]
+app = "com.tinyspeck.slackmacgap"
+workspace = "S"
 ```
 
 Правило діє, коли VHSpaces уперше бачить вікно, тож уже відкритих вікон воно не рухає; щоб

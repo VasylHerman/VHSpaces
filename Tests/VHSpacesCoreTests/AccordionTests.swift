@@ -40,7 +40,7 @@ struct AccordionTests {
         #expect(frames[id(10)]?.maxX == 400)
     }
 
-    @Test("tiles and h/v turn an accordion back; toggling keeps it an accordion")
+    @Test("tiles turns an accordion back; toggle, h and v only change its direction")
     func back() throws {
         let workspace = try Workspace.make("h[1 2]")
         workspace.setAccordion(true, around: id(1))
@@ -49,7 +49,31 @@ struct AccordionTests {
         workspace.setAccordion(false, around: id(1))
         #expect(workspace.notation == "v[1 2]")
         workspace.setAccordion(true, around: id(1))
-        workspace.setOrientation(.vertical, around: id(1))
+        workspace.setOrientation(.horizontal, around: id(1))
+        #expect(workspace.notation == "ah[1 2]")
+    }
+
+    @Test("layout with several values takes the first one the container does not have")
+    func cycle() throws {
+        let workspace = try Workspace.make("h[1 2]")
+        let slash: [LayoutChange] = [.tiles, .set(.horizontal), .set(.vertical)]
+        let comma: [LayoutChange] = [.accordion, .set(.horizontal), .set(.vertical)]
+        workspace.changeLayout(slash, around: id(1))
+        #expect(workspace.notation == "v[1 2]")
+        workspace.changeLayout(slash, around: id(1))
+        #expect(workspace.notation == "h[1 2]")
+        workspace.changeLayout(comma, around: id(1))
+        #expect(workspace.notation == "ah[1 2]")
+        workspace.changeLayout(comma, around: id(1))
+        #expect(workspace.notation == "av[1 2]")
+        workspace.changeLayout(comma, around: id(1))
+        #expect(workspace.notation == "ah[1 2]")
+        workspace.changeLayout(slash, around: id(1))
+        #expect(workspace.notation == "h[1 2]")
+        // One value it already has: nothing changes; toggle always applies.
+        workspace.changeLayout([.tiles], around: id(1))
+        #expect(workspace.notation == "h[1 2]")
+        workspace.changeLayout([.toggle], around: id(1))
         #expect(workspace.notation == "v[1 2]")
     }
 
@@ -120,7 +144,7 @@ struct AccordionCommandTests {
         #expect(handler.execute(.focus(.left)).ok)
         #expect(fake.focusedWindowID() == a)
 
-        #expect(handler.execute(.layout(.tiles)).ok)
+        #expect(handler.execute(.layout([.tiles])).ok)
         #expect(width(b) == Rect(x: 600, y: 25, width: 600, height: 800))
     }
 }

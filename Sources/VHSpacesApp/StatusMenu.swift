@@ -59,7 +59,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let current = display.isCurrent || status.count == 1
             title.append(
                 NSAttributedString(
-                    string: display.workspace,
+                    string: String(display.workspace.prefix(3)),
                     attributes: [
                         .font: current
                             ? NSFont.systemFont(ofSize: size, weight: .bold)

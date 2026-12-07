@@ -105,8 +105,8 @@ public final class CommandHandler {
                 let result = control.restoreWindows()
                 let failed = result.failures.isEmpty ? "" : ", \(result.failures.count) failed"
                 return .success(.string("restored \(result.moved.count) windows\(failed)"))
-            case .layout(let change):
-                return changeLayout(change)
+            case .layout(let changes):
+                return changeLayout(changes)
             case .resize(let dimension, let amount):
                 return resize(dimension, by: amount)
             case .balance:
@@ -121,11 +121,11 @@ public final class CommandHandler {
                 return move(direction)
             case .workspace(let number):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
-                reconciler.show(String(number))
+                reconciler.show(number.raw)
                 return .success()
             case .summonWorkspace(let number):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
-                reconciler.summon(String(number))
+                reconciler.summon(number.raw)
                 return .success()
             case .moveWorkspaceToDisplay(let target):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
@@ -159,7 +159,7 @@ public final class CommandHandler {
             case .moveNodeToWorkspace(let number):
                 switch windowForCommand(allowFloating: true) {
                 case .success(let window):
-                    reconciler.move(window, toWorkspace: String(number))
+                    reconciler.move(window, toWorkspace: number.raw)
                     return .success()
                 case .failure(let failure):
                     return .failure(failure.message)
@@ -251,18 +251,13 @@ public final class CommandHandler {
         return .success()
     }
 
-    private func changeLayout(_ change: LayoutChange) -> IPCResponse {
+    private func changeLayout(_ changes: [LayoutChange]) -> IPCResponse {
         let window: WindowID
         switch windowForCommand() {
         case .success(let found): window = found
         case .failure(let failure): return .failure(failure.message)
         }
-        switch change {
-        case .set(let orientation): reconciler.workspace.setOrientation(orientation, around: window)
-        case .toggle: reconciler.workspace.toggleOrientation(around: window)
-        case .accordion: reconciler.workspace.setAccordion(true, around: window)
-        case .tiles: reconciler.workspace.setAccordion(false, around: window)
-        }
+        reconciler.workspace.changeLayout(changes, around: window)
         reconciler.reconcile()
         return .success()
     }

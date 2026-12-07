@@ -55,9 +55,17 @@ struct KeybindingTests {
         #expect(byKeys["alt-shift-l"] == .move(.right))
         #expect(byKeys["alt-3"] == .workspace(3))
         #expect(byKeys["alt-shift-9"] == .moveNodeToWorkspace(9))
-        #expect(byKeys["alt-slash"] == .layout(.toggle))
+        #expect(byKeys["alt-slash"] == .layout([.tiles, .set(.horizontal), .set(.vertical)]))
         #expect(byKeys["alt-shift-space"] == .toggleFloating)
-        #expect(byKeys["alt-shift-r"] == .reloadConfig)
-        #expect(bindings.count == 4 + 4 + 9 + 9 + 4 + 1 + 9 + 4 + 3 + 5 + 2)
+        #expect(byKeys["ctrl-alt-r"] == .reloadConfig)
+        #expect(byKeys["ctrl-alt-b"] == .balance)
+        #expect(byKeys["alt-comma"] == .layout([.accordion, .set(.horizontal), .set(.vertical)]))
+        // Letters other than h, j, k, l are free for workspaces.
+        let letters = "abcdefgimnopqrstuvwxyz".map(String.init)
+        for letter in letters {
+            #expect(byKeys["alt-\(letter)"] == nil, "alt-\(letter)")
+            #expect(byKeys["alt-shift-\(letter)"] == nil, "alt-shift-\(letter)")
+        }
+        #expect(bindings.count == 4 + 4 + 9 + 9 + 4 + 1 + 9 + 4 + 2 + 5 + 2)
     }
 }
