@@ -42,7 +42,7 @@ public struct ArgumentSpec: Hashable, Sendable {
 
     /// `left|right|up|down`, `1-9`, `name` or `+N|-N`
     public var placeholder: String {
-        if let range { return "\(range.lowerBound)-\(range.upperBound)" }
+        if let range { return (values + ["\(range.lowerBound)-\(range.upperBound)"]).joined(separator: "|") }
         if isAmount { return "+N|-N" }
         if isWorkspaceName { return "name" }
         if isText { return name }
@@ -51,7 +51,10 @@ public struct ArgumentSpec: Hashable, Sendable {
 
     /// `left, right, up or down`, or `a number from 1 to 9`
     public var choices: String {
-        if let range { return "a number from \(range.lowerBound) to \(range.upperBound)" }
+        if let range {
+            return values.map { "\($0), " }.joined()
+                + "a number from \(range.lowerBound) to \(range.upperBound)"
+        }
         if isAmount { return "a number of points such as +50 or -50" }
         if isText { return "any \(name)" }
         if isWorkspaceName {
@@ -63,7 +66,8 @@ public struct ArgumentSpec: Hashable, Sendable {
 
     /// Whether the word is a valid value of this argument.
     public func accepts(_ word: String) -> Bool {
-        if let range { return Int(word).map(range.contains) ?? false }
+        if let range, let number = Int(word) { return range.contains(number) }
+        if range != nil { return values.contains(word) }
         if isAmount { return Self.amount(word) != nil }
         if isWorkspaceName { return WorkspaceName.isValid(word) }
         if isText { return true }
@@ -125,14 +129,18 @@ public struct CommandSpec: Hashable, Sendable {
         self.init(name: name, arguments: arguments, summary: summary, flags: flags)
     }
 
-    public init(name: String, arguments: [ArgumentSpec], summary: Localized, options: [ArgumentSpec]) {
-        self.init(name: name, arguments: arguments, summary: summary)
+    public init(
+        name: String, arguments: [ArgumentSpec], flags: [String] = [], summary: Localized,
+        options: [ArgumentSpec]
+    ) {
+        self.init(name: name, arguments: arguments, summary: summary, flags: flags)
         self.options = options
     }
 
     /// `focus <left|right|up|down>`
     public var usage: String {
-        ([name] + flags.map { "[\($0)]" } + options.map { "[\($0.name) \($0.placeholder)]" }
+        ([name] + flags.map { "[\($0)]" }
+            + options.map { "[\($0.name) \($0.isText ? "<text>" : $0.placeholder)]" }
             + arguments.map { "<\($0.placeholder)>" + ($0.isVariadic ? "..." : "") })
             .joined(separator: " ")
     }
@@ -361,13 +369,32 @@ public struct CommandSpec: Hashable, Sendable {
                     "Виводить стан віконного менеджера у JSON: дерево, вікна та їхні рамки, фокус, налаштування."
             )),
         CommandSpec(
-            name: "list-windows", arguments: [],
+            name: "list-windows", arguments: [], flags: ["--all", "--focused", "--json"],
             summary: Localized(
                 en:
-                    "Print every window VHSpaces sees as JSON, with `managed: true` for the windows it manages and `floating: true` for those it does not tile.",
+                    "Without options, print every window VHSpaces sees as JSON, with `managed: true` for the windows it manages and `floating: true` for those it does not tile. With `--all`, `--focused` or `--workspace` (a name, `focused` or `visible`), print the windows it manages there, one per line in `--format` or as `--json`.",
                 uk:
-                    "Виводить у JSON усі вікна, які бачить VHSpaces; у тих, якими він керує, `managed: true`, а в тих, які він не розкладає, `floating: true`."
-            )),
+                    "Без параметрів виводить у JSON усі вікна, які бачить VHSpaces; у тих, якими він керує, `managed: true`, а в тих, які він не розкладає, `floating: true`. З `--all`, `--focused` чи `--workspace` (назва, `focused` або `visible`) виводить вікна, якими він там керує, по одному в рядку у форматі `--format` або як `--json`."
+            ),
+            options: [.windowWorkspace, .format]),
+        CommandSpec(
+            name: "list-workspaces", arguments: [], flags: ["--all", "--focused", "--json"],
+            summary: Localized(
+                en:
+                    "Print the workspaces of the menu's list, one name per line: `--all` (the default), the `--focused` one, or those of a display with `--monitor`; `--empty` and `--visible` filter them.",
+                uk:
+                    "Виводить робочі простори зі списку меню, по назві в рядку: `--all` (типово), той, що у `--focused`, або простори дисплея з `--monitor`; `--empty` і `--visible` їх фільтрують."
+            ),
+            options: [.monitor, .empty, .visible, .format]),
+        CommandSpec(
+            name: "list-monitors", arguments: [], flags: ["--focused", "--json"],
+            summary: Localized(
+                en:
+                    "Print the displays, numbered left to right as in the config, with their names: all of them or the `--focused` one.",
+                uk:
+                    "Виводить дисплеї, пронумеровані зліва направо, як у налаштуваннях, з їхніми назвами: усі або той, що у `--focused`."
+            ),
+            options: [.format]),
         CommandSpec(
             name: "ping", arguments: [],
             summary: Localized(

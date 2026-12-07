@@ -159,6 +159,8 @@ public final class CommandHandler {
                 return .success(try JSONValue(encoding: debugState()))
             case .listWindows:
                 return .success(try JSONValue(encoding: windowStates()))
+            case .queryWindows, .listWorkspaces, .listMonitors:
+                return query(command) ?? .failure("\(command.name) is not available")
             case .ping:
                 return .success(.string("\(VHSpacesInfo.versionLine) (pid \(getpid()))"))
             case .enable, .disable:

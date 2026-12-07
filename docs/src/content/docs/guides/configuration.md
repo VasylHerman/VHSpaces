@@ -191,6 +191,30 @@ on-focus-changed = ['move-mouse window-lazy-center']
 - Programs run after the change, never holding up VHSpaces, with Homebrew's folders on their
   `PATH`. Their output is discarded.
 
+### Asking VHSpaces from a status bar
+
+A status bar or a script asks VHSpaces what there is with the query
+[commands](../../reference/commands/), which print one line per item:
+
+```sh
+vhspaces list-workspaces --all                  # 1 … 9 and any other workspace with windows
+vhspaces list-workspaces --monitor focused --empty no
+vhspaces list-windows --workspace focused --format '%{app-name}: %{window-title}'
+vhspaces list-windows --focused --json          # every field, as JSON
+vhspaces list-monitors                          # 1 | LG HDR 4K, numbered left to right
+```
+
+- `list-windows` takes `--all`, `--focused` or `--workspace <name|focused|visible>`;
+  `list-workspaces` takes `--all`, `--focused` or `--monitor <focused|all|N>`, then
+  `--empty yes|no` and `--visible yes|no`.
+- `--format` fields: `%{window-id}`, `%{window-title}`, `%{app-name}`, `%{app-bundle-id}`,
+  `%{app-pid}`, `%{workspace}`, `%{workspace-is-focused}`, `%{workspace-is-visible}`,
+  `%{monitor-id}`, `%{monitor-name}` and `%{monitor-is-main}`, each where it applies.
+- A workspace that is not shown belongs to the display it comes back on: the one it is pinned to,
+  or the one it was last shown on.
+- Scripts written for another window manager work once they call `vhspaces` and read the
+  `VHSPACES_*` variables above.
+
 ## Trying VHSpaces on some apps only
 
 While trying VHSpaces out, you can let it manage only some apps, or work out the layout without
