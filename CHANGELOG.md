@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.20.3] - 2026-12-07
+
+### Fixes
+
+- **core:** [#87](https://github.com/VasylHerman/VHSpaces/issues/87) give windows their minimum size instead of overlapping
+
 ## [0.20.2] - 2026-12-07
 
 ### Fixes
