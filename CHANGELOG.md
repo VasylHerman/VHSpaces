@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.12.0] - 2026-12-07
+
+### Features
+
+- **core:** [#77](https://github.com/VasylHerman/VHSpaces/issues/77) add named workspaces and two-key layout defaults (**breaking**)
+
 ## [0.11.0] - 2026-12-07
 
 ### Features
