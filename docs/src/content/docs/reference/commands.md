@@ -30,6 +30,8 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `swap <left\|right\|up\|down>` | Swap the focused window with its neighbour in that direction: each takes the other's place and size. |
 | `close [--quit-if-last-window]` | Close the focused window, like its close button. With `--quit-if-last-window`, quit the app when it was its last window. |
 | `focus-back-and-forth` | Focus the window that had focus before this one, also on another workspace. |
+| `fullscreen [on] [off] [--no-outer-gaps]` | Make the focused window fill its display, over the gaps, or put it back in the layout; without `on` or `off` it toggles. With `--no-outer-gaps` it covers the outer gaps too. The other windows keep their places behind it. |
+| `macos-native-fullscreen [on] [off]` | Put the focused window into macOS fullscreen in its own Space, like the green button, or take it out; without `on` or `off` it toggles. VHSpaces leaves such windows alone. |
 | `exec-and-forget <shell command>...` | Run a shell command with `/bin/bash -c` and do not wait for it, e.g. `exec-and-forget open -a Mail`. Homebrew's folders are on its `PATH`. |
 | `move-mouse <monitor-lazy-center\|window-lazy-center>` | Move the mouse pointer to the middle of the display with focus (`monitor-lazy-center`) or of the focused window (`window-lazy-center`), unless it is there already. |
 | `reload-config` | Read the config file again. |

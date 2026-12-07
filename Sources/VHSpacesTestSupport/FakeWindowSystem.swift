@@ -116,6 +116,14 @@ public final class FakeWindowSystem: WindowSystem {
         closeWindow(window)
     }
 
+    public func setNativeFullscreen(_ window: WindowID, _ on: Bool) throws(WindowSystemError) {
+        _ = try indexOf(window)
+        guard !failingWindows.contains(window) else {
+            throw .operationFailed(window, reason: "simulated failure")
+        }
+        setFullscreen(window, on)
+    }
+
     /// Apps asked to quit through `quit(_:)`; they quit at once.
     public private(set) var quitRequests: [ProcessID] = []
 

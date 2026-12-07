@@ -165,6 +165,14 @@ final class AccessibilityWindowSystem: WindowSystem {
         try check(button.perform(AX.Action.press), window, "close")
     }
 
+    func setNativeFullscreen(_ window: WindowID, _ on: Bool) throws(WindowSystemError) {
+        let element = try windowElement(window)
+        try check(
+            element.set(AX.Attribute.fullScreen, (on ? kCFBooleanTrue : kCFBooleanFalse) as CFBoolean),
+            window,
+            "fullscreen")
+    }
+
     func quit(_ app: ProcessID) {
         NSRunningApplication(processIdentifier: app)?.terminate()
     }

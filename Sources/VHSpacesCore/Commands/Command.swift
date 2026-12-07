@@ -140,6 +140,10 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case swap(Direction)
     case close(quitIfLastWindow: Bool)
     case focusBackAndForth
+    /// `fullscreen [on|off] [--no-outer-gaps]`: `nil` toggles.
+    case fullscreen(Bool?, noOuterGaps: Bool)
+    /// `macos-native-fullscreen [on|off]`: `nil` toggles.
+    case nativeFullscreen(Bool?)
     case reloadConfig
     case enable
     case disable
@@ -178,6 +182,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .swap: "swap"
         case .close: "close"
         case .focusBackAndForth: "focus-back-and-forth"
+        case .fullscreen: "fullscreen"
+        case .nativeFullscreen: "macos-native-fullscreen"
         case .reloadConfig: "reload-config"
         case .enable: "enable"
         case .disable: "disable"
@@ -204,6 +210,9 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
             ]
         case .swap(let direction): [direction.rawValue]
         case .close(let quit): quit ? ["--quit-if-last-window"] : []
+        case .fullscreen(let state, let noOuterGaps):
+            (state.map { [$0 ? "on" : "off"] } ?? []) + (noOuterGaps ? ["--no-outer-gaps"] : [])
+        case .nativeFullscreen(let state): state.map { [$0 ? "on" : "off"] } ?? []
         case .workspace(let name), .moveNodeToWorkspace(let name), .summonWorkspace(let name): [name.raw]
         case .moveWorkspaceToMonitor(let target, let wrap), .focusMonitor(let target, let wrap):
             (wrap ? ["--wrap-around"] : []) + [target.description]
@@ -289,6 +298,14 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "swap": return .swap(try value(0, direction))
         case "close": return .close(quitIfLastWindow: flags.contains("--quit-if-last-window"))
         case "focus-back-and-forth": return .focusBackAndForth
+        case "fullscreen", "macos-native-fullscreen":
+            if flags.contains("on") && flags.contains("off") {
+                throw .invalidArgument(spec, argument: ArgumentSpec.onOff, value: "on off")
+            }
+            let state: Bool? = flags.contains("on") ? true : flags.contains("off") ? false : nil
+            return name == "fullscreen"
+                ? .fullscreen(state, noOuterGaps: flags.contains("--no-outer-gaps"))
+                : .nativeFullscreen(state)
         case "move-workspace-to-monitor":
             return .moveWorkspaceToMonitor(
                 try value(0, DisplayTarget.init), wrapAround: flags.contains("--wrap-around"))
