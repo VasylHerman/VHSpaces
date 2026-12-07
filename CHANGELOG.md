@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.24.0] - 2026-12-07
+
+### Features
+
+- **core:** [#124](https://github.com/VasylHerman/VHSpaces/issues/124) run programs on startup, workspace change and focus change
+
 ## [0.23.0] - 2026-12-07
 
 ### Features
