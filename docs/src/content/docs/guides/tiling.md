@@ -89,6 +89,11 @@ When the window already fills that dimension, its container is resized instead: 
 gives every window of the workspace an equal share again. `debug-state` shows a node's `weight`
 when it is not 1.
 
+Some apps cannot get smaller than a certain size (a browser, for example, stays about 500 points
+wide). When an app keeps its window bigger than its place, VHSpaces remembers that size and lays
+the windows out again: that window keeps its minimum and the others next to it share the rest, so
+nothing overlaps. Only when the minimums do not fit on the display do the windows overlap.
+
 ## Floating windows
 
 `vhspaces toggle-floating` (`alt-shift-space`) takes the focused window out of the layout. It

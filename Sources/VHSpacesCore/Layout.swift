@@ -48,17 +48,73 @@ extension Workspace {
     /// Each container splits its length among its children by their weights, minus the inner gaps.
     /// Frames are whole points: the remainder of the division goes to the last child, so the
     /// frames exactly fill the area and never overlap.
-    public func layout(in area: Rect, gaps: Gaps = .none, accordionPadding: Double = accordionStep)
-        -> [WindowID: Rect]
-    {
+    ///
+    /// A window with a known minimum size (an app that refuses to get smaller) gets at least that
+    /// much along its container's direction, and the others share the rest by their weights. When
+    /// the minimums do not fit, the weights alone decide, and the app overlaps its neighbours.
+    public func layout(
+        in area: Rect, gaps: Gaps = .none, accordionPadding: Double = accordionStep,
+        minimums: [WindowID: Size] = [:]
+    ) -> [WindowID: Rect] {
         var frames: [WindowID: Rect] = [:]
-        layOut(root, in: gaps.content(of: area).rounded, gaps: gaps, padding: accordionPadding, into: &frames)
+        let context = LayoutContext(gaps: gaps, padding: accordionPadding, minimums: minimums)
+        layOut(root, in: gaps.content(of: area).rounded, context, into: &frames)
         return frames
     }
 
+    private struct LayoutContext {
+        var gaps: Gaps
+        var padding: Double
+        var minimums: [WindowID: Size]
+
+        /// The smallest length `node` can take along the horizontal or vertical axis.
+        func minimum(of node: TreeNode, horizontal: Bool) -> Double {
+            if let window = node as? WindowNode {
+                let size = minimums[window.id]
+                return (horizontal ? size?.width : size?.height)?.rounded(.up) ?? 0
+            }
+            guard let container = node as? Container, !container.children.isEmpty else { return 0 }
+            let children = container.children.map { minimum(of: $0, horizontal: horizontal) }
+            let largest = children.max() ?? 0
+            let along = (container.orientation == .horizontal) == horizontal
+            guard along else { return largest }
+            let extra = Double(children.count - 1)
+            if container.isAccordion { return largest + padding * extra }
+            let gap = (horizontal ? gaps.innerHorizontal : gaps.innerVertical).rounded()
+            return children.reduce(0, +) + gap * extra
+        }
+    }
+
+    /// Lengths that add up to `available`: by weight, but each at least its minimum when they
+    /// all fit.
+    private static func lengths(available: Double, weights: [Double], minimums: [Double]) -> [Double] {
+        let weights = weights.map { max(0, $0) }
+        func share(_ total: Double, among indices: [Int]) -> [Int: Double] {
+            let weight = indices.reduce(0) { $0 + weights[$1] }
+            return Dictionary(
+                uniqueKeysWithValues: indices.map {
+                    ($0, weight > 0 ? total * weights[$0] / weight : total / Double(indices.count))
+                })
+        }
+        let all = Array(weights.indices)
+        var result = share(available, among: all)
+        guard minimums.reduce(0, +) <= available else { return all.map { result[$0] ?? 0 } }
+        var fixed: Set<Int> = []
+        while let short = all.first(where: { !fixed.contains($0) && (result[$0] ?? 0) < minimums[$0] }) {
+            fixed.insert(short)
+            let rest = all.filter { !fixed.contains($0) }
+            let left = available - fixed.reduce(0) { $0 + minimums[$1] }
+            result = share(left, among: rest)
+            for index in fixed { result[index] = minimums[index] }
+        }
+        return all.map { result[$0] ?? 0 }
+    }
+
     private func layOut(
-        _ node: TreeNode, in rect: Rect, gaps: Gaps, padding: Double, into frames: inout [WindowID: Rect]
+        _ node: TreeNode, in rect: Rect, _ context: LayoutContext, into frames: inout [WindowID: Rect]
     ) {
+        let gaps = context.gaps
+        let padding = context.padding
         if let window = node as? WindowNode {
             frames[window.id] = rect
             return
@@ -78,7 +134,7 @@ extension Workspace {
                     horizontal
                     ? Rect(x: rect.minX + offset, y: rect.minY, width: length, height: rect.height)
                     : Rect(x: rect.minX, y: rect.minY + offset, width: rect.width, height: length)
-                layOut(child, in: childRect, gaps: gaps, padding: padding, into: &frames)
+                layOut(child, in: childRect, context, into: &frames)
             }
             return
         }
@@ -86,20 +142,20 @@ extension Workspace {
         let gap = (horizontal ? gaps.innerHorizontal : gaps.innerVertical).rounded()
         let total = horizontal ? rect.width : rect.height
         let available = max(0, total - gap * Double(count - 1))
-        let totalWeight = container.children.reduce(0) { $0 + max(0, $1.weight) }
+        let shares = Self.lengths(
+            available: available, weights: container.children.map(\.weight),
+            minimums: container.children.map { context.minimum(of: $0, horizontal: horizontal) })
 
         var offset = horizontal ? rect.minX : rect.minY
         for (position, child) in container.children.enumerated() {
             let isLast = position == count - 1
             let end = horizontal ? rect.maxX : rect.maxY
-            let fraction =
-                totalWeight > 0 ? max(0, child.weight) / totalWeight : 1 / Double(count)
-            let length = isLast ? max(0, end - offset) : (available * fraction).rounded(.down)
+            let length = isLast ? max(0, end - offset) : shares[position].rounded(.down)
             let childRect =
                 horizontal
                 ? Rect(x: offset, y: rect.minY, width: length, height: rect.height)
                 : Rect(x: rect.minX, y: offset, width: rect.width, height: length)
-            layOut(child, in: childRect, gaps: gaps, padding: padding, into: &frames)
+            layOut(child, in: childRect, context, into: &frames)
             offset += length + gap
         }
     }
