@@ -70,9 +70,10 @@ focus, so that display's workspace becomes the current one, and moving the windo
 right away. Whenever no window of the current workspace has focus, window commands act on the
 window that has focus on another display.
 
-The menu bar shows the workspace of every display, left to right as the displays are arranged,
-the current one in bold: `1 │ 2` with **2** bold means two displays, and the right one has focus.
-With one display it shows just its workspace. The menu names each display and its workspace.
+The menu bar shows the workspace of every display, left to right as the displays are arranged, the
+current one in bold: `1 │ 2` with **2** bold means two displays, and the right one has focus. With
+one display it shows just its workspace. The menu lists every workspace with its apps
+(`S – Slack`): the ones in `workspaces` first, then the others by name. Click one to switch to it.
 
 - `workspace <name>` for a workspace on another display moves focus there. A hidden workspace
   takes the place of the current one on its display.

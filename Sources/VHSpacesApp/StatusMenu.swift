@@ -88,15 +88,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             menu.addItem(action("Open Accessibility Settings…", #selector(openSettings)))
             menu.addItem(.separator())
         } else {
-            let status = controller.displayStatus
-            if status.count > 1 {
-                for display in status {
-                    let current = display.isCurrent ? " (current)" : ""
-                    menu.addItem(
-                        disabled("\(Self.name(of: display.frame)): workspace \(display.workspace)\(current)"))
-                }
-            } else {
-                menu.addItem(disabled("Workspace \(controller.workspaceName)"))
+            menu.addItem(.sectionHeader(title: "Workspaces"))
+            let several = controller.displayStatus.count > 1
+            for entry in controller.workspaceList {
+                menu.addItem(
+                    workspaceItem(entry, displayName: several ? entry.display.map(Self.name(of:)) : nil))
             }
             menu.addItem(.separator())
         }
@@ -136,6 +132,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     // MARK: - Actions
 
+    @objc private func showWorkspace(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        controller.showWorkspace(name)
+    }
+
     @objc private func toggleEnabled() {
         controller.setEnabled(!controller.isEnabled)
     }
@@ -167,6 +168,22 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     // MARK: - Items
+
+    /// `S – Slack`, monospaced so the names line up: checked when current, bold when another
+    /// display shows it. Clicking it shows the workspace; greyed out while VHSpaces is off.
+    private func workspaceItem(_ entry: WorkspaceEntry, displayName: String?) -> NSMenuItem {
+        let item = action(entry.label(displayName: displayName), #selector(showWorkspace(_:)))
+        item.representedObject = entry.name
+        item.state = entry.isCurrent ? .on : .off
+        // Off (Enabled unchecked), `workspace` does nothing.
+        item.isEnabled = controller.isActive
+        let size = NSFont.menuFont(ofSize: 0).pointSize
+        let weight: NSFont.Weight = entry.display != nil && !entry.isCurrent ? .bold : .regular
+        item.attributedTitle = NSAttributedString(
+            string: item.title, attributes: [.font: NSFont.monospacedSystemFont(ofSize: size, weight: weight)]
+        )
+        return item
+    }
 
     private func action(_ title: String, _ selector: Selector, key: String = "") -> NSMenuItem {
         let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)

@@ -112,9 +112,16 @@ final class AppController: AppControl {
     private(set) var isTrusted = false
     /// Managing windows right now.
     var isActive: Bool { isEnabled && isTrusted }
-    var workspaceName: String { reconciler.workspace.name }
     /// Every display's workspace, left to right, the current one marked.
     var displayStatus: [DisplayStatus] { reconciler.status }
+    /// The workspaces for the menu, with their apps.
+    var workspaceList: [WorkspaceEntry] { reconciler.workspaceList }
+
+    /// What `workspace <name>` does: from the menu.
+    func showWorkspace(_ name: String) {
+        guard let name = WorkspaceName(validating: name) else { return }
+        _ = commands.execute(.workspace(name))
+    }
     var allowlist: [String] { options.allow.sorted() }
 
     /// How long moves and resizes must pause before VHSpaces snaps windows back.
