@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.20.0] - 2026-12-07
+
+### Features
+
+- **core:** [#81](https://github.com/VasylHerman/VHSpaces/issues/81) add binding modes, multi-command keys and service commands
+
 ## [0.19.0] - 2026-12-07
 
 ### Features
