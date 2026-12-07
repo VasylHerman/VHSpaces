@@ -100,12 +100,10 @@ struct ConfigTests {
                 WindowRule(app: "com.apple.systempreferences", float: true),
                 WindowRule(appName: "chat", workspace: "C"),
             ])
-        // Read and left alone, each with its line; never an error. Settings that match what
-        // VHSpaces does anyway (normalization on) are not listed.
-        #expect(
-            config.ignored == [
-                "line 3: after-startup-command"
-            ])
+        #expect(config.startupCommands == [.execAndForget("open -a Mail")])
+        // Every line is supported; settings that match what VHSpaces does anyway (normalization
+        // on) are accepted as they are.
+        #expect(config.ignored.isEmpty)
     }
 
     @Test("only binding modes other than main take keys without modifiers")

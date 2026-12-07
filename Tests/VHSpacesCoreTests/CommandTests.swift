@@ -20,6 +20,7 @@ let everyCommand: [Command] =
         .layout([.tiles]), .layout([.tiles, .set(.horizontal), .set(.vertical)]),
         .layout([.floating, .tiling]), .joinWith(.left), .joinWith(.down), .flattenWorkspaceTree,
         .closeAllWindowsButCurrent, .mode("main"), .mode("service"),
+        .execAndForget("open -a Mail"), .moveMouse(.monitorLazyCenter), .moveMouse(.windowLazyCenter),
         .workspace("S"), .workspaceBackAndForth, .moveNodeToWorkspace("mail-2"), .summonWorkspace("Пошта"),
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .runCallback(forEveryWindow: true), .runCallback(forEveryWindow: false),

@@ -20,6 +20,9 @@ description: Усі параметри у vhspaces.toml.
 | `[[on-window-detected]]` | список таблиць |  | Правило для нових вікон: умови `if.app-id` (ідентифікатор програми), `if.app-name-regex-substring`, `if.window-title-regex-substring` і `if.workspace`, які мають справджуватися всі, та `run` — або `move-node-to-workspace <name>`, щоб відкривати їх у цьому просторі, або `layout floating`, щоб не розкладати їх. Діє перше правило, що підходить; з `check-further-callbacks = true` — і наступні, що підходять. |
 | `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` або `[]` | `[]` | Коли клавіша чи команда переводить фокус на інший дисплей, переносити вказівник миші в його центр, якщо він ще не на цьому дисплеї. Клацання мишею його не переносять. |
 | `[workspace-to-monitor-force-assignment]` | таблиця |  | Закріплює простори за дисплеями: `<workspace> = 'main'`, `'secondary'`, номер від 1 (зліва направо), шаблон назви дисплея або їх список; діє перший під'єднаний. Закріплений простір завжди показується там і не переноситься. |
+| `after-startup-command` | список команд | `[]` | Команди, що виконуються один раз, коли VHSpaces починає керувати вікнами, як-от `exec-and-forget sketchybar`. |
+| `exec-on-workspace-change` | програма й аргументи | `[]` | Програма, що запускається під час кожної зміни простору, з `VHSPACES_FOCUSED_WORKSPACE` і `VHSPACES_PREV_WORKSPACE` у середовищі; зупиняється через 10 секунд. |
+| `on-focus-changed` | список команд | `[]` | Команди, що виконуються щоразу, коли фокус переходить до іншого вікна, як-от `move-mouse window-lazy-center`. |
 | `start-at-login` | true або false |  | Запускати VHSpaces під час входу в систему, як Launch at Login у меню. |
 
 ## Приклад

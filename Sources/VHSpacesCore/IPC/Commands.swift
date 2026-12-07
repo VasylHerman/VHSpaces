@@ -67,6 +67,15 @@ public struct KeybindingStatus: Hashable, Sendable, Codable {
     }
 }
 
+/// Starts programs for `exec-and-forget` and `exec-on-workspace-change`. The app runs real
+/// processes; tests record what would run.
+@MainActor
+public protocol ProgramRunner: AnyObject {
+    /// Start `arguments[0]` with the rest as its arguments and `environment` added to the app's
+    /// own, without waiting. With a `timeout`, it is stopped if it is still running by then.
+    func run(_ arguments: [String], environment: [String: String], timeout: Duration?)
+}
+
 /// Answers IPC requests from the reconciler's state.
 @MainActor
 public final class CommandHandler {
@@ -77,6 +86,51 @@ public final class CommandHandler {
     public init(reconciler: Reconciler, settings: RuntimeSettings) {
         self.reconciler = reconciler
         self.settings = settings
+    }
+
+    // MARK: - Hooks
+
+    public weak var runner: (any ProgramRunner)?
+    /// `exec-on-workspace-change`: a program and its arguments; empty for none.
+    public private(set) var workspaceChangeProgram: [String] = []
+    /// `on-focus-changed`: commands run when another window gets focus.
+    public private(set) var focusChangeCommands: [Command] = []
+    /// A hanging `exec-on-workspace-change` program is stopped after this long.
+    public static let hookTimeout: Duration = .seconds(10)
+
+    /// Set the hooks from the config; the reconciler collects events only while there are any.
+    public func setHooks(workspaceChange: [String], focusChange: [Command]) {
+        workspaceChangeProgram = workspaceChange
+        focusChangeCommands = focusChange
+        reconciler.queuesHooks = !workspaceChange.isEmpty || !focusChange.isEmpty
+        if !reconciler.queuesHooks { _ = reconciler.takeHookEvents() }
+    }
+
+    /// Run the hooks for what happened since the last call: the program once per workspace
+    /// change, the focus commands once however often focus changed.
+    public func runHooks() {
+        let events = reconciler.takeHookEvents()
+        var focusChanged = false
+        for event in events {
+            switch event {
+            case .workspaceChanged(let from, let to):
+                guard !workspaceChangeProgram.isEmpty else { continue }
+                runner?.run(
+                    workspaceChangeProgram,
+                    environment: ["VHSPACES_FOCUSED_WORKSPACE": to, "VHSPACES_PREV_WORKSPACE": from],
+                    timeout: Self.hookTimeout)
+            case .focusChanged:
+                focusChanged = true
+            }
+        }
+        if focusChanged {
+            for command in focusChangeCommands { _ = execute(command) }
+        }
+    }
+
+    /// `after-startup-command`: once, when VHSpaces starts managing windows.
+    public func runStartupCommands(_ commands: [Command]) {
+        for command in commands { _ = execute(command) }
     }
 
     public func handle(_ request: IPCRequest) -> IPCResponse {
@@ -204,6 +258,14 @@ public final class CommandHandler {
                     if (try? reconciler.system.close(other)) != nil { closed += 1 }
                 }
                 return .success(.string("closed \(closed) window\(closed == 1 ? "" : "s")"))
+            case .execAndForget(let text):
+                guard let runner else { return .failure("\(command.name) is not available") }
+                runner.run(["/bin/bash", "-c", text], environment: [:], timeout: nil)
+                return .success()
+            case .moveMouse(let target):
+                guard !reconciler.isPaused else { return .failure(Self.notManaging) }
+                reconciler.moveMouse(to: target)
+                return .success()
             case .mode(let name):
                 guard let control else { return .failure("\(command.name) is not available") }
                 guard control.setMode(name) else {

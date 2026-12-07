@@ -61,6 +61,12 @@ public enum DisplayTarget: Hashable, Sendable, CustomStringConvertible {
     }
 }
 
+/// Where `move-mouse` puts the pointer.
+public enum MouseTarget: String, CaseIterable, Hashable, Sendable {
+    case monitorLazyCenter = "monitor-lazy-center"
+    case windowLazyCenter = "window-lazy-center"
+}
+
 /// A value of `layout`.
 public enum LayoutChange: Hashable, Sendable {
     /// Side by side (`h`, `horizontal`) or stacked (`v`, `vertical`); an accordion stays one.
@@ -124,6 +130,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case flattenWorkspaceTree
     case closeAllWindowsButCurrent
     case mode(String)
+    case execAndForget(String)
+    case moveMouse(MouseTarget)
     case reloadConfig
     case enable
     case disable
@@ -154,6 +162,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .flattenWorkspaceTree: "flatten-workspace-tree"
         case .closeAllWindowsButCurrent: "close-all-windows-but-current"
         case .mode: "mode"
+        case .execAndForget: "exec-and-forget"
+        case .moveMouse: "move-mouse"
         case .reloadConfig: "reload-config"
         case .enable: "enable"
         case .disable: "disable"
@@ -168,6 +178,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .focus(let direction), .move(let direction), .joinWith(let direction): [direction.rawValue]
         case .mode(let name): [name]
+        case .execAndForget(let text): [text]
+        case .moveMouse(let target): [target.rawValue]
         case .workspace(let name), .moveNodeToWorkspace(let name), .summonWorkspace(let name): [name.raw]
         case .moveWorkspaceToMonitor(let target, let wrap), .focusMonitor(let target, let wrap):
             (wrap ? ["--wrap-around"] : []) + [target.description]
@@ -192,7 +204,16 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
 
     /// Parse a line such as `focus left`. Words are separated by spaces or tabs.
     public static func parse(_ line: String) throws(CommandError) -> Command {
-        try parse(words: line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init))
+        // A shell command keeps its own spacing and quotes.
+        let trimmed = line.drop { $0 == " " || $0 == "\t" }
+        let name = "exec-and-forget"
+        if trimmed.hasPrefix(name), let next = trimmed.dropFirst(name.count).first,
+            next == " " || next == "\t"
+        {
+            let text = trimmed.dropFirst(name.count).drop { $0 == " " || $0 == "\t" }
+            return .execAndForget(String(text))
+        }
+        return try parse(words: line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init))
     }
 
     public static func parse(words: [String]) throws(CommandError) -> Command {
@@ -252,6 +273,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "join-with": return .joinWith(try value(0, direction))
         case "flatten-workspace-tree": return .flattenWorkspaceTree
         case "close-all-windows-but-current": return .closeAllWindowsButCurrent
+        case "exec-and-forget": return .execAndForget(arguments.joined(separator: " "))
+        case "move-mouse": return .moveMouse(try value(0) { MouseTarget(rawValue: $0) })
         case "mode": return .mode(try value(0) { ArgumentSpec.mode.accepts($0) ? $0 : nil })
         case "reload-config": return .reloadConfig
         case "enable": return .enable

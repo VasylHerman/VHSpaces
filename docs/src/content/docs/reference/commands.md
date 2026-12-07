@@ -26,6 +26,8 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `flatten-workspace-tree` | Remove every nested container of the current workspace: its windows end up in one row. |
 | `close-all-windows-but-current` | Close every window of the current workspace but the focused one, like clicking their close buttons. |
 | `mode <name>` | Switch the keys to those of a binding mode, `[mode.<name>.binding]` in the config; `mode main` switches back. |
+| `exec-and-forget <shell command>...` | Run a shell command with `/bin/bash -c` and do not wait for it, e.g. `exec-and-forget open -a Mail`. Homebrew's folders are on its `PATH`. |
+| `move-mouse <monitor-lazy-center\|window-lazy-center>` | Move the mouse pointer to the middle of the display with focus (`monitor-lazy-center`) or of the focused window (`window-lazy-center`), unless it is there already. |
 | `reload-config` | Read the config file again. |
 | `enable` | Start managing windows again, like **Enabled** in the menu. |
 | `disable` | Stop managing windows and bring every window back on screen. VHSpaces keeps running. |

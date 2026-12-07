@@ -26,6 +26,8 @@ description: Усі команди, які розуміє VHSpaces.
 | `flatten-workspace-tree` | Прибирає всі вкладені контейнери поточного робочого простору: його вікна стають в один ряд. |
 | `close-all-windows-but-current` | Закриває всі вікна поточного робочого простору, крім вікна у фокусі, як кнопка закриття. |
 | `mode <name>` | Перемикає клавіші на клавіші режиму, `[mode.<name>.binding]` у налаштуваннях; `mode main` повертає основні. |
+| `exec-and-forget <shell command>...` | Запускає команду оболонки через `/bin/bash -c` і не чекає на неї, наприклад `exec-and-forget open -a Mail`. Теки Homebrew є в її `PATH`. |
+| `move-mouse <monitor-lazy-center\|window-lazy-center>` | Переносить вказівник миші в центр дисплея з фокусом (`monitor-lazy-center`) або вікна у фокусі (`window-lazy-center`), якщо він ще не там. |
 | `reload-config` | Заново читає файл налаштувань. |
 | `enable` | Знову вмикає керування вікнами, як пункт **Enabled** у меню. |
 | `disable` | Вимикає керування вікнами й повертає всі вікна на екран. VHSpaces продовжує працювати. |

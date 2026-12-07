@@ -24,11 +24,14 @@ public struct ArgumentSpec: Hashable, Sendable {
     public var isWorkspaceName: Bool
     /// One or more values; only the last argument can be.
     public var isVariadic: Bool
+    /// Any text: the rest of the line, such as a shell command.
+    public var isText: Bool
 
     public init(
         name: String, values: [String], range: ClosedRange<Int>? = nil, isAmount: Bool = false,
-        isWorkspaceName: Bool = false, isVariadic: Bool = false
+        isWorkspaceName: Bool = false, isVariadic: Bool = false, isText: Bool = false
     ) {
+        self.isText = isText
         self.name = name
         self.values = values
         self.range = range
@@ -42,6 +45,7 @@ public struct ArgumentSpec: Hashable, Sendable {
         if let range { return "\(range.lowerBound)-\(range.upperBound)" }
         if isAmount { return "+N|-N" }
         if isWorkspaceName { return "name" }
+        if isText { return name }
         return values.joined(separator: "|")
     }
 
@@ -49,6 +53,7 @@ public struct ArgumentSpec: Hashable, Sendable {
     public var choices: String {
         if let range { return "a number from \(range.lowerBound) to \(range.upperBound)" }
         if isAmount { return "a number of points such as +50 or -50" }
+        if isText { return "any \(name)" }
         if isWorkspaceName {
             return "a name of up to \(WorkspaceName.maxLength) letters, digits, - or _, such as 1 or S"
         }
@@ -61,6 +66,7 @@ public struct ArgumentSpec: Hashable, Sendable {
         if let range { return Int(word).map(range.contains) ?? false }
         if isAmount { return Self.amount(word) != nil }
         if isWorkspaceName { return WorkspaceName.isValid(word) }
+        if isText { return true }
         return values.contains(word)
     }
 
@@ -72,6 +78,9 @@ public struct ArgumentSpec: Hashable, Sendable {
 
     static let direction = ArgumentSpec(name: "direction", values: Direction.allCases.map(\.rawValue))
     static let workspace = ArgumentSpec(name: "workspace", values: [], isWorkspaceName: true)
+    static let shellCommand = ArgumentSpec(name: "shell command", values: [], isVariadic: true, isText: true)
+    static let mouseTarget = ArgumentSpec(
+        name: "target", values: MouseTarget.allCases.map(\.rawValue))
     static let mode = ArgumentSpec(name: "mode", values: [], isWorkspaceName: true)
     static let callback = ArgumentSpec(name: "callback", values: ["on-window-detected"])
     static let display = ArgumentSpec(
@@ -237,6 +246,22 @@ public struct CommandSpec: Hashable, Sendable {
                     "Switch the keys to those of a binding mode, `[mode.<name>.binding]` in the config; `mode main` switches back.",
                 uk:
                     "Перемикає клавіші на клавіші режиму, `[mode.<name>.binding]` у налаштуваннях; `mode main` повертає основні."
+            )),
+        CommandSpec(
+            name: "exec-and-forget", arguments: [.shellCommand],
+            summary: Localized(
+                en:
+                    "Run a shell command with `/bin/bash -c` and do not wait for it, e.g. `exec-and-forget open -a Mail`. Homebrew's folders are on its `PATH`.",
+                uk:
+                    "Запускає команду оболонки через `/bin/bash -c` і не чекає на неї, наприклад `exec-and-forget open -a Mail`. Теки Homebrew є в її `PATH`."
+            )),
+        CommandSpec(
+            name: "move-mouse", arguments: [.mouseTarget],
+            summary: Localized(
+                en:
+                    "Move the mouse pointer to the middle of the display with focus (`monitor-lazy-center`) or of the focused window (`window-lazy-center`), unless it is there already.",
+                uk:
+                    "Переносить вказівник миші в центр дисплея з фокусом (`monitor-lazy-center`) або вікна у фокусі (`window-lazy-center`), якщо він ще не там."
             )),
         CommandSpec(
             name: "reload-config", arguments: [],
