@@ -183,6 +183,9 @@ public final class Reconciler {
 
     /// Windows in the tree as last seen, so their app is known while it does not answer.
     private var known: [WindowID: WindowInfo] = [:]
+    /// The smallest size each tiled window's app accepts, learned when it refused a smaller frame.
+    /// The layout gives it at least that, and the other windows share the rest.
+    public private(set) var minimumSizes: [WindowID: Size] = [:]
     /// Frames an app insisted on: written `target`, app took `actual`. Not fought again.
     private var accepted: [WindowID: (target: Rect, actual: Rect)] = [:]
     /// The most recently focused window of each workspace, by name: new windows open next to
@@ -290,6 +293,7 @@ public final class Reconciler {
                 if let app = known[id]?.app.pid, hung.contains(app) { continue }
                 space.remove(id)
                 known[id] = nil
+                minimumSizes[id] = nil
                 accepted[id] = nil
                 result.removed.append(id)
                 rescueIfParked(existing[id], screens: screens, into: &result)
@@ -298,6 +302,7 @@ public final class Reconciler {
                 if let app = known[id]?.app.pid, hung.contains(app) { continue }
                 space.removeFloating(id)
                 known[id] = nil
+                minimumSizes[id] = nil
                 floatingFrames[id] = nil
                 result.removed.append(id)
                 rescueIfParked(existing[id], screens: screens, into: &result)
@@ -412,6 +417,7 @@ public final class Reconciler {
             guard let window = current[id] ?? existing[id] else { continue }
             targets[id] = Parking.frame(for: window.frame.size, on: screens)
         }
+        var learned = false
         for id in onScreen + hidden {
             guard let target = targets[id], let window = current[id] ?? existing[id] else { continue }
             if isSettled(window.frame, target: target, id: id) { continue }
@@ -419,6 +425,9 @@ public final class Reconciler {
             if dryRun { continue }
             do {
                 let actual = try system.setFrame(target, of: id)
+                if onScreen.contains(id), learnMinimum(of: id, target: target, actual: actual) {
+                    learned = true
+                }
                 if !actual.isClose(to: target) {
                     accepted[id] = (target, actual)  // minimum size or similar: accept it
                 } else {
@@ -429,6 +438,11 @@ public final class Reconciler {
             }
         }
 
+        // A window turned out bigger than its place: lay out again, so the others make room.
+        if learned {
+            needsReconcile = true
+            requestReconcile?(.now)
+        }
         // Not in a `defer`: a defer runs after the return value is copied, so its changes to
         // `result` would never reach the caller.
         removeUnusedWorkspaces()
@@ -730,6 +744,19 @@ public final class Reconciler {
         workspace = space
     }
 
+    /// A tiled window that stayed wider or taller than `target` cannot get smaller than that.
+    /// Returns whether its known minimum grew.
+    private func learnMinimum(of id: WindowID, target: Rect, actual: Rect) -> Bool {
+        guard workspaceOf(id)?.contains(id) == true else { return false }
+        let old = minimumSizes[id] ?? Size(width: 0, height: 0)
+        var new = old
+        if actual.width > target.width + 1 { new.width = max(old.width, actual.width) }
+        if actual.height > target.height + 1 { new.height = max(old.height, actual.height) }
+        guard new != old else { return false }
+        minimumSizes[id] = new
+        return true
+    }
+
     /// The display of the current workspace.
     public var currentDisplay: Rect? { display(of: workspace)?.frame }
 
@@ -799,7 +826,10 @@ public final class Reconciler {
         var frames: [WindowID: Rect] = [:]
         for display in displays {
             guard let space = workspace(named: display.workspace) else { continue }
-            frames.merge(space.layout(in: display.frame, gaps: gaps, accordionPadding: accordionPadding)) {
+            frames.merge(
+                space.layout(
+                    in: display.frame, gaps: gaps, accordionPadding: accordionPadding, minimums: minimumSizes)
+            ) {
                 first, _ in first
             }
         }
