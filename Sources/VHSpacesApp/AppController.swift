@@ -251,7 +251,8 @@ final class AppController: AppControl {
         reconciler.mouseFollowsFocus = loaded.mouseFollowsFocus
         reconciler.pins = loaded.pins
         commands.setHooks(
-            workspaceChange: loaded.workspaceChangeProgram, focusChange: loaded.focusChangeCommands)
+            workspaceChange: loaded.workspaceChangeProgram, focusChange: loaded.focusChangeCommands,
+            modeChange: loaded.modeChangeCommands)
         reconciler.newWorkspaceAccordion = loaded.newWorkspaceAccordion
         reconciler.newWorkspaceOrientation = loaded.newWorkspaceOrientation
         reconciler.shouldManage = options.manages

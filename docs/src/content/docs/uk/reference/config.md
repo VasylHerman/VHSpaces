@@ -23,6 +23,7 @@ description: Усі параметри у vhspaces.toml.
 | `after-startup-command` | список команд | `[]` | Команди, що виконуються один раз, коли VHSpaces починає керувати вікнами, як-от `exec-and-forget sketchybar`. |
 | `exec-on-workspace-change` | програма й аргументи | `[]` | Програма, що запускається під час кожної зміни простору, з `VHSPACES_FOCUSED_WORKSPACE` і `VHSPACES_PREV_WORKSPACE` у середовищі; зупиняється через 10 секунд. |
 | `on-focus-changed` | список команд | `[]` | Команди, що виконуються щоразу, коли фокус переходить до іншого вікна, як-от `move-mouse window-lazy-center`. |
+| `on-mode-changed` | список команд | `[]` | Команди, що виконуються щоразу, коли команда `mode` перемикає режим клавіш; `exec-and-forget` отримує новий режим у `VHSPACES_MODE`. |
 | `start-at-login` | true або false |  | Запускати VHSpaces під час входу в систему, як Launch at Login у меню. |
 
 ## Приклад

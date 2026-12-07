@@ -29,6 +29,8 @@ public protocol AppControl: AnyObject {
     var launchAtLogin: String { get }
     /// Read the config file again; on an error the previous settings stay.
     func reloadConfig() -> ConfigStatus
+    /// The binding mode whose keys are on: `main` or a `[mode.<name>.binding]` of the config.
+    var mode: String { get }
     /// Switch the keys to those of a binding mode; false if the config has no such mode.
     func setMode(_ name: String) -> Bool
 }
@@ -95,13 +97,18 @@ public final class CommandHandler {
     public private(set) var workspaceChangeProgram: [String] = []
     /// `on-focus-changed`: commands run when another window gets focus.
     public private(set) var focusChangeCommands: [Command] = []
+    /// `on-mode-changed`: commands run when the `mode` command switches the binding mode.
+    public private(set) var modeChangeCommands: [Command] = []
+    /// True while the mode commands run: a `mode` among them does not run them again.
+    private var runningModeCommands = false
     /// A hanging `exec-on-workspace-change` program is stopped after this long.
     public static let hookTimeout: Duration = .seconds(10)
 
     /// Set the hooks from the config; the reconciler collects events only while there are any.
-    public func setHooks(workspaceChange: [String], focusChange: [Command]) {
+    public func setHooks(workspaceChange: [String], focusChange: [Command], modeChange: [Command] = []) {
         workspaceChangeProgram = workspaceChange
         focusChangeCommands = focusChange
+        modeChangeCommands = modeChange
         reconciler.queuesHooks = !workspaceChange.isEmpty || !focusChange.isEmpty
         if !reconciler.queuesHooks { _ = reconciler.takeHookEvents() }
     }
@@ -264,7 +271,9 @@ public final class CommandHandler {
                 return .success(.string("closed \(closed) window\(closed == 1 ? "" : "s")"))
             case .execAndForget(let text):
                 guard let runner else { return .failure("\(command.name) is not available") }
-                runner.run(["/bin/bash", "-c", text], environment: [:], timeout: nil)
+                runner.run(
+                    ["/bin/bash", "-c", text], environment: ["VHSPACES_MODE": control?.mode ?? "main"],
+                    timeout: nil)
                 return .success()
             case .workspaceStep(let next, let wrap):
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
@@ -356,8 +365,14 @@ public final class CommandHandler {
                 return .success()
             case .mode(let name):
                 guard let control else { return .failure("\(command.name) is not available") }
+                let before = control.mode
                 guard control.setMode(name) else {
                     return .failure("the config has no [mode.\(name).binding]")
+                }
+                if before != name, !runningModeCommands {
+                    runningModeCommands = true
+                    defer { runningModeCommands = false }
+                    for command in modeChangeCommands { _ = execute(command) }
                 }
                 return .success()
             case .toggleFloating:

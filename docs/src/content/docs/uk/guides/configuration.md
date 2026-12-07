@@ -120,7 +120,8 @@ backspace = ['close-all-windows-but-current', 'mode main']
 alt-shift-h = ['join-with left', 'mode main']        # поставити під вікном ліворуч
 ```
 
-Перечитування налаштувань повертає режим `main`.
+Перечитування налаштувань повертає режим `main`. `on-mode-changed` виконує команди під час кожного перемикання,
+наприклад щоб показати режим у рядку стану (див. [Запуск програм](#запуск-програм)).
 
 ## Правила для програм
 
@@ -184,10 +185,14 @@ exec-on-workspace-change = ['/bin/bash', '-c',
 
 # Щоразу, коли фокус переходить до іншого вікна
 on-focus-changed = ['move-mouse window-lazy-center']
+
+# Щоразу, коли команда `mode` перемикає режим клавіш
+on-mode-changed = ['exec-and-forget sketchybar --trigger mode_change MODE=$VHSPACES_MODE']
 ```
 
-- `after-startup-command` і `on-focus-changed` приймають [команди](../../reference/commands/);
-  `exec-and-forget <shell command>` запускає команду через `/bin/bash -c` і не чекає на неї.
+- `after-startup-command`, `on-focus-changed` і `on-mode-changed` приймають
+  [команди](../../reference/commands/); `exec-and-forget <shell command>` запускає команду через
+  `/bin/bash -c` і не чекає на неї, з режимом клавіш у `VHSPACES_MODE`.
 - `exec-on-workspace-change` — програма та її аргументи, що запускаються напряму (для оболонки
   використайте `/bin/bash -c`). `VHSPACES_FOCUSED_WORKSPACE` і `VHSPACES_PREV_WORKSPACE` містять
   простори; скриптам, написаним для іншого віконного менеджера, потрібні саме ці назви. Програму,
