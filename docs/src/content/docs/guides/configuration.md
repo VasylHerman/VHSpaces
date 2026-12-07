@@ -65,6 +65,18 @@ outer.top = 8
 outer.right = 8
 ```
 
+A gap can differ per display. List the displays first, then the value for the others:
+
+```toml
+[gaps]
+outer.top = [{ monitor.main = 16 }, { monitor.'DELL' = 8 }, 24]
+inner.horizontal = [{ monitor.secondary = 4 }, 12]
+```
+
+A display is `main`, `secondary` (the first other display, left to right), a number (left to
+right, from 1), or a pattern found in its name, such as `'DELL'`. For each gap, the first entry
+that names a display applies to it.
+
 ## Keys
 
 `[mode.main.binding]` lists every key and the [command](../../reference/commands/) it runs. The

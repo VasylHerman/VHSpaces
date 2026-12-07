@@ -1,5 +1,29 @@
 // Turning a tree into window frames.
 
+/// One gap setting, named as in the config's `[gaps]` table.
+public enum GapSide: String, CaseIterable, Hashable, Sendable {
+    case innerHorizontal = "inner.horizontal"
+    case innerVertical = "inner.vertical"
+    case left = "outer.left"
+    case right = "outer.right"
+    case top = "outer.top"
+    case bottom = "outer.bottom"
+}
+
+/// A gap that differs on some displays: `outer.top = [{ monitor.main = 16 }, 24]`. The first
+/// one for a side whose display matches wins over the plain value.
+public struct GapOverride: Hashable, Sendable {
+    public var side: GapSide
+    public var display: DisplayPattern
+    public var value: Double
+
+    public init(_ side: GapSide, on display: DisplayPattern, _ value: Double) {
+        self.side = side
+        self.display = display
+        self.value = value
+    }
+}
+
 /// Space around and between windows, in points.
 public struct Gaps: Hashable, Sendable, Codable {
     /// Between windows side by side.
@@ -29,6 +53,20 @@ public struct Gaps: Hashable, Sendable, Codable {
     }
 
     public static let none = Gaps()
+
+    /// The gaps with one side set to `value`.
+    public func setting(_ side: GapSide, to value: Double) -> Gaps {
+        var copy = self
+        switch side {
+        case .innerHorizontal: copy.innerHorizontal = max(0, value)
+        case .innerVertical: copy.innerVertical = max(0, value)
+        case .left: copy.left = max(0, value)
+        case .right: copy.right = max(0, value)
+        case .top: copy.top = max(0, value)
+        case .bottom: copy.bottom = max(0, value)
+        }
+        return copy
+    }
 
     /// `area` without the outer gaps.
     func content(of area: Rect) -> Rect {

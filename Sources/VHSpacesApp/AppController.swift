@@ -238,6 +238,8 @@ final class AppController: AppControl {
         currentConfig = loaded
         options = commandLine.applying(loaded)
         reconciler.gaps = options.gaps
+        // --gaps on the command line wins over every gap in the config.
+        reconciler.gapOverrides = commandLine.explicit.contains("gaps") ? [] : loaded.gapOverrides
         reconciler.accordionPadding = loaded.accordionPadding
         reconciler.mouseFollowsFocus = loaded.mouseFollowsFocus
         reconciler.pins = loaded.pins

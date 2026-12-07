@@ -96,3 +96,30 @@ struct PinnedWorkspaceTests {
         }
     }
 }
+
+@MainActor
+@Suite("Gaps per display")
+struct GapsPerDisplayTests {
+    @Test("each display lays out with its own gaps, the first matching override per side")
+    func perDisplay() throws {
+        let fake = FakeWindowSystem(screen: main)
+        fake.otherScreens = [right]
+        fake.screenNames = ["Built-in Retina Display", "DELL U2720Q"]
+        let reconciler = Reconciler(
+            system: fake, workspace: Workspace(name: "1"), gaps: Gaps(inner: 0, outer: 10))
+        reconciler.gapOverrides = [
+            GapOverride(.top, on: .main, 30), GapOverride(.left, on: .name("dell"), 50),
+            GapOverride(.left, on: .secondary, 99),
+        ]
+        let a = fake.openWindow(app: .terminal, frame: Rect(x: 100, y: 100, width: 400, height: 300))
+        let b = fake.openWindow(app: .textEdit, frame: Rect(x: 1600, y: 100, width: 400, height: 300))
+        reconciler.start()
+        #expect(
+            reconciler.gaps(onDisplay: 0)
+                == Gaps(horizontal: 0, vertical: 0, left: 10, right: 10, top: 30, bottom: 10))
+        #expect(reconciler.gaps(onDisplay: 1).left == 50 && reconciler.gaps(onDisplay: 1).top == 10)
+        let frame = { (id: WindowID) in fake.windows().first { $0.id == id }?.frame }
+        #expect(frame(a) == Rect(x: 10, y: 55, width: 1420, height: 835))
+        #expect(frame(b)?.minX == 1490)
+    }
+}
