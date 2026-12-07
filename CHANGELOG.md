@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.19.0] - 2026-12-07
+
+### Features
+
+- **core:** [#98](https://github.com/VasylHerman/VHSpaces/issues/98) move the mouse pointer to the display that gets focus
+
 ## [0.18.0] - 2026-12-07
 
 ### Features
