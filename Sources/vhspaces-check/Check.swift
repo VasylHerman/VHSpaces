@@ -296,7 +296,7 @@ final class Check {
     }
 
     /// Every reconcile within 100 ms of its event, not counting the time an app itself took to
-    /// answer (the app logs each app slower than 20 ms: `listing TextEdit took 0.17 seconds`),
+    /// answer (a reconcile logs its wait for them: `listing=…ms`),
     /// which VHSpaces cannot shorten: an app that opens documents answers only when done.
     private func fixedSize() throws {
         step("a window with a fixed size: Calculator")

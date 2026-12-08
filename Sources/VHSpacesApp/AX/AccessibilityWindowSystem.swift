@@ -5,22 +5,33 @@ import VHSpacesCore
 
 /// `WindowSystem` backed by the macOS Accessibility API.
 ///
-/// Every call goes to the apps over AX, with a short messaging timeout per app, so a hung app
-/// costs at most `AX.messagingTimeout` per call. `WindowEventObserver` feeds `onEvent`.
+/// Each app's windows are listed on its own `AppWorker` thread, all apps at once; `windows()`
+/// waits for them only until `listingDeadline`. `WindowEventObserver` feeds `onEvent`.
 @MainActor
 final class AccessibilityWindowSystem: WindowSystem {
     var onEvent: (@MainActor (WindowSystemEvent) -> Void)?
     private(set) var unresponsiveApps: Set<ProcessID> = []
-    /// Apps that timed out are skipped until then, so one slow app does not add the timeout to
-    /// every reconcile. Any event from the app ends the back-off early.
-    private var backOffUntil: [pid_t: ContinuousClock.Instant] = [:]
-    /// Consecutive timeouts per app: the back-off doubles each time (5, 10, 20, 40, 60 s).
-    private var timeouts: [pid_t: Int] = [:]
     private let clock = ContinuousClock()
+    private let workers: AppWorkers
+    /// Each app's windows as its last listing found them.
+    private var listed: [pid_t: AppWorker.Listing] = [:]
+    /// Apps whose listing was asked for and has not come back yet, and since when.
+    private var pending: [pid_t: ContinuousClock.Instant] = [:]
+    private let inbox = ListingInbox()
+    /// How long `windows()` waits for the apps. An app that takes longer adds its windows as last
+    /// listed; when its listing comes and differs, another reconcile follows. The first listing,
+    /// and `waitingForEveryApp`, wait up to a second, so nothing is missed at the start or when
+    /// windows are restored.
+    private var listingDeadline: Duration = .milliseconds(40)
+    private var primed = false
+
+    init(workers: AppWorkers = AppWorkers()) {
+        self.workers = workers
+    }
 
     private let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ax")
     private var appElements: [pid_t: AXUIElement] = [:]
-    /// Window elements by ID, refreshed by `windows()`.
+    /// Window elements by ID, from the listings.
     private var windowElements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
     /// Windows whose size the app does not let anyone set (Calculator): only moved.
     private var fixedSize: Set<WindowID> = []
@@ -28,57 +39,88 @@ final class AccessibilityWindowSystem: WindowSystem {
     // MARK: - WindowSystem
 
     func windows() -> [WindowInfo] {
+        let apps = regularApps()
+        let running = Set(apps.map(\.processIdentifier))
+        listed = listed.filter { running.contains($0.key) }
+        pending = pending.filter { running.contains($0.key) }
+        let group = DispatchGroup()
+        let inbox = inbox
+        for app in apps {
+            let pid = app.processIdentifier
+            guard pending[pid] == nil else { continue }  // still listing: one at a time per app
+            pending[pid] = clock.now
+            let info = AppInfo(
+                pid: pid, bundleID: app.bundleIdentifier,
+                name: app.localizedName ?? app.bundleIdentifier ?? "pid \(pid)")
+            group.enter()
+            workers.worker(for: pid).list(info) { [weak self] listing in
+                inbox.put(pid, listing)
+                group.leave()
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.absorbLate() } }
+            }
+        }
+        let deadline = primed ? listingDeadline : .seconds(1)
+        primed = true
+        _ = group.wait(timeout: .now() + deadline.seconds)
+        absorb()
+
         var result: [WindowInfo] = []
         var elements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
         var unresponsive: Set<ProcessID> = []
-        for app in regularApps() {
-            let pid = app.processIdentifier
-            if let until = backOffUntil[pid], clock.now < until {
-                unresponsive.insert(pid)
-                continue
+        let now = clock.now
+        for pid in running {
+            if let since = pending[pid], listed[pid] == nil || since.duration(to: now) > .seconds(1) {
+                unresponsive.insert(pid)  // never listed yet, or stuck: its windows are kept
             }
-            // A slow app shows in the log: `mise run remote:logs | grep listing`.
-            let appStart = clock.now
-            defer {
-                let took = appStart.duration(to: clock.now)
-                if took >= .milliseconds(20) {
-                    logger.info(
-                        "listing \(app.localizedName ?? "?", privacy: .public) took \(took, privacy: .public)"
-                    )
-                }
-            }
-            let appElement = element(for: pid)
-            let info = AppInfo(
-                pid: app.processIdentifier,
-                bundleID: app.bundleIdentifier,
-                name: app.localizedName ?? app.bundleIdentifier ?? "pid \(app.processIdentifier)"
-            )
-            let (appWindows, error) = appElement.elementsWithError(AX.Attribute.windows)
-            if error == .cannotComplete {
-                unresponsive.insert(pid)
-                let count = (timeouts[pid] ?? 0) + 1
-                timeouts[pid] = count
-                let seconds = min(60, 5 << min(count - 1, 4))
-                backOffUntil[pid] = clock.now.advanced(by: .seconds(seconds))
-                logger.notice(
-                    "\(info.name, privacy: .public) did not answer in time; skipping it for \(seconds) s")
-            } else {
-                backOffUntil[pid] = nil
-                timeouts[pid] = nil
-            }
-            for window in appWindows {
-                guard let rawID = window.windowID,
-                    let snapshot = snapshot(of: window, id: WindowID(rawID), app: info)
-                else { continue }
-                result.append(snapshot)
-                elements[snapshot.id] = (window, app.processIdentifier)
-            }
+            guard let listing = listed[pid] else { continue }
+            if listing.timedOut { unresponsive.insert(pid) }
+            result += listing.windows
+            for (id, handle) in listing.elements { elements[id] = (handle.element, pid) }
         }
         windowElements = elements
         fixedSize.formIntersection(elements.keys)
         unresponsiveApps = unresponsive
         // Stable order: by app, then by window ID.
         return result.sorted { ($0.app.pid, $0.id) < ($1.app.pid, $1.id) }
+    }
+
+    /// Runs `body` with every app's listing waited for, up to a second each time: restoring
+    /// windows must not miss any.
+    func waitingForEveryApp<T>(_ body: () -> T) -> T {
+        let saved = listingDeadline
+        listingDeadline = .seconds(1)
+        defer { listingDeadline = saved }
+        return body()
+    }
+
+    /// Takes the listings that came back. A listing that timed out keeps the windows of the one
+    /// before, so a busy app's windows stay where they are. Returns the apps whose windows changed.
+    @discardableResult
+    private func absorb() -> [pid_t] {
+        var changed: [pid_t] = []
+        for (pid, listing) in inbox.take() {
+            pending[pid] = nil
+            let before = listed[pid]
+            if listing.took >= .milliseconds(20) {
+                let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)"
+                logger.info("listed \(name, privacy: .public) in \(listing.took, privacy: .public)")
+            }
+            if listing.timedOut {
+                logger.notice("pid \(pid) did not answer in time; keeping its windows")
+                listed[pid] = AppWorker.Listing(
+                    windows: before?.windows ?? [], elements: before?.elements ?? [:], timedOut: true,
+                    took: listing.took)
+            } else {
+                listed[pid] = listing
+                if before?.windows != listing.windows { changed.append(pid) }
+            }
+        }
+        return changed
+    }
+
+    /// A listing that missed the deadline: if the app's windows changed, reconcile again.
+    private func absorbLate() {
+        for pid in absorb() { onEvent?(.windowsChanged(pid)) }
     }
 
     func focusedWindowID() -> WindowID? {
@@ -199,12 +241,6 @@ final class AccessibilityWindowSystem: WindowSystem {
         app.activate()
     }
 
-    /// The app sent an Accessibility event, so it answers again: stop skipping it.
-    func appIsResponsive(_ pid: pid_t) {
-        backOffUntil[pid] = nil
-        timeouts[pid] = nil
-    }
-
     /// Press the window's close button, like the user clicking it.
     func close(_ window: WindowID) throws(WindowSystemError) {
         let element = try windowElement(window)
@@ -257,30 +293,6 @@ final class AccessibilityWindowSystem: WindowSystem {
         return element
     }
 
-    private func snapshot(of window: AXUIElement, id: WindowID, app: AppInfo) -> WindowInfo? {
-        let values = window.attributes([
-            AX.Attribute.role, AX.Attribute.position, AX.Attribute.size, AX.Attribute.title,
-            AX.Attribute.subrole, AX.Attribute.minimized, AX.Attribute.fullScreen,
-            AX.Attribute.closeButton, AX.Attribute.minimizeButton, AX.Attribute.zoomButton,
-        ])
-        guard values.string(AX.Attribute.role) == AX.Role.window,
-            let point = values.point(AX.Attribute.position), let size = values.size(AX.Attribute.size)
-        else { return nil }
-        return WindowInfo(
-            id: id,
-            app: app,
-            title: values.string(AX.Attribute.title) ?? "",
-            frame: Rect(x: point.x, y: point.y, width: size.width, height: size.height),
-            kind: WindowKind(
-                subrole: values.string(AX.Attribute.subrole),
-                hasTitleBarButtons: [
-                    AX.Attribute.closeButton, AX.Attribute.minimizeButton, AX.Attribute.zoomButton,
-                ].contains(where: values.has)),
-            isMinimized: values.bool(AX.Attribute.minimized) ?? false,
-            isFullscreen: values.bool(AX.Attribute.fullScreen) ?? false
-        )
-    }
-
     private func windowElement(_ window: WindowID) throws(WindowSystemError) -> AXUIElement {
         if windowElements[window] == nil {
             _ = windows()  // the window may be new since the last refresh
@@ -317,5 +329,30 @@ enum ScreenGeometry {
             width: rect.width,
             height: rect.height
         )
+    }
+}
+
+/// Listings handed from the apps' worker threads to the main thread.
+private final class ListingInbox: @unchecked Sendable {
+    // @unchecked: every access holds `lock`.
+    private let lock = NSLock()
+    private var listings: [pid_t: AppWorker.Listing] = [:]
+
+    func put(_ pid: pid_t, _ listing: AppWorker.Listing) {
+        lock.withLock { listings[pid] = listing }
+    }
+
+    func take() -> [pid_t: AppWorker.Listing] {
+        lock.withLock {
+            defer { listings = [:] }
+            return listings
+        }
+    }
+}
+
+extension Duration {
+    /// In seconds, for Dispatch.
+    fileprivate var seconds: Double {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }

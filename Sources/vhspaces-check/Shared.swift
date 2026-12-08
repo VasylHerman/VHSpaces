@@ -147,11 +147,12 @@ func loggedReconciles(since: Date) -> [LoggedReconcile] {
     return reconciles
 }
 
-/// The listings over 20 ms since `since`, in milliseconds, by app (`listing Terminal took 0.03 seconds`).
+/// The listings over 20 ms since `since`, in milliseconds, by app (`listed Terminal in 0.03 seconds`).
+/// Each app lists on its own thread: a slow one delays no other.
 func slowListings(since: Date) -> [String: [Double]] {
     var result: [String: [Double]] = [:]
     for line in logLines(since: since, predicate: "category == \"ax\"") {
-        guard let match = line.firstMatch(of: /listing (.+) took ([0-9.]+) seconds/),
+        guard let match = line.firstMatch(of: /listed (.+) in ([0-9.]+) seconds/),
             let seconds = Double(match.output.2)
         else { continue }
         result[String(match.output.1), default: []].append(seconds * 1000)

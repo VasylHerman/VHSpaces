@@ -14,11 +14,15 @@ final class WindowEventObserver {
     var onActivity: ((pid_t) -> Void)?
     private let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ax")
     /// Each app's worker thread, which makes every Accessibility call to the app.
-    private var workers: [pid_t: AppWorker] = [:]
+    private let workers: AppWorkers
+    /// Apps registered for notifications, or on their way.
+    private var observed: Set<pid_t> = []
     private var workspaceTokens: [NSObjectProtocol] = []
 
-    init(emit: @escaping (WindowSystemEvent) -> Void) {
+    init(workers: AppWorkers, emit: @escaping (WindowSystemEvent) -> Void) {
+        self.workers = workers
         self.emit = emit
+        workers.onNotice = { [weak self] pid, notice in self?.received(notice, from: pid) }
     }
 
     func start() {
@@ -76,18 +80,9 @@ final class WindowEventObserver {
         guard pid != ProcessInfo.processInfo.processIdentifier,
             NSRunningApplication(processIdentifier: pid)?.isTerminated == false
         else { return }
-        let worker: AppWorker
-        if let existing = workers[pid] {
-            guard attempt > 0 else { return }  // already observed, or on its way
-            worker = existing
-        } else {
-            worker = AppWorker(pid: pid) { [weak self] notice in
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.received(notice, from: pid) }
-                }
-            }
-            workers[pid] = worker
-        }
+        guard attempt > 0 || !observed.contains(pid) else { return }  // observed, or on its way
+        observed.insert(pid)
+        let worker = workers.worker(for: pid)
         worker.observe { [weak self] outcome in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.registered(pid, outcome, worker: worker, attempt: attempt) }
@@ -97,7 +92,7 @@ final class WindowEventObserver {
 
     private func registered(_ pid: pid_t, _ outcome: AppWorker.Registration, worker: AppWorker, attempt: Int)
     {
-        guard workers[pid] === worker else { return }  // the app quit in the meantime
+        guard workers.existing(pid) === worker else { return }  // the app quit in the meantime
         switch outcome {
         case .failed(let reason):
             retry(pid, attempt: attempt, reason: reason)
@@ -133,13 +128,14 @@ final class WindowEventObserver {
     }
 
     private func stopObserving(_ pid: pid_t) {
-        workers.removeValue(forKey: pid)?.stop()
+        observed.remove(pid)
+        workers.remove(pid)
     }
 
     // MARK: - Events
 
     private func received(_ notice: AppWorker.Notice, from pid: pid_t) {
-        guard workers[pid] != nil else { return }
+        guard observed.contains(pid) else { return }
         onActivity?(pid)
         let id = notice.window.map(WindowID.init)
         logger.debug(

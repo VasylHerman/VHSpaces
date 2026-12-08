@@ -32,7 +32,8 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   (`list-windows`, `enable`, `disable`, `restore-windows`). Each reconcile logs `latency=…ms`
   (event → frames written); keep it under 100 ms. Each command logs `command <name> took=…ms`:
   commands lay out from the windows as last seen and leave the full listing to the reconcile
-  after. An app slower than 20 ms to list logs `listing <app> took …`. Test with TextEdit documents.
+  after. Each app lists on its own thread; one slower than 20 ms logs `listed <app> in …`.
+  Test with TextEdit documents.
 - **No test hooks in the app.** Drive the test Mac from outside with `scripts/test-mac.sh`
   (`screencapture`, `osascript` + System Events: move/minimize/close a window by title, open the
   menu, press keys, an untrusted copy with its own bundle ID). `mise run remote:shot [--menu]`
@@ -82,7 +83,8 @@ Swift Testing macro plugin path that SwiftPM misses with Command Line Tools only
 
 - Swift 6 language mode, warnings are errors, no external dependencies.
 - No force unwrap, `try!` or implicitly unwrapped optionals (swift-format lint enforces it).
-- Everything that touches AX or AppKit is `@MainActor`.
+- Everything that touches AppKit is `@MainActor`. Accessibility calls wait for the app they ask:
+  they run on that app's `AppWorker` thread, never on the main thread, and hand results back.
 - C callbacks (AXObserver, Carbon hotkeys) are not isolated: hop with
   `MainActor.assumeIsolated { ... }` inside the callback, pass context through `Unmanaged`.
 - No `@unchecked Sendable` or `nonisolated(unsafe)` without a comment explaining why it is safe.
