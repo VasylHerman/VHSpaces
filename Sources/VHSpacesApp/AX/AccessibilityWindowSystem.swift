@@ -22,6 +22,8 @@ final class AccessibilityWindowSystem: WindowSystem {
     private var appElements: [pid_t: AXUIElement] = [:]
     /// Window elements by ID, refreshed by `windows()`.
     private var windowElements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
+    /// Windows whose size the app does not let anyone set (Calculator): only moved.
+    private var fixedSize: Set<WindowID> = []
 
     // MARK: - WindowSystem
 
@@ -73,6 +75,7 @@ final class AccessibilityWindowSystem: WindowSystem {
             }
         }
         windowElements = elements
+        fixedSize.formIntersection(elements.keys)
         unresponsiveApps = unresponsive
         // Stable order: by app, then by window ID.
         return result.sorted { ($0.app.pid, $0.id) < ($1.app.pid, $1.id) }
@@ -108,10 +111,15 @@ final class AccessibilityWindowSystem: WindowSystem {
         // only moves windows. When both change: size, position, size, because some apps clamp a
         // new size against the old position (or the other way round), and setting the size again
         // after moving lands on the requested frame.
-        let current = element.point.flatMap { point in element.size.map { (point, $0) } }
-        let sameSize = current.map {
-            Self.isClose($0.1.width, size.width) && Self.isClose($0.1.height, size.height)
+        let values = element.attributes([AX.Attribute.position, AX.Attribute.size])
+        let current = values.point(AX.Attribute.position).flatMap { point in
+            values.size(AX.Attribute.size).map { (point, $0) }
         }
+        // A fixed-size window is never asked: it would only refuse, and every call waits for it.
+        let sameSize =
+            fixedSize.contains(window)
+            ? true
+            : current.map { Self.isClose($0.1.width, size.width) && Self.isClose($0.1.height, size.height) }
         let samePoint = current.map { Self.isClose($0.0.x, origin.x) && Self.isClose($0.0.y, origin.y) }
         if sameSize != true {
             _ = element.setSize(size)
@@ -120,13 +128,18 @@ final class AccessibilityWindowSystem: WindowSystem {
             try check(element.setPoint(origin), window, "set position")
         }
         // A window with a fixed size (Calculator) refuses the size: still a move, not a failure.
-        // The frame read back below tells the reconciler what the window accepted, so it does
-        // not try again on every change.
+        // The frame read back below tells the reconciler what the window accepted. If the app
+        // does not let the size be set at all, it is not asked again; a size refused for another
+        // reason (an animation) is.
         var resized = true
         if sameSize != true {
             let error = element.setSize(size)
             if error == .invalidUIElement { try check(error, window, "set size") }
             resized = error == .success
+            if !resized, !element.isSettable(AX.Attribute.size) {
+                fixedSize.insert(window)
+                logger.info("\(window, privacy: .public) has a fixed size: only moving it from now on")
+            }
         }
         guard let point = element.point, var actual = element.size else {
             throw .operationFailed(window, reason: "could not read the frame back")

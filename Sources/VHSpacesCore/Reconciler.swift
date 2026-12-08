@@ -16,9 +16,9 @@ public enum ReconcileUrgency: Hashable, Sendable {
 extension ReconcileUrgency {
     /// How long a `.settle` reconcile waits for more moves and resizes; each one starts the wait
     /// again. While a mouse button is down the user drags or resizes a window: the app checks
-    /// again at this interval and reconciles only once they let go. Short otherwise: an app moving its own window (a new
-    /// window often moves a few times as it opens) gets its tile right away, while the moves of
-    /// one burst still end in a single reconcile.
+    /// again at this interval and reconciles only once they let go. Short otherwise: an app
+    /// moving its own window (a new window often moves a few times as it opens) gets its tile
+    /// right away, while the moves of one burst still end in a single reconcile.
     public static func settleDelay(mouseButtonDown: Bool) -> Duration {
         mouseButtonDown ? .milliseconds(300) : .milliseconds(40)
     }
