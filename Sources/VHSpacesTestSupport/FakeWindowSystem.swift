@@ -138,7 +138,11 @@ public final class FakeWindowSystem: WindowSystem {
         pendingEvents.append(.appHidden(pid))
     }
 
-    public func unhide(_ app: ProcessID) { hidden.remove(app) }
+    /// Show a hidden app again, like clicking it in the Dock.
+    public func unhide(_ app: ProcessID) {
+        guard hidden.remove(app) != nil else { return }
+        pendingEvents.append(.windowsChanged(app))
+    }
 
     public func quit(_ app: ProcessID) {
         quitRequests.append(app)

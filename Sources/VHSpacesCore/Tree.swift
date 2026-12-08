@@ -170,6 +170,20 @@ public final class Workspace {
         normalize()
     }
 
+    /// Insert a new window just before `neighbour`, in its container; at the end of the root
+    /// when the neighbour is not in the tree.
+    public func insert(_ window: WindowID, before neighbour: WindowID) {
+        guard index[window] == nil else { return }
+        guard let neighbourNode = index[neighbour], let parent = neighbourNode.parent,
+            let position = neighbourNode.indexInParent
+        else { return insert(window) }
+        let node = WindowNode(id: window)
+        index[window] = node
+        node.weight = parent.averageWeight
+        parent.insert(node, at: position)
+        normalize()
+    }
+
     /// Remove a window. Does nothing if it is not in the tree.
     public func remove(_ window: WindowID) {
         guard let node = index.removeValue(forKey: window) else { return }

@@ -61,6 +61,10 @@ final class WindowEventObserver {
             guard let self, let pid else { return }
             emit(.appHidden(pid))
         }
+        on(NSWorkspace.didUnhideApplicationNotification) { [weak self] pid in
+            guard let self, let pid else { return }
+            emit(.windowsChanged(pid))
+        }
         on(NSWorkspace.activeSpaceDidChangeNotification) { [weak self] _ in
             self?.emit(.screensChanged)
         }
