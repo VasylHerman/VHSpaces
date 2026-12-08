@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.13] - 2026-12-08
+
+### Fixes
+
+- **ax:** [#200](https://github.com/VasylHerman/VHSpaces/issues/200) write frames on the app's thread without waiting
+- **ax:** [#200](https://github.com/VasylHerman/VHSpaces/issues/200) focus, close and fullscreen on the app's thread
+
 ## [0.27.12] - 2026-12-08
 
 ### Fixes
