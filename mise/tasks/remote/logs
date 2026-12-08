@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Show recent VHSpaces logs from the test Mac"
-#USAGE flag "--host <host>" help="SSH destination (default: \$VHSPACES_TEST_HOST)"
+#USAGE flag "--host <host>" help="SSH destination (default: VHSPACES_TEST_HOST)"
 #USAGE flag "--last <duration>" help="How far back, e.g. 5m or 1h" default="10m"
 set -euo pipefail
 host="${usage_host:-${VHSPACES_TEST_HOST:-}}"

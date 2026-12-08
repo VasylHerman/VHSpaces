@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Smoke check on the test Mac: tiling, workspaces, minimize, hide, latency, SIGTERM"
+#USAGE flag "--skip-deploy" help="Check the build already on the test Mac"
+#USAGE flag "--host <host>" help="SSH destination (default: VHSPACES_TEST_HOST)"
+# Builds vhspaces-check (Sources/vhspaces-check), copies it to the test Mac and runs it there:
+# it starts VHSpaces with a temporary config and only TextEdit allowed, drives it from outside
+# and puts the real config and the app back afterwards.
+set -euo pipefail
+host="${usage_host:-${VHSPACES_TEST_HOST:-}}"
+if [[ -z "$host" ]]; then
+    echo "error: no test Mac; set VHSPACES_TEST_HOST in mise.local.toml or pass --host" >&2
+    exit 1
+fi
+if [[ "${usage_skip_deploy:-false}" == "true" ]]; then
+    mise run build --product vhspaces-check
+else
+    mise run remote:deploy --host "$host"
+    mise run build --product vhspaces-check
+fi
+binary="/tmp/vhspaces-check-$$"
+scp -q -o BatchMode=yes .build/debug/vhspaces-check "$host:$binary"
+# The checker removes itself when it ends.
+ssh -o BatchMode=yes "$host" "$binary"
