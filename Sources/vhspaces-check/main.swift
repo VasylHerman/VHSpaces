@@ -2,11 +2,15 @@
 // tool, never bundled: it drives VHSpaces.app from outside, like a user would (`open`, System
 // Events, the app's socket), because the app has no test hooks. It starts the app with a
 // temporary config and only TextEdit allowed, and puts the real config and the app back at the
-// end, also when a step fails, the SSH connection drops or it gets SIGINT or SIGTERM.
+// end, plugs mirrored displays back, also when a step fails, the SSH connection drops or it gets SIGINT or SIGTERM.
 import Dispatch
 import Foundation
 
 setvbuf(stdout, nil, _IOLBF, 0)
+// `vhspaces-check mirror on|off`: only the display mirroring, for `mise run remote:unplug`.
+if CommandLine.arguments.dropFirst().first == "mirror" {
+    exit(mirrorDisplays(CommandLine.arguments.dropFirst(2).first == "on") ? 0 : 1)
+}
 let setup = Setup.current()
 let cleanup = Cleanup(setup)
 

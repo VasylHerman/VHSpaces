@@ -95,9 +95,20 @@ enum App {
 /// Puts the real config and the app back, once, from the end of the run or a signal.
 final class Cleanup: Sendable {
     private let done = Mutex(false)
+    private let mirrored = Mutex(false)
     let setup: Setup
 
     init(_ setup: Setup) { self.setup = setup }
+
+    /// Mirrors the displays (as if the others were unplugged) or stops, and remembers it, so
+    /// cleanup always plugs them back.
+    @discardableResult
+    func mirror(_ on: Bool) -> Bool {
+        mirrored.withLock { mirrored in
+            mirrored = on
+            return mirrorDisplays(on)
+        }
+    }
 
     /// Cleans up once. A second caller (the end of the run while a signal handler cleans up)
     /// waits until it is done, so the program never exits halfway through.
@@ -110,6 +121,7 @@ final class Cleanup: Sendable {
             shell("/usr/bin/pkill", ["-x", "TextEdit"])
             try? files.removeItem(atPath: setup.docs)
             try? files.removeItem(atPath: setup.executable)
+            if mirrored.withLock({ $0 }) { mirror(false) }
             stopApp()
             restoreConfig()
             shell("/usr/bin/open", [setup.app])

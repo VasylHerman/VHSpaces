@@ -1,8 +1,9 @@
 import Foundation
 import VHSpacesCore
 
-/// The smoke check: TextEdit documents tile, leave and come back with workspaces, minimizing and
-/// hiding, and come back on screen when the app stops.
+/// The smoke check: TextEdit documents tile, leave and come back with workspaces, minimizing,
+/// hiding, moving to another workspace or display, floating and unplugging a display, and come
+/// back on screen when the app stops.
 @MainActor
 final class Check {
     private let setup: Setup
@@ -45,6 +46,9 @@ final class Check {
             try switchWorkspaces()
             try minimize()
             try hide()
+            try moveToWorkspace()
+            try float()
+            try secondDisplay()
             latency()
             try terminate()
         } catch {
@@ -102,8 +106,8 @@ final class Check {
         let state = try App.state()
         order = notation(state)
         displays = state.displays.map(\.frame)
-        print("  workspace \(workspace): \(order)")
-        try checkTiled()
+        print("  workspace \(workspace): \(named(order))")
+        try checkTiled("tiling", [0, 1, 2])
         before = try frames()
     }
 
@@ -111,9 +115,7 @@ final class Check {
         step("switch to workspace \(other) and back")
         _ = try App.send("workspace", [other])
         pause(1)
-        let shown = try frames().filter { frame in
-            displays.contains { $0.overlap(with: frame) * 20 > frame.area }
-        }
+        let shown = try frames().filter { !isOffScreen($0) }
         expect(shown.isEmpty, "the windows left the screen", else: "\(shown.count) windows stay on screen")
         _ = try App.send("workspace", [workspace])
         pause(1)
@@ -130,13 +132,15 @@ final class Check {
         var now = notation(try App.state())
         expect(
             !windows(in: now).contains(ids[1]), "left the layout while minimized",
-            else: "still laid out: \(now)")
+            else: "still laid out: \(named(now))")
         systemEvents(
             "tell process \"TextEdit\" to set value of attribute \"AXMinimized\" of window \"\(title)\" to false"
         )
         pause(1.5)
         now = notation(try App.state())
-        expect(now == order, "back in its place: \(order)", else: "layout is \(now), was \(order)")
+        expect(
+            now == order, "back in its place: \(named(order))",
+            else: "layout is \(named(now)), was \(named(order))")
         try checkSameFrames("unminimized")
     }
 
@@ -147,12 +151,114 @@ final class Check {
         var now = notation(try App.state())
         let laidOut = ids.filter(windows(in: now).contains)
         expect(
-            laidOut.isEmpty, "hidden windows left the layout", else: "hidden windows still laid out: \(now)")
+            laidOut.isEmpty, "hidden windows left the layout",
+            else: "hidden windows still laid out: \(named(now))")
         systemEvents("set visible of process \"TextEdit\" to true")
         pause(1.5)
         now = notation(try App.state())
-        expect(now == order, "back in the same order: \(order)", else: "layout is \(now), was \(order)")
+        expect(
+            now == order, "back in the same order: \(named(order))",
+            else: "layout is \(named(now)), was \(named(order))")
         try checkSameFrames("shown again")
+    }
+
+    private func moveToWorkspace() throws {
+        step("move \(titles[2]) to workspace \(other) and back")
+        try focus(2)
+        _ = try App.send("move-node-to-workspace", [other])
+        pause(1)
+        let moved = try window(2)
+        expect(
+            moved.workspace == other, "it is on workspace \(other)",
+            else: "it is on workspace \(moved.workspace ?? "none")")
+        expect(isOffScreen(moved.frame), "it left the screen", else: "it stays on screen at \(moved.frame)")
+        try checkTiled("the others close the gap", [0, 1])
+        _ = try App.send("workspace", [other])
+        pause(1)
+        try checkTiled("on workspace \(other)", [2], on: other)
+        try focus(2)
+        _ = try App.send("move-node-to-workspace", [workspace])
+        _ = try App.send("workspace", [workspace])
+        pause(1)
+        try checkTiled("back on workspace \(workspace)", [0, 1, 2])
+        try rebase()
+    }
+
+    private func float() throws {
+        step("float \(titles[1]), move it by hand, tile it again")
+        try focus(1)
+        _ = try App.send("toggle-floating")
+        pause(1)
+        var state = try App.state()
+        let space = state.workspaces.first { $0.name == workspace }
+        expect(
+            space?.floating.contains(ids[1]) == true && !windows(in: notation(state)).contains(ids[1]),
+            "it floats", else: "not floating: \(named(notation(state)))")
+        try checkTiled("the others close the gap", [0, 2])
+        let display = try displayFrame(of: workspace)
+        let spot = Point(x: display.minX + 120, y: display.minY + 80)
+        systemEvents(
+            "tell process \"TextEdit\" to set position of window \"\(titles[1])\" to {\(Int(spot.x)), \(Int(spot.y))}"
+        )
+        pause(1.5)
+        let origin = try window(1).frame.origin
+        expect(
+            abs(origin.x - spot.x) <= 2 && abs(origin.y - spot.y) <= 2, "it stays where it was put",
+            else: "moved to \(origin), was put at \(spot)")
+        try focus(1)
+        _ = try App.send("toggle-floating")
+        pause(1)
+        state = try App.state()
+        expect(
+            windows(in: notation(state)).contains(ids[1]), "tiled again: \(named(notation(state)))",
+            else: "still floating: \(named(notation(state)))")
+        try checkTiled("tiling", [0, 1, 2])
+        try rebase()
+    }
+
+    private func secondDisplay() throws {
+        let initial = try App.state()
+        guard initial.displays.count >= 2 else { return step("second display: none, skipped") }
+        step("move \(titles[0]) to the other display, unplug it, plug it back")
+        try focus(0)
+        _ = try App.send("move-node-to-monitor", ["--wrap-around", "next"])
+        pause(1)
+        let there = try window(0).workspace ?? ""
+        expect(
+            there != workspace && !there.isEmpty, "it is on workspace \(there)",
+            else: "it stays on \(workspace)")
+        try checkTiled("inside the other display", [0], on: there)
+        try checkTiled("the others close the gap", [1, 2])
+
+        guard cleanup.mirror(true) else { return fail("could not mirror the displays") }
+        let unplugged = waitFor(10) { (try? App.state().displays.count) == 1 }
+        pause(1.5)
+        expect(unplugged, "unplugged: one display left", else: "the app still sees several displays")
+        try refreshDisplays()
+        let waiting = try window(0)
+        expect(
+            waiting.workspace == there && isOffScreen(waiting.frame),
+            "it waits off screen on workspace \(there)",
+            else: "it is on \(waiting.workspace ?? "none") at \(waiting.frame)")
+        try checkTiled("the others stay tiled", [1, 2])
+        _ = try App.send("workspace", [there])
+        pause(1)
+        try checkTiled("workspace \(there) shows on the main display", [0], on: there)
+        _ = try App.send("workspace", [workspace])
+        pause(1)
+
+        guard cleanup.mirror(false) else { return fail("could not stop mirroring") }
+        let plugged = waitFor(10) { (try? App.state().displays.count) == initial.displays.count }
+        pause(1.5)
+        expect(
+            plugged, "plugged back: \(initial.displays.count) displays", else: "a display is still missing")
+        try refreshDisplays()
+        try checkTiled("workspace \(there) is back on its display", [0], on: there)
+        try focus(0)
+        _ = try App.send("move-node-to-workspace", [workspace])
+        pause(1)
+        try checkTiled("back on workspace \(workspace)", [0, 1, 2])
+        try rebase()
     }
 
     private func latency() {
@@ -218,28 +324,86 @@ final class Check {
         Set(notation.matches(of: /[0-9]+/).compactMap { UInt32($0.output).map(WindowID.init) })
     }
 
+    /// A notation with document names for window numbers: `h[a.txt c.txt b.txt]`.
+    private func named(_ notation: String) -> String {
+        notation.replacing(/[0-9]+/) { match in
+            ids.firstIndex(of: WindowID(UInt32(match.output) ?? 0)).map { titles[$0] } ?? String(match.output)
+        }
+    }
+
     private func notation(_ state: DebugState) -> String {
         state.workspaces.first { $0.name == workspace }?.notation ?? ""
     }
 
-    private func checkTiled() throws {
+    /// The documents at `indices` are tiled on `space` (the check's workspace by default):
+    /// all there, inside its display, none overlapping.
+    private func checkTiled(_ label: String, _ indices: [Int], on space: String? = nil) throws {
+        let space = space ?? workspace
         let state = try App.state()
-        guard let display = state.displays.first(where: { $0.workspace == workspace })?.frame else {
-            return fail("workspace \(workspace) is on no display")
+        guard let display = state.displays.first(where: { $0.workspace == space })?.frame else {
+            return fail("\(label): workspace \(space) is on no display")
         }
-        let shown = try frames()
+        let laidOut = windows(in: state.workspaces.first { $0.name == space }?.notation ?? "")
         var good = true
-        for (index, frame) in shown.enumerated() {
-            if !frame.isInside(display) {
-                fail("\(titles[index]) (\(frame)) is outside the display (\(display))")
+        var shown: [(index: Int, frame: Rect)] = []
+        for index in indices {
+            guard let window = state.windows.first(where: { $0.id == ids[index] }),
+                laidOut.contains(ids[index])
+            else {
+                fail("\(label): \(titles[index]) is not tiled on workspace \(space)")
+                good = false
+                continue
+            }
+            if !window.frame.isInside(display) {
+                fail("\(label): \(titles[index]) (\(window.frame)) is outside the display (\(display))")
                 good = false
             }
-            for later in shown.indices.dropFirst(index + 1) where frame.overlap(with: shown[later]) > 4 {
-                fail("\(titles[index]) and \(titles[later]) overlap")
+            for earlier in shown where earlier.frame.overlap(with: window.frame) > 4 {
+                fail("\(label): \(titles[earlier.index]) and \(titles[index]) overlap")
                 good = false
             }
+            shown.append((index, window.frame))
         }
-        if good { ok("\(shown.count) windows tiled inside the display, no overlap") }
+        let names = indices.map { titles[$0] }.joined(separator: ", ")
+        if good { ok("\(label): \(names) tiled inside the display, no overlap") }
+    }
+
+    /// Focuses a document the way a user can, by opening it again, and waits for the app to see it.
+    private func focus(_ index: Int) throws {
+        shell("/usr/bin/open", ["-a", "TextEdit", "\(setup.docs)/\(titles[index])"])
+        guard waitFor(5, { (try? App.state().focusedWindow) == self.ids[index] }) else {
+            throw AppError(description: "could not focus \(titles[index])")
+        }
+        pause(0.3)
+    }
+
+    private func window(_ index: Int) throws -> WindowState {
+        guard let window = try App.state().windows.first(where: { $0.id == ids[index] }) else {
+            throw AppError(description: "\(titles[index]) is gone")
+        }
+        return window
+    }
+
+    private func displayFrame(of space: String) throws -> Rect {
+        guard let frame = try App.state().displays.first(where: { $0.workspace == space })?.frame else {
+            throw AppError(description: "workspace \(space) is on no display")
+        }
+        return frame
+    }
+
+    /// Less than a twentieth of the window is on any display.
+    private func isOffScreen(_ frame: Rect) -> Bool {
+        !displays.contains { $0.overlap(with: frame) * 20 > frame.area }
+    }
+
+    private func refreshDisplays() throws { displays = try App.state().displays.map(\.frame) }
+
+    /// The layout after a step that may reorder it is the one later steps expect.
+    private func rebase() throws {
+        let state = try App.state()
+        order = notation(state)
+        displays = state.displays.map(\.frame)
+        before = try frames()
     }
 
     private func checkSameFrames(_ label: String) throws {
