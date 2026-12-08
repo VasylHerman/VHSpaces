@@ -16,8 +16,22 @@ let cleanup = Cleanup(setup)
 
 let signalSources = cleanUpOnSignals(cleanup)
 
+/// The value after `--name`, such as `--minutes 60`.
+func option(_ name: String) -> String? {
+    let arguments = CommandLine.arguments
+    return arguments.firstIndex(of: name).flatMap {
+        arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
+    }
+}
+
 let failures: Int
-if CommandLine.arguments.contains("--apps") {
+if CommandLine.arguments.contains("--soak") {
+    let check = SoakCheck(
+        setup, cleanup: cleanup, minutes: option("--minutes").flatMap(Int.init) ?? 60,
+        seed: option("--seed").flatMap(UInt64.init) ?? UInt64(Date().timeIntervalSince1970))
+    check.run()
+    failures = check.failures
+} else if CommandLine.arguments.contains("--apps") {
     let check = AppsCheck(setup, cleanup: cleanup)
     check.run()
     failures = check.failures

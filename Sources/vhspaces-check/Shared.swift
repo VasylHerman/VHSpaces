@@ -92,13 +92,23 @@ func logLines(since: Date, predicate: String) -> [Substring] {
     ).output.split(separator: "\n")
 }
 
-/// Every reconcile since `since` within 100 ms of its event, not counting the time apps took
-/// to answer during it: the app logs each listing or frame write of 20 ms or more (`listing
-/// TextEdit took 0.17 seconds`, `write Terminal #12 took 0.03 seconds`), which VHSpaces cannot
-/// shorten. Only lines inside the reconcile's own time span count, by their timestamps.
-@MainActor
-func checkLatency(since: Date, _ report: Report) {
-    report.step("latency")
+/// A reconcile from the log: when it ended, its latency (event to frames written) and how much
+/// of that was spent waiting for apps.
+struct LoggedReconcile {
+    let at: Date
+    let latency: Double
+    let apps: Double
+    let line: String
+
+    /// Over the 100 ms goal by VHSpaces' own time, not counting busy apps.
+    var isSlow: Bool { latency - apps > 100 }
+}
+
+/// The reconciles since `since` that have a latency. The app logs each listing or frame write
+/// that waits for an app (`listing TextEdit took 0.17 seconds`, `write Terminal #12 took 0.03
+/// seconds`), which VHSpaces cannot shorten; the waits within a reconcile's span, by their
+/// timestamps, count as the apps' time.
+func loggedReconciles(since: Date) -> [LoggedReconcile] {
     let lines = logLines(since: since, predicate: "category == \"reconcile\" OR category == \"ax\"")
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
@@ -110,7 +120,7 @@ func checkLatency(since: Date, _ report: Report) {
             waits.append((at, Double(match.output.1) ?? 0))
         }
     }
-    var reconciles: [(latency: Double, apps: Double, line: String)] = []
+    var reconciles: [LoggedReconcile] = []
     for line in lines {
         guard let match = line.firstMatch(of: /latency=([0-9.]+)ms took=([0-9.]+)ms listing=[0-9.]+ms/),
             let latency = Double(match.output.1), let took = Double(match.output.2), let end = time(line)
@@ -121,12 +131,21 @@ func checkLatency(since: Date, _ report: Report) {
         let start = end.addingTimeInterval(-max(latency, took) / 1000 - 0.002)
         let apps = waits.filter { $0.at >= start && $0.at <= end }
             .reduce(0) { $0 + min($1.seconds, $1.at.timeIntervalSince(start)) * 1000 }
-        reconciles.append((latency, apps, String(match.output.0)))
+        reconciles.append(
+            LoggedReconcile(at: end, latency: latency, apps: apps, line: String(match.output.0)))
     }
+    return reconciles
+}
+
+/// Every reconcile since `since` within 100 ms of its event, not counting busy apps.
+@MainActor
+func checkLatency(since: Date, _ report: Report) {
+    report.step("latency")
+    let reconciles = loggedReconciles(since: since)
     guard let slowest = reconciles.max(by: { $0.latency < $1.latency }) else {
         return report.warn("no reconcile latency in the logs")
     }
-    let slow = reconciles.filter { $0.latency - $0.apps > 100 }
+    let slow = reconciles.filter(\.isSlow)
     if let first = slow.first {
         report.fail("\(slow.count) of \(reconciles.count) reconciles over the 100 ms goal: \(first.line)")
         for reconcile in slow.dropFirst() { report.note(reconcile.line) }
