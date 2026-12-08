@@ -21,6 +21,7 @@ The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format comm
 | `on-focused-monitor-changed` | `['move-mouse monitor-lazy-center']` or `[]` | `[]` | When a key or command moves focus to another display, move the mouse pointer to the middle of it, unless it is on that display already. Clicks never move it. |
 | `[workspace-to-monitor-force-assignment]` | table |  | Pin workspaces to a display: `<workspace> = 'main'`, `'secondary'`, a number from 1 (left to right), a display name pattern, or a list of them, the first connected one wins. A pinned workspace always shows there and does not move. |
 | `after-startup-command` | list of commands | `[]` | Commands run once when VHSpaces starts managing windows, such as `exec-and-forget sketchybar`. |
+| `after-login-command` | list of commands | `[]` | Commands run once, before `after-startup-command`, only when VHSpaces starts at login. |
 | `exec-on-workspace-change` | program and arguments | `[]` | A program run on every workspace change, with `VHSPACES_FOCUSED_WORKSPACE` and `VHSPACES_PREV_WORKSPACE` in its environment; stopped after 10 seconds. |
 | `on-focus-changed` | list of commands | `[]` | Commands run whenever another window gets focus, such as `move-mouse window-lazy-center`. |
 | `on-mode-changed` | list of commands | `[]` | Commands run whenever the `mode` command switches the binding mode; `exec-and-forget` gets the new mode in `VHSPACES_MODE`. |

@@ -77,6 +77,9 @@ public struct Config: Hashable, Sendable {
     public var startupCommands: [Command] = []
     /// `on-focus-changed`: commands run when another window gets focus.
     public var focusChangeCommands: [Command] = []
+    /// `after-login-command`: commands run once, before `after-startup-command`, when VHSpaces
+    /// starts at login.
+    public var loginCommands: [Command] = []
     /// `on-mode-changed`: commands run when the binding mode changes.
     public var modeChangeCommands: [Command] = []
     /// `exec-on-workspace-change`: a program and its arguments, run on every workspace change.
@@ -178,9 +181,10 @@ public struct Config: Hashable, Sendable {
                 "enable-normalization-flatten-containers" where entry.value == .boolean(true),
                 "enable-normalization-opposite-orientation-for-nested-containers"
             where entry.value == .boolean(true),
-                "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false),
-                "after-login-command" where entry.value == .array([]):
+                "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false):
                 break
+            case "after-login-command":
+                config.loginCommands = commandList(entry, ignored: &config.ignored)
             case "on-mode-changed":
                 config.modeChangeCommands = commandList(entry, ignored: &config.ignored)
             case "after-startup-command":
@@ -670,6 +674,15 @@ public struct ConfigOption: Hashable, Sendable {
                     "Commands run once when VHSpaces starts managing windows, such as `exec-and-forget sketchybar`.",
                 uk:
                     "Команди, що виконуються один раз, коли VHSpaces починає керувати вікнами, як-от `exec-and-forget sketchybar`."
+            )),
+        ConfigOption(
+            key: "after-login-command", type: Localized(en: "list of commands", uk: "список команд"),
+            defaultValue: "`[]`",
+            summary: Localized(
+                en:
+                    "Commands run once, before `after-startup-command`, only when VHSpaces starts at login.",
+                uk:
+                    "Команди, що виконуються один раз перед `after-startup-command`, лише коли VHSpaces запускається під час входу в систему."
             )),
         ConfigOption(
             key: "exec-on-workspace-change",

@@ -179,6 +179,9 @@ VHSpaces може запускати програми й команди, кол�
 # Один раз, коли VHSpaces починає керувати вікнами
 after-startup-command = ['exec-and-forget sketchybar']
 
+# Один раз перед ними, лише коли VHSpaces запускається під час входу в систему
+after-login-command = ['exec-and-forget open -a Mail']
+
 # Під час кожної зміни простору, з новим і попереднім простором у змінних середовища
 exec-on-workspace-change = ['/bin/bash', '-c',
     'sketchybar --trigger workspace_change FOCUSED=$VHSPACES_FOCUSED_WORKSPACE PREV=$VHSPACES_PREV_WORKSPACE']
@@ -190,7 +193,7 @@ on-focus-changed = ['move-mouse window-lazy-center']
 on-mode-changed = ['exec-and-forget sketchybar --trigger mode_change MODE=$VHSPACES_MODE']
 ```
 
-- `after-startup-command`, `on-focus-changed` і `on-mode-changed` приймають
+- `after-login-command`, `after-startup-command`, `on-focus-changed` і `on-mode-changed` приймають
   [команди](../../reference/commands/); `exec-and-forget <shell command>` запускає команду через
   `/bin/bash -c` і не чекає на неї, з режимом клавіш у `VHSPACES_MODE`.
 - `exec-on-workspace-change` — програма та її аргументи, що запускаються напряму (для оболонки

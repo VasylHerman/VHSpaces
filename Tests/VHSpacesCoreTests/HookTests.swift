@@ -50,7 +50,9 @@ struct ExecCommandTests {
             after-startup-command = ['exec-and-forget sketchybar', 'teleport']
             exec-on-workspace-change = ['/bin/bash', '-c', 'sketchybar --trigger workspace_change']
             on-focus-changed = ['move-mouse window-lazy-center']
+            after-login-command = ['exec-and-forget open -a Mail']
             """)
+        #expect(config.loginCommands == [.execAndForget("open -a Mail")])
         #expect(config.startupCommands == [.execAndForget("sketchybar")])
         #expect(
             config.workspaceChangeProgram == ["/bin/bash", "-c", "sketchybar --trigger workspace_change"])
