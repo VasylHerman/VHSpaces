@@ -52,6 +52,7 @@ public final class FakeWindowSystem: WindowSystem {
     private var windowList: [WindowInfo] = []
     private var minimumSizes: [WindowID: Size] = [:]
     private var fixedSizes: Set<WindowID> = []
+    private var sizeSteps: [WindowID: Size] = [:]
     private var focused: WindowID?
     private var nextWindowID: UInt32 = 100
 
@@ -92,6 +93,10 @@ public final class FakeWindowSystem: WindowSystem {
         }
         if fixedSizes.contains(window) {
             actual.size = windowList[index].frame.size
+        }
+        if let step = sizeSteps[window] {
+            actual.size.width = (actual.width / step.width).rounded() * step.width
+            actual.size.height = (actual.height / step.height).rounded() * step.height
         }
         if let minimum = minimumSizes[window] {
             actual.size.width = max(actual.width, minimum.width)
@@ -193,6 +198,7 @@ public final class FakeWindowSystem: WindowSystem {
         windowList.remove(at: index)
         minimumSizes[window] = nil
         fixedSizes.remove(window)
+        sizeSteps[window] = nil
         if focused == window {
             focused = nil
         }
@@ -238,9 +244,23 @@ public final class FakeWindowSystem: WindowSystem {
         pendingEvents.append(.windowResized(window))
     }
 
+    /// The window changes what it looks like to Accessibility, without a notification, like a
+    /// window that gets its title bar buttons a moment after it was created. Only an app-wide
+    /// `windowsChanged` event follows, as the observer's second look sends.
+    public func setKind(_ window: WindowID, _ kind: WindowKind) {
+        guard let index = windowList.firstIndex(where: { $0.id == window }) else { return }
+        windowList[index].kind = kind
+        pendingEvents.append(.windowsChanged(windowList[index].app.pid))
+    }
+
     /// The app refuses to be smaller than `size`, like many real apps.
     public func setMinimumSize(_ size: Size, of window: WindowID) {
         minimumSizes[window] = size
+    }
+
+    /// The window takes sizes in steps, rounding to the nearest, like Terminal's character cells.
+    public func setSizeStep(_ step: Size, of window: WindowID) {
+        sizeSteps[window] = step
     }
 
     /// The window can move but never changes size, like Calculator.

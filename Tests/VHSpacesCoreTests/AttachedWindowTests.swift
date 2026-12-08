@@ -143,3 +143,22 @@ struct AttachedWindowTests {
         #expect(!h.isParked(dialog) && !h.isParked(editor))
     }
 }
+
+@MainActor
+@Suite("A window that is still being built")
+struct LateKindTests {
+    @Test("a new window first seen as a panel is tiled once it turns out to be a document window")
+    func panelBecomesDocument() {
+        let harness = Harness()
+        let first = harness.fake.openWindow(app: .textEdit)
+        harness.reconciler.start()
+        harness.settle()
+        let late = harness.fake.openWindow(app: .textEdit, frame: dialogFrame, kind: .dialog, focus: true)
+        harness.settle()
+        #expect(harness.reconciler.workspace.windowIDs == [first])
+        harness.fake.setKind(late, .standard)
+        harness.settle()
+        #expect(harness.reconciler.workspace.windowIDs == [first, late])
+        #expect(harness.frame(late).width == 600)
+    }
+}

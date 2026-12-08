@@ -114,6 +114,10 @@ wide). When an app keeps its window bigger than its place, VHSpaces remembers th
 the windows out again: that window keeps its minimum and the others next to it share the rest, so
 nothing overlaps. Only when the minimums do not fit on the display do the windows overlap.
 
+Other apps size their windows in steps, such as Terminal, whose windows are a whole number of
+character cells. Such a window gets the largest size in its steps that fits its place, so it can
+leave a few points free but never overlaps its neighbour.
+
 ## Floating windows
 
 `vhspaces toggle-floating` (`alt-shift-space`) takes the focused window out of the layout. It

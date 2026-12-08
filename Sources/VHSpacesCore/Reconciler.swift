@@ -295,6 +295,9 @@ public final class Reconciler {
     /// The smallest size each tiled window's app accepts, learned when it refused a smaller frame.
     /// The layout gives it at least that, and the other windows share the rest.
     public private(set) var minimumSizes: [WindowID: Size] = [:]
+    /// Windows whose size comes in steps, like a terminal's character cells: asked for the largest
+    /// size on their grid that fits, so they need one write, not two.
+    private var sizeGrids: [WindowID: SizeGrid] = [:]
     /// Frames an app insisted on: written `target`, app took `actual`. Not fought again.
     private var accepted: [WindowID: (target: Rect, actual: Rect)] = [:]
     /// The most recently focused window of each workspace, by name: new windows open next to
@@ -473,6 +476,7 @@ public final class Reconciler {
                 space.remove(id)
                 known[id] = nil
                 minimumSizes[id] = nil
+                sizeGrids[id] = nil
                 fullscreen[id] = nil
                 accepted[id] = nil
                 result.removed.append(id)
@@ -488,6 +492,7 @@ public final class Reconciler {
                 space.removeFloating(id)
                 known[id] = nil
                 minimumSizes[id] = nil
+                sizeGrids[id] = nil
                 fullscreen[id] = nil
                 if !isHidden(id) { floatingFrames[id] = nil }
                 result.removed.append(id)
@@ -639,7 +644,21 @@ public final class Reconciler {
             result.writes[id] = target
             if dryRun { continue }
             do {
-                let actual = try system.setFrame(target, of: id)
+                let tiled = onScreen.contains(id) && workspaceOf(id)?.contains(id) == true
+                var request = target
+                if tiled, let grid = sizeGrids[id] { request.size = grid.fitting(target.size) }
+                var actual = try system.setFrame(request, of: id)
+                if tiled, let smaller = Self.probe(for: target, after: actual) {
+                    // Bigger than asked: a minimum size, or a size that comes in steps, like a
+                    // terminal's character cells. Asking for less tells them apart: a stepped
+                    // window takes the step below and fits; a minimum stays where it is.
+                    let second = try system.setFrame(smaller, of: id)
+                    if second.width <= target.width + 1 && second.height <= target.height + 1 {
+                        sizeGrids[id] = SizeGrid(
+                            bigger: actual.size, smaller: second.size, old: sizeGrids[id])
+                        actual = second
+                    }
+                }
                 if onScreen.contains(id), learnMinimum(of: id, target: target, actual: actual) {
                     learned = true
                 }
@@ -982,6 +1001,18 @@ public final class Reconciler {
             else { return }
             if !frame.contains(mouse) { system.moveMouse(to: frame.center) }
         }
+    }
+
+    /// The frame to ask a window for when it came back bigger than `target`: smaller by as much as
+    /// it overshot, along each axis that did. Nil when it fits.
+    static func probe(for target: Rect, after actual: Rect) -> Rect? {
+        let wider = actual.width - target.width
+        let taller = actual.height - target.height
+        guard wider > 1 || taller > 1 else { return nil }
+        var smaller = target
+        if wider > 1 { smaller.size.width = max(1, target.width - wider) }
+        if taller > 1 { smaller.size.height = max(1, target.height - taller) }
+        return smaller
     }
 
     /// A tiled window that stayed wider or taller than `target` cannot get smaller than that.

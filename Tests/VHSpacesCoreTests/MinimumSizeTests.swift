@@ -1,6 +1,7 @@
 import Testing
-import VHSpacesCore
 import VHSpacesTestSupport
+
+@testable import VHSpacesCore
 
 private let screen = Rect(x: 0, y: 25, width: 1200, height: 800)
 
@@ -78,6 +79,69 @@ struct MinimumSizeTests {
         fake.clearFrameWrites()
         settle(fake, reconciler)
         #expect(fake.frameWrites.isEmpty)
+    }
+}
+
+@MainActor
+@Suite("Windows sized in steps")
+struct SizeStepTests {
+    @Test("windows that round up to a step take the step below and fit side by side")
+    func fitSideBySide() {
+        let fake = FakeWindowSystem(screen: screen)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"), gaps: .none)
+        let windows = (0..<2).map { _ in fake.openWindow(app: .textEdit) }
+        for id in windows { fake.setSizeStep(Size(width: 7, height: 7), of: id) }
+        reconciler.start()
+        settle(fake, reconciler)
+        // 600 rounds up to 602; asking for 598 gives 595.
+        let rects = frames(fake, windows).compactMap { $0 }
+        #expect(rects.map(\.width) == [595, 595])
+        #expect(rects.allSatisfy { $0.minX >= screen.minX && $0.maxX <= screen.maxX })
+        #expect(rects[0].maxX <= rects[1].minX)
+        #expect(reconciler.minimumSizes.isEmpty)
+        fake.clearFrameWrites()
+        settle(fake, reconciler)
+        #expect(fake.frameWrites.isEmpty)
+
+        // Once their step is known, a new layout takes one write each, on the grid.
+        let third = fake.openWindow(app: .textEdit)
+        fake.clearFrameWrites()
+        settle(fake, reconciler)
+        let stepped = fake.frameWrites.filter { windows.contains($0.window) }
+        #expect(stepped.count == 2)
+        #expect(stepped.allSatisfy { $0.requested.width == 399 && $0.actual.width == 399 })
+        let all = frames(fake, windows + [third]).compactMap { $0 }
+        for (left, right) in zip(all, all.dropFirst()) { #expect(left.maxX <= right.minX) }
+    }
+
+    @Test("the grid gives the largest size on it that fits")
+    func grid() {
+        let grid = SizeGrid(bigger: Size(width: 867, height: 987), smaller: Size(width: 860, height: 987))
+        #expect(grid.step == Size(width: 7, height: 0))
+        #expect(grid.fitting(Size(width: 864, height: 991)) == Size(width: 860, height: 991))
+        #expect(grid.fitting(Size(width: 1728, height: 500)) == Size(width: 1728, height: 500))
+        #expect(grid.fitting(Size(width: 576, height: 500)) == Size(width: 573, height: 500))
+        let both = SizeGrid(
+            bigger: Size(width: 860, height: 1004), smaller: Size(width: 860, height: 987), old: grid)
+        #expect(both.step == Size(width: 7, height: 17))
+    }
+
+    @Test("a real minimum is still learned after asking for less")
+    func minimumStillLearned() {
+        let (fake, reconciler, windows) = threeWindows()
+        fake.setMinimumSize(Size(width: 500, height: 100), of: windows[1])
+        fake.openWindow(app: .textEdit)
+        settle(fake, reconciler)
+        #expect(reconciler.minimumSizes[windows[1]]?.width == 500)
+    }
+
+    @Test("the probe asks for less by the overshoot, only along the axes that overshot")
+    func probe() {
+        let target = Rect(x: 0, y: 0, width: 864, height: 991)
+        #expect(Reconciler.probe(for: target, after: target) == nil)
+        #expect(
+            Reconciler.probe(for: target, after: Rect(x: 0, y: 0, width: 867, height: 987))
+                == Rect(x: 0, y: 0, width: 861, height: 991))
     }
 }
 

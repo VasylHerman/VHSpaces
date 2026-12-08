@@ -105,11 +105,11 @@ final class AccessibilityWindowSystem: WindowSystem {
     @discardableResult
     func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect {
         let element = try windowElement(window)
-        // Every call waits for the app: a slow one shows in the log, like a slow listing.
+        // Every call waits for the app: one over 10 ms shows in the log, like a slow listing.
         let writeStart = clock.now
         defer {
             let took = writeStart.duration(to: clock.now)
-            if took >= .milliseconds(20) {
+            if took >= .milliseconds(10) {
                 let app = windowElements[window].flatMap { NSRunningApplication(processIdentifier: $0.pid) }
                 logger.info(
                     "write \(app?.localizedName ?? "?", privacy: .public) \(window, privacy: .public) took \(took, privacy: .public)"
