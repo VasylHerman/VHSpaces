@@ -2,6 +2,18 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.5] - 2026-12-08
+
+### Fixes
+
+- **dev:** [#162](https://github.com/VasylHerman/VHSpaces/issues/162) add a repeatable smoke check on the test mac
+- **dev:** [#165](https://github.com/VasylHerman/VHSpaces/issues/165) check moving, floating and a second display on the test mac
+- **app:** [#164](https://github.com/VasylHerman/VHSpaces/issues/164) tile windows within 100 ms after they move
+
+### Documentation
+
+- **dev:** [#164](https://github.com/VasylHerman/VHSpaces/issues/164) note the per-app listing log
+
 ## [0.27.4] - 2026-12-08
 
 ### Fixes
