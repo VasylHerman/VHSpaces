@@ -252,6 +252,7 @@ final class AccessibilityWindowSystem: WindowSystem {
         let values = window.attributes([
             AX.Attribute.role, AX.Attribute.position, AX.Attribute.size, AX.Attribute.title,
             AX.Attribute.subrole, AX.Attribute.minimized, AX.Attribute.fullScreen,
+            AX.Attribute.closeButton, AX.Attribute.minimizeButton, AX.Attribute.zoomButton,
         ])
         guard values.string(AX.Attribute.role) == AX.Role.window,
             let point = values.point(AX.Attribute.position), let size = values.size(AX.Attribute.size)
@@ -261,19 +262,14 @@ final class AccessibilityWindowSystem: WindowSystem {
             app: app,
             title: values.string(AX.Attribute.title) ?? "",
             frame: Rect(x: point.x, y: point.y, width: size.width, height: size.height),
-            kind: Self.kind(subrole: values.string(AX.Attribute.subrole)),
+            kind: WindowKind(
+                subrole: values.string(AX.Attribute.subrole),
+                hasTitleBarButtons: [
+                    AX.Attribute.closeButton, AX.Attribute.minimizeButton, AX.Attribute.zoomButton,
+                ].contains(where: values.has)),
             isMinimized: values.bool(AX.Attribute.minimized) ?? false,
             isFullscreen: values.bool(AX.Attribute.fullScreen) ?? false
         )
-    }
-
-    static func kind(subrole: String?) -> WindowKind {
-        switch subrole {
-        case AX.Subrole.standardWindow: .standard
-        case AX.Subrole.dialog, AX.Subrole.systemDialog: .dialog
-        case AX.Subrole.floatingWindow, AX.Subrole.systemFloatingWindow: .floating
-        default: .other
-        }
     }
 
     private func windowElement(_ window: WindowID) throws(WindowSystemError) -> AXUIElement {

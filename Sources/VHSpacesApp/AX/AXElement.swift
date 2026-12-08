@@ -20,6 +20,8 @@ enum AX {
         static let main = "AXMain"
         static let enhancedUserInterface = "AXEnhancedUserInterface"
         static let closeButton = "AXCloseButton"
+        static let minimizeButton = "AXMinimizeButton"
+        static let zoomButton = "AXZoomButton"
     }
 
     enum Action {
@@ -29,14 +31,6 @@ enum AX {
 
     enum Role {
         static let window = "AXWindow"
-    }
-
-    enum Subrole {
-        static let standardWindow = "AXStandardWindow"
-        static let dialog = "AXDialog"
-        static let systemDialog = "AXSystemDialog"
-        static let floatingWindow = "AXFloatingWindow"
-        static let systemFloatingWindow = "AXSystemFloatingWindow"
     }
 
     /// How long one Accessibility call may wait for an app. A hung app then costs at most this
@@ -178,6 +172,9 @@ struct AXAttributes {
     func string(_ name: String) -> String? { values[name] as? String }
 
     func bool(_ name: String) -> Bool? { values[name] as? Bool }
+
+    /// Whether the attribute has a value: an element such as a title bar button exists.
+    func has(_ name: String) -> Bool { values[name] != nil }
 
     func point(_ name: String) -> CGPoint? {
         var point = CGPoint.zero
