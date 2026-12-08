@@ -2,6 +2,17 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.9] - 2026-12-08
+
+### Fixes
+
+- **dev:** [#183](https://github.com/VasylHerman/VHSpaces/issues/183) add a soak test to the remote check
+- **core:** [#187](https://github.com/VasylHerman/VHSpaces/issues/187) lay out commands without listing every app first
+
+### Refactoring
+
+- **core:** [#184](https://github.com/VasylHerman/VHSpaces/issues/184) split reconciler.swift by area
+
 ## [0.27.8] - 2026-12-08
 
 ### Fixes
