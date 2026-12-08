@@ -89,7 +89,7 @@ final class Check {
         for title in titles {
             try "".write(toFile: "\(setup.docs)/\(title)", atomically: true, encoding: .utf8)
         }
-        shell("/usr/bin/open", ["-a", "TextEdit"] + titles.map { "\(setup.docs)/\($0)" })
+        shell("/usr/bin/open", ["-F", "-a", "TextEdit"] + titles.map { "\(setup.docs)/\($0)" })
         let managed = waitFor(15) {
             guard let windows = try? self.documents() else { return false }
             return windows.count == self.titles.count && windows.allSatisfy { $0.workspace != nil }

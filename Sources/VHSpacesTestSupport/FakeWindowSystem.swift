@@ -52,7 +52,10 @@ public final class FakeWindowSystem: WindowSystem {
     private var windowList: [WindowInfo] = []
     private var minimumSizes: [WindowID: Size] = [:]
     private var fixedSizes: Set<WindowID> = []
-    private var sizeSteps: [WindowID: Size] = [:]
+    private var sizeSteps: [WindowID: (step: Size, base: Size)] = [:]
+    /// Windows that take any size when asked, then go back to this one on their own.
+    private var settlesAt: [WindowID: Size] = [:]
+    private var snapBacks: Set<WindowID> = []
     private var focused: WindowID?
     private var nextWindowID: UInt32 = 100
 
@@ -98,9 +101,10 @@ public final class FakeWindowSystem: WindowSystem {
         if fixedSizes.contains(window) {
             actual.size = windowList[index].frame.size
         }
-        if let step = sizeSteps[window] {
-            actual.size.width = (actual.width / step.width).rounded() * step.width
-            actual.size.height = (actual.height / step.height).rounded() * step.height
+        if let (step, base) = sizeSteps[window] {
+            actual.size.width = base.width + ((actual.width - base.width) / step.width).rounded() * step.width
+            actual.size.height =
+                base.height + ((actual.height - base.height) / step.height).rounded() * step.height
         }
         if let minimum = minimumSizes[window] {
             actual.size.width = max(actual.width, minimum.width)
@@ -110,6 +114,7 @@ public final class FakeWindowSystem: WindowSystem {
         windowList[index].frame = actual
         frameWrites.append(FrameWrite(window: window, requested: frame, actual: actual))
         queueFrameEvents(window, from: old, to: actual)
+        if let size = settlesAt[window], actual.size != size { snapBacks.insert(window) }
         return actual
     }
 
@@ -263,8 +268,14 @@ public final class FakeWindowSystem: WindowSystem {
     }
 
     /// The window takes sizes in steps, rounding to the nearest, like Terminal's character cells.
-    public func setSizeStep(_ step: Size, of window: WindowID) {
-        sizeSteps[window] = step
+    public func setSizeStep(_ step: Size, base: Size = Size(width: 0, height: 0), of window: WindowID) {
+        sizeSteps[window] = (step, base)
+    }
+
+    /// The window takes the size it is asked for, then goes back to `size` on its own before the
+    /// next events are delivered, like a Terminal window that settles on its own number of rows.
+    public func setSettlesAt(_ size: Size, of window: WindowID) {
+        settlesAt[window] = size
     }
 
     /// The window can move but never changes size, like Calculator.
@@ -295,6 +306,14 @@ public final class FakeWindowSystem: WindowSystem {
     /// hanging it. Returns the delivered events.
     @discardableResult
     public func deliverEvents(limit: Int = 1000) -> [WindowSystemEvent] {
+        for window in snapBacks.sorted() {
+            guard let size = settlesAt[window], let index = windowList.firstIndex(where: { $0.id == window })
+            else { continue }
+            var frame = windowList[index].frame
+            frame.size = size
+            userSetFrame(frame, of: window)
+        }
+        snapBacks = []
         var delivered: [WindowSystemEvent] = []
         while !pendingEvents.isEmpty && delivered.count < limit {
             let event = pendingEvents.removeFirst()

@@ -173,6 +173,12 @@ public final class Reconciler {
     var sizeGrids: [WindowID: SizeGrid] = [:]
     /// Frames an app insisted on: written `target`, app took `actual`. Not fought again.
     var accepted: [WindowID: (target: Rect, actual: Rect)] = [:]
+    /// Windows found at the same `frame` again when `target` was about to be written again: the
+    /// app took the write, then went back on its own (a terminal settling on its own number of
+    /// rows). After a few times their frame is accepted, so VHSpaces does not fight them forever.
+    var snapBacks: [WindowID: (target: Rect, frame: Rect, count: Int)] = [:]
+    /// How often a window may go back before its frame is accepted.
+    static let snapBackLimit = 3
     /// The most recently focused window of each workspace, by name: new windows open next to
     /// it, and it gets focus when the workspace is shown again.
     var focusMemory: [String: WindowID] = [:]

@@ -123,7 +123,8 @@ final class AppsCheck {
             report.step("\(app.name) on workspace \(space)")
             _ = try App.send("workspace", [space])
             pause(0.5)
-            shell("/usr/bin/open", app.open)
+            // -F: without the windows of an earlier run, which macOS restores after a kill.
+            shell("/usr/bin/open", (launched ? ["-F"] : []) + app.open)
         }
         guard let first = waitForTiledWindow(of: app, on: space, excluding: known, seconds: 20) else {
             report.fail("no new \(app.name) window tiles on workspace \(space)")
