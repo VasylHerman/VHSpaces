@@ -93,6 +93,49 @@ struct QuickCommandTests {
         #expect(inPlace(fake, handler.reconciler))
     }
 
+    @Test("with a busy app, a frame on its way is not asked for again, and its answer is learned")
+    func busyApp() throws {
+        let (fake, handler, windows) = setUp()
+        fake.writesLater = true
+        fake.userFocus(windows[0])
+        fake.deliverEvents()
+        handler.reconciler.reconcileIfNeeded()
+        let requests = fake.frameRequests.count
+        #expect(handler.execute(try Command.parse("move right")).ok)
+        let asked = fake.frameRequests.count - requests
+        #expect(asked > 0)
+        handler.reconciler.reconcile()  // before the app made the writes
+        #expect(fake.frameRequests.count - requests == asked, "not asked again while on its way")
+        settle(fake, handler)
+        #expect(inPlace(fake, handler.reconciler))
+    }
+
+    @Test("a busy terminal still gets its size steps learned")
+    func busyStepped() {
+        let fake = FakeWindowSystem(screen: main)
+        fake.writesLater = true
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        let windows = (0..<2).map { _ in fake.openWindow(app: .textEdit) }
+        for id in windows { fake.setSizeStep(Size(width: 7, height: 7), of: id) }
+        reconciler.start()
+        for _ in 0..<10 {
+            fake.deliverEvents()
+            reconciler.reconcileIfNeeded()
+        }
+        let frames = fake.windows().filter { windows.contains($0.id) }.map(\.frame).sorted {
+            $0.minX < $1.minX
+        }
+        #expect(frames.count == 2)
+        #expect(frames[0].maxX <= frames[1].minX, "side by side, no overlap: \(frames)")
+        #expect(reconciler.minimumSizes.isEmpty, "steps, not minimum sizes")
+        fake.clearFrameWrites()
+        for _ in 0..<5 {
+            fake.deliverEvents()
+            reconciler.reconcileIfNeeded()
+        }
+        #expect(fake.frameWrites.isEmpty, "settled")
+    }
+
     @Test("before the first reconcile a command lists the windows as before")
     func firstCommand() throws {
         let fake = FakeWindowSystem(screen: main)

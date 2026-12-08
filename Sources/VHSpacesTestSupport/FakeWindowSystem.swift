@@ -118,6 +118,39 @@ public final class FakeWindowSystem: WindowSystem {
         return actual
     }
 
+    /// Makes the write at once, like a quick app, and queues the answer: Core learns from it when
+    /// events are delivered, as from a real app's worker.
+    public func requestFrame(_ frame: Rect, of window: WindowID, target: Rect, probe: Bool) {
+        frameRequests.append((window, frame))
+        if writesLater {
+            delayedWrites.append { [unowned self] in
+                self.write(frame, of: window, target: target, probe: probe)
+            }
+            return
+        }
+        write(frame, of: window, target: target, probe: probe)
+    }
+
+    /// Like a busy app: frame requests are made only at the next `deliverEvents()`.
+    public var writesLater = false
+    /// Every frame request, made yet or not.
+    public private(set) var frameRequests: [(window: WindowID, frame: Rect)] = []
+    private var delayedWrites: [() -> Void] = []
+
+    private func write(_ frame: Rect, of window: WindowID, target: Rect, probe: Bool) {
+        var answer = FrameAnswer(window: window, target: target)
+        do {
+            let first = try setFrame(frame, of: window)
+            answer.first = first
+            if probe, let smaller = Reconciler.probe(for: target, after: first) {
+                answer.second = try setFrame(smaller, of: window)
+            }
+        } catch {
+            answer.error = error
+        }
+        pendingEvents.append(.frameSet(answer))
+    }
+
     public func focus(_ window: WindowID) throws(WindowSystemError) {
         let index = try indexOf(window)
         guard !failingWindows.contains(window) else {
@@ -306,6 +339,9 @@ public final class FakeWindowSystem: WindowSystem {
     /// hanging it. Returns the delivered events.
     @discardableResult
     public func deliverEvents(limit: Int = 1000) -> [WindowSystemEvent] {
+        let writes = delayedWrites
+        delayedWrites = []
+        for write in writes { write() }
         for window in snapBacks.sorted() {
             guard let size = settlesAt[window], let index = windowList.firstIndex(where: { $0.id == window })
             else { continue }

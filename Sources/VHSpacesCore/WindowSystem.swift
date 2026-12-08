@@ -123,6 +123,30 @@ public enum WindowSystemEvent: Hashable, Sendable {
     /// The app was hidden, like with cmd-h.
     case appHidden(ProcessID)
     case screensChanged
+    /// What an app made of a frame `WindowSystem.requestFrame` asked for.
+    case frameSet(FrameAnswer)
+}
+
+/// What an app made of a frame write: the frame the window took, and, when it came back bigger
+/// than its tile and was asked for less (`Reconciler.probe`), what it took then.
+public struct FrameAnswer: Hashable, Sendable {
+    public var window: WindowID
+    /// The layout's frame for the window. The request may differ: on a window's size grid.
+    public var target: Rect
+    public var first: Rect?
+    public var second: Rect?
+    public var error: WindowSystemError?
+
+    public init(
+        window: WindowID, target: Rect, first: Rect? = nil, second: Rect? = nil,
+        error: WindowSystemError? = nil
+    ) {
+        self.window = window
+        self.target = target
+        self.first = first
+        self.second = second
+        self.error = error
+    }
 }
 
 public enum WindowSystemError: Error, Hashable, Sendable {
@@ -156,10 +180,18 @@ public protocol WindowSystem: AnyObject {
     /// The name of every display, such as `DELL U2720Q`, in the order of `visibleFrames()`.
     func displayNames() -> [String]
 
-    /// Move and resize a window. Apps may refuse part of the request (minimum sizes, snapping),
-    /// so this returns the frame the window actually has afterwards.
+    /// Move and resize a window and wait for the app. Apps may refuse part of the request
+    /// (minimum sizes, snapping), so this returns the frame the window actually has afterwards.
+    /// Only for restoring windows, which must be done before VHSpaces quits: the layout uses
+    /// `requestFrame`.
     @discardableResult
     func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect
+
+    /// Ask for `frame` without waiting for the app; a newer request for the same window replaces
+    /// one not made yet. With `probe`, a window that comes back bigger than `target` is asked for
+    /// less (`Reconciler.probe`), which tells a size grid from a minimum size. The answer comes
+    /// back as a `.frameSet` event.
+    func requestFrame(_ frame: Rect, of window: WindowID, target: Rect, probe: Bool)
 
     /// Give a window keyboard focus and raise it, activating its app.
     func focus(_ window: WindowID) throws(WindowSystemError)

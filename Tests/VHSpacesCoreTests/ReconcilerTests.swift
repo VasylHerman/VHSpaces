@@ -224,8 +224,11 @@ struct ReconcilerTests {
         let a = h.fake.openWindow(app: .terminal)
         let b = h.fake.openWindow(app: .safari)
         h.fake.failingWindows = [a]
-        let result = h.reconcilerStartResult()
-        #expect(result.failures[a] != nil)
+        var failed: [WindowID] = []
+        h.reconciler.onWriteFailure = { window, _ in failed.append(window) }
+        _ = h.reconcilerStartResult()
+        h.settle()
+        #expect(failed.contains(a), "the answer reports the failure")
         #expect(h.frame(b) == right)
     }
 

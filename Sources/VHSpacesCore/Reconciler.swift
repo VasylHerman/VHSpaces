@@ -177,6 +177,16 @@ public final class Reconciler {
     /// app took the write, then went back on its own (a terminal settling on its own number of
     /// rows). After a few times their frame is accepted, so VHSpaces does not fight them forever.
     var snapBacks: [WindowID: (target: Rect, frame: Rect, count: Int)] = [:]
+    /// Frame requests not answered yet: the layout's frame, and how to learn from the answer.
+    struct InFlight {
+        var target: Rect
+        var tiled: Bool
+        var onScreen: Bool
+        var since: ContinuousClock.Instant
+    }
+    var inFlight: [WindowID: InFlight] = [:]
+    /// Called when the app refused a frame request, for the log.
+    public var onWriteFailure: ((WindowID, WindowSystemError) -> Void)?
     /// How often a window may go back before its frame is accepted.
     static let snapBackLimit = 3
     /// The most recently focused window of each workspace, by name: new windows open next to
@@ -270,6 +280,10 @@ public final class Reconciler {
 
     public func handle(_ event: WindowSystemEvent) {
         guard !isPaused else { return }
+        if case .frameSet(let answer) = event {
+            answered(answer)  // the moves and resizes it caused come as their own events
+            return
+        }
         if case .appHidden(let app) = event {
             unhideIfManaged([app])
         }

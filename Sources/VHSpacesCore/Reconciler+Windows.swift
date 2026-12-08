@@ -24,6 +24,7 @@ extension Reconciler {
                 fullscreen[id] = nil
                 accepted[id] = nil
                 snapBacks[id] = nil
+                inFlight[id] = nil
                 result.removed.append(id)
                 if !seen.isHidden(id) {
                     rescueIfParked(seen.existing[id], screens: seen.screens, into: &result)

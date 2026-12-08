@@ -18,6 +18,7 @@ final class AccessibilityWindowSystem: WindowSystem {
     /// Apps whose listing was asked for and has not come back yet, and since when.
     private var pending: [pid_t: ContinuousClock.Instant] = [:]
     private let inbox = ListingInbox()
+    private let writeTokens = WriteTokens()
     /// How long `windows()` waits for the apps. An app that takes longer adds its windows as last
     /// listed; when its listing comes and differs, another reconcile follows. The first listing,
     /// and `waitingForEveryApp`, wait up to a second, so nothing is missed at the start or when
@@ -153,20 +154,83 @@ final class AccessibilityWindowSystem: WindowSystem {
         NSScreen.screens.map(\.localizedName)
     }
 
+    /// Waits for the app: only for restoring windows (see `WindowSystem.setFrame`).
     @discardableResult
     func setFrame(_ frame: Rect, of window: WindowID) throws(WindowSystemError) -> Rect {
         let element = try windowElement(window)
-        // Every call waits for the app: one over 10 ms shows in the log, like a slow listing.
-        let writeStart = clock.now
-        defer {
-            let took = writeStart.duration(to: clock.now)
-            if took >= .milliseconds(10) {
-                let app = windowElements[window].flatMap { NSRunningApplication(processIdentifier: $0.pid) }
-                logger.info(
-                    "write \(app?.localizedName ?? "?", privacy: .public) \(window, privacy: .public) took \(took, privacy: .public)"
-                )
+        let outcome = Self.write(frame, to: element, fixedSize: fixedSize.contains(window))
+        if outcome.refusedSize { fixedSize.insert(window) }
+        if let error = outcome.error { try check(error, window, outcome.operation) }
+        guard let actual = outcome.frame else {
+            throw .operationFailed(window, reason: "could not read the frame back")
+        }
+        return actual
+    }
+
+    func requestFrame(_ frame: Rect, of window: WindowID, target: Rect, probe: Bool) {
+        guard let (element, pid) = windowElements[window] else {
+            let answer = FrameAnswer(window: window, target: target, error: .windowNotFound(window))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { [weak self] in self?.onEvent?(.frameSet(answer)) }
+            }
+            return
+        }
+        let generation = writeTokens.next(window)
+        let fixed = fixedSize.contains(window)
+        let handle = AXHandle(element)
+        let tokens = writeTokens
+        workers.worker(for: pid).run { [weak self] in
+            guard tokens.isLatest(generation, of: window) else { return }  // replaced by a newer one
+            let start = ContinuousClock.now
+            let outcome = Self.write(frame, to: handle.element, fixedSize: fixed)
+            var answer = FrameAnswer(window: window, target: target, first: outcome.frame)
+            if let error = outcome.error, error != .success {
+                answer.error =
+                    error == .invalidUIElement
+                    ? .windowNotFound(window)
+                    : .operationFailed(window, reason: "\(outcome.operation): AXError \(error.rawValue)")
+            }
+            if probe, let first = outcome.frame, let smaller = Reconciler.probe(for: target, after: first),
+                tokens.isLatest(generation, of: window)
+            {
+                answer.second = Self.write(smaller, to: handle.element, fixedSize: fixed).frame
+            }
+            let took = start.duration(to: .now)
+            let refused = outcome.refusedSize
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.wrote(answer, pid: pid, refusedSize: refused, took: took) }
             }
         }
+    }
+
+    private func wrote(_ answer: FrameAnswer, pid: pid_t, refusedSize: Bool, took: Duration) {
+        let window = answer.window
+        if refusedSize {
+            fixedSize.insert(window)
+            logger.info("\(window, privacy: .public) has a fixed size: only moving it from now on")
+        }
+        if case .windowNotFound = answer.error { windowElements[window] = nil }
+        if took >= .milliseconds(10) {
+            let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)"
+            logger.info(
+                "wrote \(name, privacy: .public) \(window, privacy: .public) in \(took, privacy: .public)")
+        }
+        onEvent?(.frameSet(answer))
+    }
+
+    /// What one write did: the frame the window has after it, whether the app does not let its
+    /// size be set at all, and the first error, from which operation.
+    struct WriteOutcome: Sendable {
+        var frame: Rect?
+        var refusedSize = false
+        var error: AXError?
+        var operation = ""
+    }
+
+    /// Writes a frame, on whichever thread calls it (an app's worker, or the main thread when
+    /// restoring windows): every call waits for the app.
+    nonisolated static func write(_ frame: Rect, to element: AXUIElement, fixedSize: Bool) -> WriteOutcome {
+        var outcome = WriteOutcome()
         let size = CGSize(width: frame.width, height: frame.height)
         let origin = CGPoint(x: frame.minX, y: frame.minY)
         // Every call waits for the app, so set only what changes: hiding and showing workspaces
@@ -179,15 +243,20 @@ final class AccessibilityWindowSystem: WindowSystem {
         }
         // A fixed-size window is never asked: it would only refuse, and every call waits for it.
         let sameSize =
-            fixedSize.contains(window)
+            fixedSize
             ? true
-            : current.map { Self.isClose($0.1.width, size.width) && Self.isClose($0.1.height, size.height) }
-        let samePoint = current.map { Self.isClose($0.0.x, origin.x) && Self.isClose($0.0.y, origin.y) }
+            : current.map { isClose($0.1.width, size.width) && isClose($0.1.height, size.height) }
+        let samePoint = current.map { isClose($0.0.x, origin.x) && isClose($0.0.y, origin.y) }
         if sameSize != true {
             _ = element.setSize(size)
         }
         if samePoint != true {
-            try check(element.setPoint(origin), window, "set position")
+            let error = element.setPoint(origin)
+            if error != .success {
+                outcome.error = error
+                outcome.operation = "set position"
+                return outcome
+            }
         }
         // A window with a fixed size (Calculator) refuses the size: still a move, not a failure.
         // The frame read back below tells the reconciler what the window accepted. If the app
@@ -196,28 +265,32 @@ final class AccessibilityWindowSystem: WindowSystem {
         var resized = true
         if sameSize != true {
             let error = element.setSize(size)
-            if error == .invalidUIElement { try check(error, window, "set size") }
-            resized = error == .success
-            if !resized, !element.isSettable(AX.Attribute.size) {
-                fixedSize.insert(window)
-                logger.info("\(window, privacy: .public) has a fixed size: only moving it from now on")
+            if error == .invalidUIElement {
+                outcome.error = error
+                outcome.operation = "set size"
+                return outcome
             }
+            resized = error == .success
+            if !resized, !element.isSettable(AX.Attribute.size) { outcome.refusedSize = true }
         }
         guard let point = element.point, var actual = element.size else {
-            throw .operationFailed(window, reason: "could not read the frame back")
+            outcome.error = .cannotComplete
+            outcome.operation = "read the frame back"
+            return outcome
         }
         // Moved to another display, a window can still be limited to the old display's size
         // until macOS has moved it over: one more try usually lands on the requested size.
         if sameSize != true, resized,
-            !Self.isClose(actual.width, size.width) || !Self.isClose(actual.height, size.height)
+            !isClose(actual.width, size.width) || !isClose(actual.height, size.height)
         {
             _ = element.setSize(size)
             actual = element.size ?? actual
         }
-        return Rect(x: point.x, y: point.y, width: actual.width, height: actual.height)
+        outcome.frame = Rect(x: point.x, y: point.y, width: actual.width, height: actual.height)
+        return outcome
     }
 
-    private static func isClose(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.5 }
+    nonisolated private static func isClose(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.5 }
 
     func mouseLocation() -> Point {
         // Global coordinates with the origin top-left of the main display, like AX.
@@ -354,5 +427,25 @@ extension Duration {
     /// In seconds, for Dispatch.
     fileprivate var seconds: Double {
         Double(components.seconds) + Double(components.attoseconds) / 1e18
+    }
+}
+
+/// The latest frame request of each window, so a worker skips one that a newer request replaced.
+private final class WriteTokens: @unchecked Sendable {
+    // @unchecked: every access holds `lock`.
+    private let lock = NSLock()
+    private var latest: [WindowID: UInt64] = [:]
+    private var counter: UInt64 = 0
+
+    func next(_ window: WindowID) -> UInt64 {
+        lock.withLock {
+            counter += 1
+            latest[window] = counter
+            return counter
+        }
+    }
+
+    func isLatest(_ generation: UInt64, of window: WindowID) -> Bool {
+        lock.withLock { latest[window] == generation }
     }
 }

@@ -33,6 +33,7 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   (event → frames written); keep it under 100 ms. Each command logs `command <name> took=…ms`:
   commands lay out from the windows as last seen and leave the full listing to the reconcile
   after. Each app lists on its own thread; one slower than 20 ms logs `listed <app> in …`.
+  Frame writes run there too, without waiting: one slower than 10 ms logs `wrote <app> #id in …`.
   Test with TextEdit documents.
 - **No test hooks in the app.** Drive the test Mac from outside with `scripts/test-mac.sh`
   (`screencapture`, `osascript` + System Events: move/minimize/close a window by title, open the
