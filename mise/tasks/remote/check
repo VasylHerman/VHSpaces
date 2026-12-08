@@ -2,6 +2,9 @@
 #MISE description="Smoke check on the test Mac: tiling, workspaces, minimize, hide, moving, floating, drag, displays, keys, config, panic, SIGTERM"
 #USAGE flag "--skip-deploy" help="Check the build already on the test Mac"
 #USAGE flag "--apps" help="Check real apps (Safari, Terminal, Notes, System Settings, Dictionary, TextEdit, Finder, Chrome) instead"
+#USAGE flag "--soak" help="Soak test instead: TextEdit windows in steady use, then compare memory, files, threads and latency at the start and the end"
+#USAGE flag "--minutes <minutes>" help="How long the soak test runs" default="60"
+#USAGE flag "--seed <seed>" help="Repeat a soak test with the seed it printed"
 #USAGE flag "--host <host>" help="SSH destination (default: VHSPACES_TEST_HOST)"
 # Builds vhspaces-check (Sources/vhspaces-check), copies it to the test Mac and runs it there:
 # it starts VHSpaces with a temporary config and only TextEdit allowed, drives it from outside
@@ -21,5 +24,11 @@ fi
 binary="/tmp/vhspaces-check-$$"
 scp -q -o BatchMode=yes .build/debug/vhspaces-check "$host:$binary"
 # The checker removes itself when it ends.
-mode=""; [[ "${usage_apps:-false}" == "true" ]] && mode="--apps"
-ssh -o BatchMode=yes "$host" "$binary $mode"
+mode=""
+[[ "${usage_apps:-false}" == "true" ]] && mode="--apps"
+if [[ "${usage_soak:-false}" == "true" ]]; then
+    mode="--soak --minutes ${usage_minutes:-60}"
+    [[ -n "${usage_seed:-}" ]] && mode="$mode --seed $usage_seed"
+fi
+# Keep-alives: a soak test runs for an hour, mostly without output.
+ssh -o BatchMode=yes -o ServerAliveInterval=30 "$host" "$binary $mode"
