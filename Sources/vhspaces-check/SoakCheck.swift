@@ -157,14 +157,14 @@ final class SoakCheck {
         let path = "\(setup.docs)/soak-\(nextDocument).txt"
         nextDocument += 1
         try "soak\n".write(toFile: path, atomically: true, encoding: .utf8)
-        shell("/usr/bin/open", ["-a", "TextEdit", path])
+        shell("/usr/bin/open", ["-F", "-a", "TextEdit", path])
     }
 
     /// A new window: Terminal opens one per folder, Chrome one per `--new-window`.
     private func openWindow(of app: SoakApp) {
         switch app.process {
-        case "Terminal": shell("/usr/bin/open", ["-a", "Terminal", setup.docs])
-        default: shell("/usr/bin/open", ["-na", app.name, "--args", "--new-window", "about:blank"])
+        case "Terminal": shell("/usr/bin/open", ["-F", "-a", "Terminal", setup.docs])
+        default: shell("/usr/bin/open", ["-F", "-na", app.name, "--args", "--new-window", "about:blank"])
         }
     }
 

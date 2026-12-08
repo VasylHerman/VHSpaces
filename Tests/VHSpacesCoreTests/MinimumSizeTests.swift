@@ -114,6 +114,82 @@ struct SizeStepTests {
         for (left, right) in zip(all, all.dropFirst()) { #expect(left.maxX <= right.minX) }
     }
 
+    @Test("stepped windows in an accordion that fills the display settle")
+    func accordion() {
+        // The test Mac: a 1728 × 1001 display, gaps of 3, an accordion of twelve windows, four of
+        // them a terminal's, which rounds to the nearest of 6 + 7n × 7 + 14n.
+        let display = Rect(x: 0, y: 33, width: 1728, height: 1001)
+        let fake = FakeWindowSystem(screen: display)
+        let reconciler = Reconciler(
+            system: fake, workspace: Workspace(name: "1"),
+            gaps: Gaps(inner: 3, outer: 3))
+        reconciler.newWorkspaceAccordion = true
+        let windows = (0..<12).map { _ in fake.openWindow(app: .textEdit) }
+        for id in windows[4..<8] {
+            fake.setSizeStep(Size(width: 7, height: 14), base: Size(width: 6, height: 7), of: id)
+        }
+        reconciler.start()
+        var reconciles = 0
+        for _ in 0..<30 {
+            fake.deliverEvents()
+            if reconciler.reconcileIfNeeded() != nil { reconciles += 1 }
+        }
+        let before = reconciles
+        fake.clearFrameWrites()
+        for _ in 0..<10 {
+            fake.deliverEvents()
+            if reconciler.reconcileIfNeeded() != nil { reconciles += 1 }
+        }
+        #expect(fake.frameWrites.isEmpty, "settled: \(fake.frameWrites.prefix(4))")
+        #expect(reconciles == before)
+    }
+
+    @Test("a window that goes back to its own size after every write is left at it")
+    func snapsBack() {
+        let fake = FakeWindowSystem(screen: screen)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"), gaps: .none)
+        let windows = (0..<2).map { _ in fake.openWindow(app: .textEdit) }
+        fake.setSettlesAt(Size(width: 590, height: 806), of: windows[1])
+        reconciler.start()
+        for _ in 0..<20 {
+            fake.deliverEvents()
+            reconciler.reconcileIfNeeded()
+        }
+        fake.clearFrameWrites()
+        let count = reconciler.reconcileCount
+        for _ in 0..<10 {
+            fake.deliverEvents()
+            reconciler.reconcileIfNeeded()
+        }
+        #expect(fake.frameWrites.isEmpty, "no more fighting: \(fake.frameWrites.prefix(3))")
+        #expect(reconciler.reconcileCount == count)
+        #expect(frames(fake, windows)[1]?.size == Size(width: 590, height: 806))
+        #expect(frames(fake, windows)[0]?.width == 600, "the other window keeps its place")
+    }
+
+    @Test("a window that goes back to a size bigger than its tile gets room, like a minimum size")
+    func snapsBackBigger() {
+        let fake = FakeWindowSystem(screen: screen)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"), gaps: .none)
+        let windows = (0..<2).map { _ in fake.openWindow(app: .textEdit) }
+        fake.setSettlesAt(Size(width: 700, height: 800), of: windows[1])
+        reconciler.start()
+        for _ in 0..<20 {
+            fake.deliverEvents()
+            reconciler.reconcileIfNeeded()
+        }
+        fake.clearFrameWrites()
+        for _ in 0..<10 {
+            fake.deliverEvents()
+            reconciler.reconcileIfNeeded()
+        }
+        #expect(fake.frameWrites.isEmpty, "no more fighting: \(fake.frameWrites.prefix(3))")
+        let rects = frames(fake, windows).compactMap { $0 }
+        #expect(rects[1].width == 700)
+        #expect(rects[0].maxX <= rects[1].minX, "no overlap: \(rects)")
+        #expect(rects.allSatisfy { $0.minX >= screen.minX && $0.maxX <= screen.maxX })
+    }
+
     @Test("the grid gives the largest size on it that fits")
     func grid() {
         let grid = SizeGrid(bigger: Size(width: 867, height: 987), smaller: Size(width: 860, height: 987))

@@ -46,7 +46,27 @@ extension Reconciler {
             guard let target = targets[id], let window = seen.current[id] ?? seen.existing[id] else {
                 continue
             }
-            if isSettled(window.frame, target: target, id: id) { continue }
+            if isSettled(window.frame, target: target, id: id) {
+                snapBacks[id] = nil
+                continue
+            }
+            if let back = snapBacks[id], back.target.isClose(to: target), window.frame.isClose(to: back.frame)
+            {
+                guard back.count < Self.snapBackLimit else {
+                    // Bigger than its tile: the others make room, as for a minimum size. Else
+                    // (smaller, or only moved) it is left where it is.
+                    snapBacks[id] = nil
+                    if onScreen.contains(id), learnMinimum(of: id, target: target, actual: window.frame) {
+                        learned = true
+                    } else {
+                        accepted[id] = (target, window.frame)
+                    }
+                    continue
+                }
+                snapBacks[id]?.count += 1
+            } else {
+                snapBacks[id] = (target, window.frame, 1)
+            }
             result.writes[id] = target
             if dryRun { continue }
             do {
