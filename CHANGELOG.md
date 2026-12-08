@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.12] - 2026-12-08
+
+### Fixes
+
+- **ax:** [#200](https://github.com/VasylHerman/VHSpaces/issues/200) give each app a worker thread for its notifications
+- **ax:** [#200](https://github.com/VasylHerman/VHSpaces/issues/200) list every app's windows on its own thread
+
 ## [0.27.11] - 2026-12-08
 
 ### Fixes
