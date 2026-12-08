@@ -82,8 +82,17 @@ final class AccessibilityWindowSystem: WindowSystem {
     }
 
     func focusedWindowID() -> WindowID? {
-        guard let app = NSWorkspace.shared.frontmostApplication,
-            let window = element(for: app.processIdentifier).element(AX.Attribute.focusedWindow),
+        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        // Asks the frontmost app, which may be busy (starting up): over 10 ms shows in the log.
+        let start = clock.now
+        defer {
+            let took = start.duration(to: clock.now)
+            if took >= .milliseconds(10) {
+                logger.info(
+                    "focus \(app.localizedName ?? "?", privacy: .public) took \(took, privacy: .public)")
+            }
+        }
+        guard let window = element(for: app.processIdentifier).element(AX.Attribute.focusedWindow),
             let id = window.windowID
         else { return nil }
         return WindowID(id)

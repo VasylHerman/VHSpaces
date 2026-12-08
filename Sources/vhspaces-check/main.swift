@@ -28,7 +28,8 @@ let failures: Int
 if CommandLine.arguments.contains("--soak") {
     let check = SoakCheck(
         setup, cleanup: cleanup, minutes: option("--minutes").flatMap(Int.init) ?? 60,
-        seed: option("--seed").flatMap(UInt64.init) ?? UInt64(Date().timeIntervalSince1970))
+        seed: option("--seed").flatMap(UInt64.init) ?? UInt64(Date().timeIntervalSince1970),
+        mixed: CommandLine.arguments.contains("--mixed"))
     check.run()
     failures = check.failures
 } else if CommandLine.arguments.contains("--apps") {
