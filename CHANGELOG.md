@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.8] - 2026-12-08
+
+### Fixes
+
+- **core:** [#176](https://github.com/VasylHerman/VHSpaces/issues/176) fit windows whose size comes in steps
+- **ax:** [#180](https://github.com/VasylHerman/VHSpaces/issues/180) look again at windows shortly after they are created
+
 ## [0.27.7] - 2026-12-08
 
 ### Fixes
