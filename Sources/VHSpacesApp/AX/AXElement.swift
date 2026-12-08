@@ -137,6 +137,13 @@ extension AXUIElement {
         CFGetTypeID(value) == AXValueGetTypeID() ? unsafeDowncast(value, to: AXValue.self) : nil
     }
 
+    /// Whether the app lets the attribute be changed at all.
+    func isSettable(_ name: String) -> Bool {
+        var settable = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(self, name as CFString, &settable) == .success
+            && settable.boolValue
+    }
+
     func set(_ name: String, _ value: CFTypeRef) -> AXError {
         AXUIElementSetAttributeValue(self, name as CFString, value)
     }

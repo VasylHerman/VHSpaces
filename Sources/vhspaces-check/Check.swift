@@ -53,6 +53,7 @@ final class Check {
             try secondDisplay()
             try shortcuts()
             try configReload()
+            try fixedSize()
             latency()
             try panic()
             try terminate()
@@ -62,8 +63,9 @@ final class Check {
     }
 
     private func startApp() throws {
-        step("start VHSpaces with a temporary config, TextEdit only")
+        step("start VHSpaces with a temporary config, TextEdit and Calculator only")
         shell("/usr/bin/pkill", ["-x", "TextEdit"])
+        shell("/usr/bin/pkill", ["-x", "Calculator"])
         stopApp()
         cleanup.restoreConfig()
         let files = FileManager.default
@@ -220,6 +222,7 @@ final class Check {
     private func drag() throws {
         step("drag \(titles[0]) by its title bar, hold it, let go")
         try focus(0)
+        releaseModifiers()  // a modifier left held by an earlier run turns this into an Option-drag
         let start = try window(0).frame
         // The empty part of the title bar: right of the window buttons, left of the title,
         // which opens a menu or drags the document when pressed.
@@ -251,8 +254,11 @@ final class Check {
 
     /// Posts a mouse event like a real mouse, in global coordinates (top left of the main display).
     private func mouse(_ type: CGEventType, at point: CGPoint) {
-        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
-            .post(tap: .cghidEventTap)
+        let event = CGEvent(
+            mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+        // No modifiers: an Option-drag makes macOS tile the window itself.
+        event?.flags = []
+        event?.post(tap: .cghidEventTap)
         pause(0.02)
     }
 
@@ -304,6 +310,58 @@ final class Check {
     /// Every reconcile within 100 ms of its event, not counting the time an app itself took to
     /// answer (the app logs each app slower than 20 ms: `listing TextEdit took 0.17 seconds`),
     /// which VHSpaces cannot shorten: an app that opens documents answers only when done.
+    private func fixedSize() throws {
+        step("a window with a fixed size: Calculator")
+        let since = Date()
+        shell("/usr/bin/open", ["-a", "Calculator"])
+        let opened = waitFor(10) { (try? self.calculator())?.workspace == self.workspace }
+        guard opened else { return fail("Calculator is not managed on workspace \(workspace)") }
+        pause(1.5)
+        let size = try calculator()?.frame.size
+        for space in [other, workspace] {
+            _ = try App.send("workspace", [space])
+            pause(1)
+        }
+        let display = try displayFrame(of: workspace)
+        guard let calculator = try calculator() else { return fail("Calculator is gone") }
+        expect(
+            calculator.frame.size == size && calculator.frame.isInside(display),
+            "it keeps its size (\(calculator.frame.size)) inside the display",
+            else: "it is at \(calculator.frame), was \(size.map(\.description) ?? "?")")
+        let overlapping = try frames().filter { $0.overlap(with: calculator.frame) > 4 }
+        expect(
+            overlapping.isEmpty, "the documents do not overlap it",
+            else: "\(overlapping.count) documents overlap it")
+        try checkTiled("the documents still tile", [0, 1, 2])
+        let fixed = logLines(since: since, category: "ax").filter {
+            $0.contains("\(calculator.id) has a fixed size")
+        }
+        expect(
+            fixed.count == 1, "asked to resize once, then only moved",
+            else: "\(fixed.count) fixed-size lines in the log")
+        shell("/usr/bin/pkill", ["-x", "Calculator"])
+        _ = waitFor(5) { (try? self.calculator()) == nil }
+        pause(1)
+        try checkTiled("without it", [0, 1, 2])
+        try rebase()
+    }
+
+    private func calculator() throws -> WindowState? {
+        try App.state().windows.first { $0.app.bundleID == Self.calculator && $0.kind == .standard }
+    }
+
+    private func logLines(since: Date, category: String) -> [Substring] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return shell(
+            "/usr/bin/log",
+            [
+                "show", "--start", formatter.string(from: since), "--style", "compact", "--info",
+                "--predicate", "subsystem == \"com.vasylherman.vhspaces\" AND category == \"\(category)\"",
+            ]
+        ).output.split(separator: "\n")
+    }
+
     private func latency() {
         step("latency")
         let formatter = DateFormatter()
@@ -507,6 +565,7 @@ final class Check {
     private static let digitKeys: [String: CGKeyCode] = [
         "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29,
     ]
+    private static let calculator = "com.apple.calculator"
     private static let keyH: CGKeyCode = 4
     private static let keyL: CGKeyCode = 37
     private static let keyEscape: CGKeyCode = 53
@@ -516,13 +575,14 @@ final class Check {
     }
 
     private func launchApp() throws {
-        shell("/usr/bin/open", [setup.app, "--args", "--allow", "com.apple.TextEdit"])
+        shell("/usr/bin/open", [setup.app, "--args", "--allow", "com.apple.TextEdit,\(Self.calculator)"])
         guard waitFor(15, { (try? App.state()) != nil }) else {
             throw AppError(description: "the app does not answer")
         }
     }
 
-    /// Presses and releases a key with modifiers, like the keyboard does.
+    /// Presses and releases a key with modifiers, like the keyboard does, then lets go of the
+    /// modifiers: otherwise macOS keeps them as held, and a later drag becomes an Option-drag.
     private func press(_ key: CGKeyCode, _ flags: CGEventFlags) {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
@@ -530,6 +590,15 @@ final class Check {
             event?.post(tap: .cghidEventTap)
             pause(0.03)
         }
+        releaseModifiers()
+    }
+
+    private func releaseModifiers() {
+        let release = CGEvent(source: nil)
+        release?.type = .flagsChanged
+        release?.flags = []
+        release?.post(tap: .cghidEventTap)
+        pause(0.03)
     }
 
     private func name(of id: WindowID?) -> String {

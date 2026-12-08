@@ -119,6 +119,7 @@ final class Cleanup: Sendable {
             print("== cleanup")
             let files = FileManager.default
             shell("/usr/bin/pkill", ["-x", "TextEdit"])
+            shell("/usr/bin/pkill", ["-x", "Calculator"])
             try? files.removeItem(atPath: setup.docs)
             try? files.removeItem(atPath: setup.executable)
             if mirrored.withLock({ $0 }) { mirror(false) }
