@@ -26,9 +26,10 @@ h[1 v[2 3]]      1 on the left; 2 above 3 on the right
   share of its space; the windows already there keep their proportions.
 - A **closed or minimized window** gives its space back. Fullscreen windows, dialogs and sheets
   are left alone.
-- The windows of an app **hidden with cmd-h** keep their places, so their space stays empty until
-  you show the app again. With `automatically-unhide-macos-hidden-apps = true` in the
-  [config](../configuration/) VHSpaces shows such an app again at once.
+- The windows of an app **hidden with cmd-h** give their space back too. When you show the app
+  again, they return to their workspace and their place in it, and switching to the app shows
+  that workspace. With `automatically-unhide-macos-hidden-apps = true` in the
+  [config](../configuration/) VHSpaces shows such an app again at once instead.
 - A window you **drag away** snaps back into place once you let go.
 - There are 8-point gaps between the windows and around the edge of the screen.
 

@@ -162,6 +162,20 @@ public final class Reconciler {
     /// The display each workspace was last shown on, so a hidden workspace comes back there
     /// instead of on the display with focus.
     private var lastShownOn: [String: Rect] = [:]
+
+    /// A window of a hidden app, out of the layout until the app is shown again: where it was.
+    private struct SetAside {
+        var workspace: String
+        /// The windows before it, nearest first, and after it: it goes back after the nearest one
+        /// still there, or else before the nearest following one.
+        var after: [WindowID]
+        var before: [WindowID]
+        var floating: Bool
+        /// When it was set aside, so windows come back in their order.
+        var order: Int
+    }
+    private var setAside: [WindowID: SetAside] = [:]
+    private var setAsideCount = 0
     /// The display other than the main one each workspace was last shown on, so a display that
     /// comes back gets its workspace back.
     private var homes: [String: Rect] = [:]
@@ -378,7 +392,6 @@ public final class Reconciler {
         guard !isPaused else { return }
         if case .appHidden(let app) = event {
             unhideIfManaged([app])
-            return
         }
         if !needsReconcile || pendingSince == nil {
             pendingSince = clock.now
@@ -413,34 +426,77 @@ public final class Reconciler {
         let all = system.windows()
         result.listing = start.duration(to: clock.now)
         let hung = system.unresponsiveApps
-        let managed = all.filter { $0.isTileable && shouldManage($0) }
+        // Windows of an app hidden with cmd-h give their space back until it is shown again.
+        let hiddenApps = system.hiddenApps()
+        let managed = all.filter { $0.isTileable && shouldManage($0) && !hiddenApps.contains($0.app.pid) }
         let current = Dictionary(managed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let focused = system.focusedWindowID()
         let screens = system.visibleFrames()
         let existing = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        // Drop windows that are gone, unless their app is just not answering right now.
+        // Drop windows that are gone, unless their app is just not answering right now. Windows
+        // of a hidden app are set aside, to come back to their place.
+        let isHidden = { (id: WindowID) in existing[id].map { hiddenApps.contains($0.app.pid) } ?? false }
         for space in workspaces {
-            for id in space.windowIDs where current[id] == nil {
+            let order = space.windowIDs
+            for id in order where current[id] == nil {
                 if let app = known[id]?.app.pid, hung.contains(app) { continue }
+                if isHidden(id), let index = order.firstIndex(of: id) {
+                    setAside[id] = SetAside(
+                        workspace: space.name, after: order[..<index].reversed(),
+                        before: Array(order[(index + 1)...]),
+                        floating: false, order: setAsideCount)
+                    setAsideCount += 1
+                }
                 space.remove(id)
                 known[id] = nil
                 minimumSizes[id] = nil
                 fullscreen[id] = nil
                 accepted[id] = nil
                 result.removed.append(id)
-                rescueIfParked(existing[id], screens: screens, into: &result)
+                if !isHidden(id) { rescueIfParked(existing[id], screens: screens, into: &result) }
             }
             for id in space.floating where current[id] == nil {
                 if let app = known[id]?.app.pid, hung.contains(app) { continue }
+                if isHidden(id) {
+                    setAside[id] = SetAside(
+                        workspace: space.name, after: [], before: [], floating: true, order: setAsideCount)
+                    setAsideCount += 1
+                }
                 space.removeFloating(id)
                 known[id] = nil
                 minimumSizes[id] = nil
                 fullscreen[id] = nil
-                floatingFrames[id] = nil
+                if !isHidden(id) { floatingFrames[id] = nil }
                 result.removed.append(id)
-                rescueIfParked(existing[id], screens: screens, into: &result)
+                if !isHidden(id) { rescueIfParked(existing[id], screens: screens, into: &result) }
             }
+        }
+        // Set-aside windows that closed meanwhile are forgotten; the others whose app is shown
+        // again go back to their workspace and place, before focus is followed.
+        for id in setAside.keys where existing[id] == nil {
+            setAside[id] = nil
+            floatingFrames[id] = nil
+        }
+        let returning = setAside.filter { current[$0.key] != nil }.sorted { $0.value.order < $1.value.order }
+        for (id, aside) in returning {
+            setAside[id] = nil
+            let space = workspace(creating: aside.workspace)
+            if aside.floating {
+                space.addFloating(id)
+            } else {
+                prepare(space)
+                if let after = aside.after.first(where: space.contains) {
+                    space.insert(id, after: after)
+                } else if let before = aside.before.first(where: space.contains) {
+                    space.insert(id, before: before)
+                } else {
+                    space.insert(id, after: space.windowIDs.last)
+                }
+            }
+            result.added.append(id)
+            // Focus may have reached it while it was still set aside: follow it now.
+            if id == focused { lastSeenFocus = nil }
         }
 
         // Dialogs and panels that closed, were minimized or are no longer managed.
