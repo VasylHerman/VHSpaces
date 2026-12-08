@@ -231,4 +231,24 @@ struct WindowCommandTests {
         settle(fake, handler)
         #expect(fake.focusedWindowID() == windows[0], "without options focus crosses displays")
     }
+
+    @Test("focus toward an empty workspace on the next display focuses that display")
+    func focusEmptyDisplay() throws {
+        let (fake, handler, windows) = setUp(displays: 2, windows: 2)
+        let reconciler = handler.reconciler
+        fake.userFocus(windows[1])
+        settle(fake, handler)
+        let empty = reconciler.displays[1].workspace
+        #expect(reconciler.workspace(named: empty)?.hasNoWindows ?? true)
+        #expect(handler.execute(try Command.parse("focus right")).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace.name == empty, "the right display's workspace is current")
+        #expect(handler.execute(try Command.parse("focus right")).ok, "past the last display: nothing")
+        #expect(reconciler.workspace.name == empty)
+        #expect(handler.execute(try Command.parse("focus left")).ok)
+        settle(fake, handler)
+        #expect(reconciler.workspace.name == "1")
+        #expect(handler.execute(try Command.parse("focus --boundaries workspace right")).ok)
+        #expect(reconciler.workspace.name == "1", "--boundaries workspace stays")
+    }
 }

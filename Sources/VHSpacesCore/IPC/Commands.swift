@@ -453,6 +453,15 @@ public final class CommandHandler {
         if let target = Navigation.neighbour(of: window, direction, in: frames) {
             return focusWindow(target)
         }
+        // An empty workspace on the display that way has no window to focus: focus the display,
+        // like i3 focuses an empty output; workspace commands then act there.
+        if boundaries == .allMonitorsOuterFrame,
+            let index = reconciler.displayIndex(.direction(direction), wrapAround: false),
+            reconciler.workspace(named: reconciler.displays[index].workspace)?.hasNoWindows ?? true
+        {
+            reconciler.focusMonitor(index)
+            return .success()
+        }
         let wrapped: WindowID?
         switch action {
         case .stop: return .success()  // the edge: nothing to do, like i3

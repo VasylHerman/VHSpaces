@@ -150,9 +150,9 @@ public struct CommandSpec: Hashable, Sendable {
             name: "focus", arguments: [.direction],
             summary: Localized(
                 en:
-                    "Focus the nearest window in that direction, on the next display at the edge of this one. Past the last display it does nothing. `--boundaries workspace` keeps focus on the current workspace; `--boundaries-action` says what happens with no window that way: `stop` (the default), `fail`, or wrap around to the far side of the workspace or of all displays.",
+                    "Focus the nearest window in that direction, on the next display at the edge of this one (the display itself when its workspace is empty). Past the last display it does nothing. `--boundaries workspace` keeps focus on the current workspace; `--boundaries-action` says what happens with no window that way: `stop` (the default), `fail`, or wrap around to the far side of the workspace or of all displays.",
                 uk:
-                    "Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї. За останнім дисплеєм нічого не робить. `--boundaries workspace` лишає фокус у поточному просторі; `--boundaries-action` каже, що робити, коли вікна в тому напрямку немає: `stop` (типово), `fail` або перейти по колу на інший бік простору чи всіх дисплеїв."
+                    "Переводить фокус на найближче вікно в цьому напрямку, на краю дисплея — на сусідньому дисплеї (на сам дисплей, якщо його простір порожній). За останнім дисплеєм нічого не робить. `--boundaries workspace` лишає фокус у поточному просторі; `--boundaries-action` каже, що робити, коли вікна в тому напрямку немає: `stop` (типово), `fail` або перейти по колу на інший бік простору чи всіх дисплеїв."
             ),
             options: [.boundaries, .boundariesAction]),
         CommandSpec(
