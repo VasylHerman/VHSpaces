@@ -26,7 +26,8 @@ h[1 v[2 3]]      1 on the left; 2 above 3 on the right
   share of its space; the windows already there keep their proportions.
 - A **closed or minimized window** gives its space back. A minimized window comes back to its
   workspace and its place in it, even when you restore it from another workspace, and that
-  workspace is shown. Fullscreen windows, dialogs and sheets are left alone.
+  workspace is shown. Fullscreen windows, dialogs and sheets are left alone, and so are panels
+  without close, minimize and zoom buttons, such as an Open panel.
 - The windows of an app **hidden with cmd-h** give their space back too. When you show the app
   again, they return to their workspace and their place in it, and switching to the app shows
   that workspace. With `automatically-unhide-macos-hidden-apps = true` in the

@@ -47,12 +47,27 @@ public struct AppInfo: Hashable, Sendable, Codable {
 public enum WindowKind: String, Hashable, Sendable, Codable {
     /// A normal document or app window (`AXWindow` / `AXStandardWindow`). Only these are tiled.
     case standard
-    /// A dialog or system dialog (`AXDialog`, `AXSystemDialog`).
+    /// A dialog or system dialog (`AXDialog`, `AXSystemDialog`), or a panel that calls itself a
+    /// standard window but has no title bar buttons, such as TextEdit's Open panel.
     case dialog
     /// A floating panel, palette or utility window (`AXFloatingWindow`, `AXSystemFloatingWindow`).
     case floating
     /// Anything else, including sheets and windows with an unknown subrole.
     case other
+}
+
+extension WindowKind {
+    /// Classifies a window from its Accessibility subrole (`AXSubrole`) and whether it has any of
+    /// the close, minimize and zoom buttons. Some apps show an Open or Save panel as an
+    /// `AXStandardWindow`; it has none of the buttons a document window has, and it should float.
+    public init(subrole: String?, hasTitleBarButtons: Bool) {
+        switch subrole {
+        case "AXStandardWindow": self = hasTitleBarButtons ? .standard : .dialog
+        case "AXDialog", "AXSystemDialog": self = .dialog
+        case "AXFloatingWindow", "AXSystemFloatingWindow": self = .floating
+        default: self = .other
+        }
+    }
 }
 
 /// A snapshot of one window.
