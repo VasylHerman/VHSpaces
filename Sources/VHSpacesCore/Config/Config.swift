@@ -80,6 +80,8 @@ public struct Config: Hashable, Sendable {
     /// `after-login-command`: commands run once, before `after-startup-command`, when VHSpaces
     /// starts at login.
     public var loginCommands: [Command] = []
+    /// `key-mapping`: which physical key each key name in the bindings means.
+    public var keyMapping = KeyMapping.qwerty
     /// `automatically-unhide-macos-hidden-apps`: show apps hidden with cmd-h again at once.
     public var unhidesHiddenApps = false
     /// `on-mode-changed`: commands run when the binding mode changes.
@@ -139,8 +141,26 @@ public struct Config: Hashable, Sendable {
         var version = 1
         var persistent: [String]?
         var gaps: [String: Double] = [:]
+        // The key mapping first: bindings anywhere in the file use it.
+        var mapping = KeyMapping.qwerty
+        var customKeys: [String: String] = [:]
+        let notation = "key-mapping.key-notation-to-key-code."
+        for entry in document.entries where entry.path.hasPrefix("key-mapping.") {
+            if entry.path == "key-mapping.preset" {
+                let name = try choice(entry, KeyMapping.presets)
+                mapping = KeyMapping.preset(name) ?? .qwerty
+            } else if entry.path.hasPrefix(notation), case .string(let place) = entry.value,
+                KeyCombo.keyCodes[place.lowercased()] != nil
+            {
+                customKeys[String(entry.path.dropFirst(notation.count))] = place.lowercased()
+            } else {
+                config.ignored.append("line \(entry.line): \(entry.path): use a US key name such as 'q'")
+            }
+        }
+        mapping = mapping.adding(customKeys)
+        config.keyMapping = mapping
 
-        for entry in document.entries {
+        for entry in document.entries where !entry.path.hasPrefix("key-mapping.") {
             let line = entry.line
             let path = entry.path
             if path.hasPrefix("mode.") {
@@ -151,7 +171,7 @@ public struct Config: Hashable, Sendable {
                     continue
                 }
                 let (mode, keys) = (parts[1], parts[3])
-                switch binding(keys, entry, requireModifier: mode == "main") {
+                switch binding(keys, entry, requireModifier: mode == "main", mapping: mapping) {
                 case .success(let binding) where mode == "main": config.bindings.append(binding)
                 case .success(let binding): config.modes[mode, default: []].append(binding)
                 case .failure(let skipped): config.ignored.append("line \(line): \(keys): \(skipped.reason)")
@@ -179,8 +199,7 @@ public struct Config: Hashable, Sendable {
                     value == "horizontal" ? .horizontal : value == "vertical" ? .vertical : nil
             case "accordion-padding": config.accordionPadding = Double(try integer(entry, in: 0...200))
             // What VHSpaces does anyway: nothing to ignore.
-            case "key-mapping.preset" where entry.value == .string("qwerty"),
-                "enable-normalization-flatten-containers" where entry.value == .boolean(true),
+            case "enable-normalization-flatten-containers" where entry.value == .boolean(true),
                 "enable-normalization-opposite-orientation-for-nested-containers"
             where entry.value == .boolean(true),
                 "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false):
@@ -279,16 +298,18 @@ public struct Config: Hashable, Sendable {
     }
 
     /// A key and its command, or why VHSpaces leaves it alone.
-    private static func binding(_ keys: String, _ entry: TOMLEntry, requireModifier: Bool) -> Result<
+    private static func binding(
+        _ keys: String, _ entry: TOMLEntry, requireModifier: Bool, mapping: KeyMapping
+    ) -> Result<
         Keybinding, BindingSkipped
     > {
         let combo: KeyCombo
         do {
-            combo = try KeyCombo.parse(keys, requireModifier: requireModifier)
+            combo = try KeyCombo.parse(keys, requireModifier: requireModifier, mapping: mapping)
         } catch {
             return .failure(BindingSkipped(error.description))
         }
-        guard combo != Keybinding.panic else {
+        guard !combo.isSameKeys(as: Keybinding.panic) else {
             return .failure(BindingSkipped("\(combo) is the panic key and cannot be changed"))
         }
         let lines: [String]
@@ -715,6 +736,23 @@ public struct ConfigOption: Hashable, Sendable {
                     "Commands run whenever the `mode` command switches the binding mode; `exec-and-forget` gets the new mode in `VHSPACES_MODE`.",
                 uk:
                     "Команди, що виконуються щоразу, коли команда `mode` перемикає режим клавіш; `exec-and-forget` отримує новий режим у `VHSPACES_MODE`."
+            )),
+        ConfigOption(
+            key: "key-mapping.preset", type: Localized(en: "text", uk: "текст"), defaultValue: "`'qwerty'`",
+            summary: Localized(
+                en:
+                    "The keyboard layout the key names in the bindings follow: `'qwerty'`, `'dvorak'` or `'colemak'`.",
+                uk:
+                    "Розкладка, якій відповідають назви клавіш у прив'язках: `'qwerty'`, `'dvorak'` або `'colemak'`."
+            )),
+        ConfigOption(
+            key: "key-mapping.key-notation-to-key-code",
+            type: Localized(en: "table", uk: "таблиця"), defaultValue: "",
+            summary: Localized(
+                en:
+                    "Your own key names, each for the key at the place of a US key name: `\"й\" = 'q'`. They work alongside the preset's.",
+                uk:
+                    "Ваші власні назви клавіш, кожна для клавіші на місці американської: `\"й\" = 'q'`. Діють разом із назвами розкладки."
             )),
         ConfigOption(
             key: "automatically-unhide-macos-hidden-apps",

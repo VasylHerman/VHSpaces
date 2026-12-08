@@ -25,6 +25,8 @@ The config file is `~/.config/vhspaces/vhspaces.toml`, in the config format comm
 | `exec-on-workspace-change` | program and arguments | `[]` | A program run on every workspace change, with `VHSPACES_FOCUSED_WORKSPACE` and `VHSPACES_PREV_WORKSPACE` in its environment; stopped after 10 seconds. |
 | `on-focus-changed` | list of commands | `[]` | Commands run whenever another window gets focus, such as `move-mouse window-lazy-center`. |
 | `on-mode-changed` | list of commands | `[]` | Commands run whenever the `mode` command switches the binding mode; `exec-and-forget` gets the new mode in `VHSPACES_MODE`. |
+| `key-mapping.preset` | text | `'qwerty'` | The keyboard layout the key names in the bindings follow: `'qwerty'`, `'dvorak'` or `'colemak'`. |
+| `key-mapping.key-notation-to-key-code` | table |  | Your own key names, each for the key at the place of a US key name: `"й" = 'q'`. They work alongside the preset's. |
 | `automatically-unhide-macos-hidden-apps` | true or false | `false` | Show an app hidden with cmd-h again at once, so its windows stay in the layout. Only apps VHSpaces manages. |
 | `start-at-login` | true or false |  | Start VHSpaces when you log in, like Launch at Login in the menu. |
 

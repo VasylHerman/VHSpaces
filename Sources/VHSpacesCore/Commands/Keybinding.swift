@@ -22,21 +22,35 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
     /// The key's name, e.g. `h`, `1`, `slash`, `space`, `escape`.
     public var key: String
 
-    /// macOS virtual key code of the key (the same numbers as `kVK_ANSI_H` and so on).
-    public var keyCode: Int { Self.keyCodes[key] ?? 0 }
+    /// macOS virtual key code of the key (the same numbers as `kVK_ANSI_H` and so on): the
+    /// physical key, found from the name through the config's key mapping.
+    public var keyCode: Int
 
     public var description: String {
         (modifiers.sorted().map(\.rawValue) + [key]).joined(separator: "-")
     }
 
+    /// A key named as on a US keyboard.
     public init(_ modifiers: Set<Modifier>, _ key: String) {
+        self.init(modifiers, key, keyCode: Self.keyCodes[key] ?? 0)
+    }
+
+    public init(_ modifiers: Set<Modifier>, _ key: String, keyCode: Int) {
         self.modifiers = modifiers
         self.key = key
+        self.keyCode = keyCode
+    }
+
+    /// The same physical keys and modifiers, whatever the names.
+    public func isSameKeys(as other: KeyCombo) -> Bool {
+        keyCode == other.keyCode && modifiers == other.modifiers
     }
 
     /// `alt-h`; a key without modifiers, such as `esc`, only with `requireModifier: false` (in
-    /// binding modes, which are on only for a moment).
-    public static func parse(_ text: String, requireModifier: Bool = true) throws(KeyComboError) -> KeyCombo {
+    /// binding modes, which are on only for a moment). Key names go through `mapping`.
+    public static func parse(
+        _ text: String, requireModifier: Bool = true, mapping: KeyMapping = .qwerty
+    ) throws(KeyComboError) -> KeyCombo {
         let parts = text.lowercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
         guard let key = parts.last, !key.isEmpty else { throw .noKey(text) }
         var modifiers: Set<Modifier> = []
@@ -44,9 +58,9 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
             guard let modifier = Modifier.aliases[part] else { throw .unknownModifier(part, in: text) }
             guard modifiers.insert(modifier).inserted else { throw .repeatedModifier(part, in: text) }
         }
-        guard keyCodes[key] != nil else { throw .unknownKey(key, in: text) }
+        guard let code = mapping.codes[key] else { throw .unknownKey(key, in: text) }
         guard !modifiers.isEmpty || !requireModifier else { throw .noModifier(text) }
-        return KeyCombo(modifiers, key)
+        return KeyCombo(modifiers, key, keyCode: code)
     }
 
     /// Every key name, in the order the docs list them.
@@ -75,6 +89,57 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
         "f1": 0x7A, "f2": 0x78, "f3": 0x63, "f4": 0x76, "f5": 0x60, "f6": 0x61, "f7": 0x62,
         "f8": 0x64, "f9": 0x65, "f10": 0x6D, "f11": 0x67, "f12": 0x6F,
         "left": 0x7B, "right": 0x7C, "down": 0x7D, "up": 0x7E,
+    ]
+}
+
+/// `key-mapping` in the config: which physical key each key name means. Key names are those of
+/// a US (QWERTY) keyboard unless a preset or the custom table says otherwise.
+public struct KeyMapping: Hashable, Sendable {
+    public var codes: [String: Int]
+
+    public static let qwerty = KeyMapping(codes: KeyCombo.keyCodes)
+
+    public static let presets = ["qwerty", "dvorak", "colemak"]
+
+    /// A preset: the letters and signs as that layout types them, on their physical keys.
+    public static func preset(_ name: String) -> KeyMapping? {
+        let moved: [String: String]
+        switch name {
+        case "qwerty": moved = [:]
+        case "dvorak": moved = dvorak
+        case "colemak": moved = colemak
+        default: return nil
+        }
+        var codes = KeyCombo.keyCodes
+        for (name, place) in moved { codes[name] = KeyCombo.keyCodes[place] }
+        return KeyMapping(codes: codes)
+    }
+
+    /// `[key-mapping.key-notation-to-key-code]`: a name for the key at a US key name's place,
+    /// such as `й = 'q'`.
+    public func adding(_ names: [String: String]) -> KeyMapping {
+        var codes = self.codes
+        for (name, place) in names {
+            if let code = KeyCombo.keyCodes[place] { codes[name.lowercased()] = code }
+        }
+        return KeyMapping(codes: codes)
+    }
+
+    /// The Dvorak name → the US name of the same physical key.
+    static let dvorak: [String: String] = [
+        "quote": "q", "comma": "w", "period": "e", "p": "r", "y": "t", "f": "y", "g": "u", "c": "i",
+        "r": "o", "l": "p", "slash": "leftsquarebracket", "equal": "rightsquarebracket",
+        "o": "s", "e": "d", "u": "f", "i": "g", "d": "h", "h": "j", "t": "k", "n": "l",
+        "s": "semicolon", "minus": "quote", "semicolon": "z", "q": "x", "j": "c", "k": "v", "x": "b",
+        "b": "n", "w": "comma", "v": "period", "z": "slash", "leftsquarebracket": "minus",
+        "rightsquarebracket": "equal",
+    ]
+
+    /// The Colemak name → the US name of the same physical key.
+    static let colemak: [String: String] = [
+        "f": "e", "p": "r", "g": "t", "j": "y", "l": "u", "u": "i", "y": "o", "semicolon": "p",
+        "r": "s", "s": "d", "t": "f", "d": "g", "n": "j", "e": "k", "i": "l", "o": "semicolon",
+        "k": "n",
     ]
 }
 
