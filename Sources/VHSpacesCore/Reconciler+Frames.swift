@@ -53,6 +53,8 @@ extension Reconciler {
                 let tiled = onScreen.contains(id) && workspaceOf(id)?.contains(id) == true
                 var request = target
                 if tiled, let grid = sizeGrids[id] { request.size = grid.fitting(target.size) }
+                let writeStart = clock.now
+                defer { result.writing += writeStart.duration(to: clock.now) }
                 var actual = try system.setFrame(request, of: id)
                 if tiled, let smaller = Self.probe(for: target, after: actual) {
                     // Bigger than asked: a minimum size, or a size that comes in steps, like a

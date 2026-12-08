@@ -2,6 +2,8 @@
 // windows open and close, move between workspaces, minimize and come back, float and tile, while
 // focus and workspaces change. Every minute it samples the app (memory, descriptors, threads, CPU)
 // and checks that no window is lost off screen. At the end it compares the start with the end.
+// With `--mixed`, Terminal and Chrome windows join in, so a slow app shows in the listing time of
+// every reconcile.
 import CoreGraphics
 import Foundation
 import VHSpacesCore
@@ -13,10 +15,12 @@ final class SoakCheck {
     private let setup: Setup
     private let cleanup: Cleanup
     private let minutes: Int
+    private let mixed: Bool
     private let start = Date()
     private var random: SplitMix
     private var nextDocument = 1
-    private var minimized: [String] = []
+    /// Process name and title of each window the soak minimized.
+    private var minimized: [(process: String, title: String)] = []
     private var actions: [String: Int] = [:]
     private var samples: [Sample] = []
     private var pid: String = ""
@@ -31,17 +35,36 @@ final class SoakCheck {
 
         """
 
-    init(_ setup: Setup, cleanup: Cleanup, minutes: Int, seed: UInt64) {
+    /// An app whose windows the soak uses.
+    private struct SoakApp {
+        let name: String
+        let process: String
+        let bundleID: String
+    }
+
+    private static let textEdit = SoakApp(
+        name: "TextEdit", process: "TextEdit", bundleID: "com.apple.TextEdit")
+    private static let others = [
+        SoakApp(name: "Terminal", process: "Terminal", bundleID: "com.apple.Terminal"),
+        SoakApp(name: "Google Chrome", process: "Google Chrome", bundleID: "com.google.Chrome"),
+    ]
+    private var apps: [SoakApp] { mixed ? [Self.textEdit] + Self.others : [Self.textEdit] }
+    private var names: Set<String> { Set(apps.map(\.name)) }
+
+    init(_ setup: Setup, cleanup: Cleanup, minutes: Int, seed: UInt64, mixed: Bool = false) {
         self.setup = setup
         self.cleanup = cleanup
         self.minutes = minutes
+        self.mixed = mixed
         random = SplitMix(seed: seed)
     }
 
     func run() {
         do {
             try startApp()
-            report.step("soak: \(minutes) minutes of TextEdit windows, seed \(random.seed)")
+            report.step(
+                "soak: \(minutes) minutes of \(apps.map(\.name).joined(separator: ", ")) windows, seed \(random.seed)"
+            )
             let end = start.addingTimeInterval(Double(minutes) * 60)
             var nextSample = Date()
             while Date() < end {
@@ -60,13 +83,16 @@ final class SoakCheck {
             pause(2)
             try sample()
             summarize()
+            if mixed { for app in Self.others { shell("/usr/bin/pkill", ["-x", app.process]) } }
         } catch {
             report.fail("\(error)")
         }
     }
 
     private func startApp() throws {
-        report.step("start VHSpaces with a temporary config, only TextEdit allowed")
+        report.step(
+            "start VHSpaces with a temporary config, only \(apps.map(\.name).joined(separator: ", ")) allowed"
+        )
         stopApp()
         cleanup.restoreConfig()
         let files = FileManager.default
@@ -74,35 +100,39 @@ final class SoakCheck {
             atPath: (setup.config as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         if cleanup.exists(setup.config) { try files.moveItem(atPath: setup.config, toPath: setup.backup) }
         try Self.config.write(toFile: setup.config, atomically: true, encoding: .utf8)
-        shell("/usr/bin/pkill", ["-x", "TextEdit"])
+        for app in apps { shell("/usr/bin/pkill", ["-x", app.process]) }
         try? files.removeItem(atPath: setup.docs)
         try files.createDirectory(atPath: setup.docs, withIntermediateDirectories: true)
-        try launchApp(setup, allow: ["com.apple.TextEdit"])
+        try launchApp(setup, allow: apps.map(\.bundleID))
         pid = shell("/usr/bin/pgrep", ["-x", "VHSpaces"]).output.trimmed
         _ = try App.send("workspace", ["1"])
         for _ in 0..<3 { try openDocument() }
-        pause(2)
-        report.ok("VHSpaces \(try App.state().version) answers (pid \(pid)), 3 documents open")
+        if mixed { for app in Self.others { openWindow(of: app) } }
+        pause(mixed ? 5 : 2)
+        let count = try App.state().windows.filter { names.contains($0.app.name) && $0.managed }.count
+        report.ok("VHSpaces \(try App.state().version) answers (pid \(pid)), \(count) windows open")
     }
 
     // MARK: - Use
 
     private func act() throws {
         let state = try App.state()
-        let windows = state.windows.filter { $0.app.name == "TextEdit" && $0.kind == .standard }
+        let windows = state.windows.filter { names.contains($0.app.name) && $0.kind == .standard }
         let open = windows.filter { !$0.isMinimized }
         var choices: [(String, Int)] = [
             ("workspace", 4), ("move", 3), ("focus", 3), ("keys", 2), ("resize", 1), ("float", 1),
             ("swap", 1),
         ]
-        if windows.count < Self.maxWindows { choices.append(("open", 3)) }
+        if windows.count < (mixed ? 12 : Self.maxWindows) { choices.append(("open", 3)) }
         if open.count > 2 { choices.append(("close", 2)) }
         if open.count > 2 && minimized.count < 2 { choices.append(("minimize", 1)) }
         if !minimized.isEmpty { choices.append(("restore", 2)) }
         let action = random.pick(choices)
         actions[action, default: 0] += 1
         switch action {
-        case "open": try openDocument()
+        case "open":
+            let app = random.element(apps)
+            if app.name == Self.textEdit.name { try openDocument() } else { openWindow(of: app) }
         case "close": _ = try? App.send("close")
         case "workspace": _ = try App.send("workspace", [random.element(Self.workspaces)])
         case "move": _ = try? App.send("move-node-to-workspace", [random.element(Self.workspaces)])
@@ -112,11 +142,13 @@ final class SoakCheck {
         case "float": _ = try? App.send("toggle-floating")
         case "swap": _ = try? App.send("swap", [random.element(["left", "right"])])
         case "minimize":
-            let title = random.element(open).title
-            setMinimized(title, true)
-            minimized.append(title)
+            let window = random.element(open)
+            let process = apps.first { $0.name == window.app.name }?.process ?? window.app.name
+            setMinimized(process, window.title, true)
+            minimized.append((process, window.title))
         case "restore":
-            setMinimized(minimized.removeFirst(), false)
+            let window = minimized.removeFirst()
+            setMinimized(window.process, window.title, false)
         default: break
         }
     }
@@ -128,14 +160,26 @@ final class SoakCheck {
         shell("/usr/bin/open", ["-a", "TextEdit", path])
     }
 
-    private func setMinimized(_ title: String, _ on: Bool) {
+    /// A new window: Terminal opens one per folder, Chrome one per `--new-window`.
+    private func openWindow(of app: SoakApp) {
+        switch app.process {
+        case "Terminal": shell("/usr/bin/open", ["-a", "Terminal", setup.docs])
+        default: shell("/usr/bin/open", ["-na", app.name, "--args", "--new-window", "about:blank"])
+        }
+    }
+
+    private func setMinimized(_ process: String, _ title: String, _ on: Bool) {
+        let title = title.replacingOccurrences(of: "\"", with: "\\\"")
         _ = systemEvents(
-            "tell process \"TextEdit\" to set value of attribute \"AXMinimized\" of window \"\(title)\" to \(on)"
+            "tell process \"\(process)\" to set value of attribute \"AXMinimized\" of window \"\(title)\" to \(on)"
         )
     }
 
     private func restoreMinimized() throws {
-        while !minimized.isEmpty { setMinimized(minimized.removeFirst(), false) }
+        while !minimized.isEmpty {
+            let window = minimized.removeFirst()
+            setMinimized(window.process, window.title, false)
+        }
     }
 
     // MARK: - Samples
@@ -158,7 +202,7 @@ final class SoakCheck {
         let descriptors = shell("/usr/sbin/lsof", ["-p", pid]).output.split(separator: "\n").count - 1
         let threads = shell("/bin/ps", ["-M", "-p", pid]).output.split(separator: "\n").count - 1
         let lost = try lostWindows()
-        let count = try App.state().windows.filter { $0.app.name == "TextEdit" }.count
+        let count = try App.state().windows.filter { names.contains($0.app.name) }.count
         samples.append(
             Sample(
                 minute: minute, rss: rss, cpu: cpu, descriptors: descriptors, threads: threads, windows: count
@@ -176,7 +220,7 @@ final class SoakCheck {
             let state = try App.state()
             let shown = Set(state.displays.map(\.workspace))
             return state.windows.compactMap { window in
-                guard window.app.name == "TextEdit", window.managed, !window.isMinimized,
+                guard names.contains(window.app.name), window.managed, !window.isMinimized,
                     let workspace = window.workspace
                 else { return nil }
                 let onScreen = state.displays.contains {
@@ -264,6 +308,17 @@ final class SoakCheck {
             "\(slow.count) of \(reconciles.count) reconciles over 100 ms, not counting busy apps",
             else: "\(slow.count) of \(reconciles.count) reconciles over 100 ms: \(slow.first?.line ?? "")")
         for reconcile in slow.prefix(5) { report.note(reconcile.line) }
+
+        // Listing: every reconcile asks each app in turn, so the slowest apps add up.
+        let listings = reconciles.compactMap { reconcile in
+            reconcile.line.firstMatch(of: /listing=([0-9.]+)ms/).flatMap { Double($0.output.1) }
+        }
+        report.note("listing per reconcile: \(text(listings))")
+        for (app, times) in slowListings(since: start).sorted(by: { $0.value.count > $1.value.count }) {
+            report.note(
+                "\(app): \(times.count) listings over 20 ms, p50 \(Int(percentile(times, 0.5))) ms, "
+                    + "max \(Int(times.max() ?? 0)) ms")
+        }
 
         // Commands: from the key to the frames written, apps' waits included.
         let commands = loggedCommands(since: start)

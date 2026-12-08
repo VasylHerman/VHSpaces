@@ -39,6 +39,8 @@ public struct ReconcileResult: Hashable, Sendable {
     public var duration: Duration = .zero
     /// How much of it went to listing the windows.
     public var listing: Duration = .zero
+    /// How much of it went to writing frames: each write waits for the app to take it.
+    public var writing: Duration = .zero
     /// Laid out from the windows as last seen, without listing them: `Reconciler.layOut()`.
     public var quick = false
 

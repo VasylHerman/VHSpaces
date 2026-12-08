@@ -13,7 +13,7 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `~/Applications/VHSpaces.app`; the dev certificate keeps the Accessibility permission
 - `mise run remote:deploy` / `remote:logs` – build here, run on the test Mac
   (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
-- `mise run remote:check [--skip-deploy] [--apps | --soak]` – smoke check on the test Mac (tiling, workspaces,
+- `mise run remote:check [--skip-deploy] [--apps | --soak [--mixed]]` – smoke check on the test Mac (tiling, workspaces,
   minimize, hide, moving, floating, drag, a second display, shortcuts, config reload, latency,
   panic key, SIGTERM): `Sources/vhspaces-check`, a Swift tool built here and run
   there, never bundled. Temporary config, only TextEdit; it puts the real config back, also when
@@ -24,6 +24,7 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `--soak [--minutes 60] [--seed N]` keeps TextEdit windows in steady use for an hour and
   compares memory, open files, threads and latency at the start and the end, and checks every
   minute that no window is lost off screen. Run it after changes to the event or reconcile loop.
+  `--mixed` adds Terminal and Chrome windows and reports listing time per reconcile and per app.
 - `open ~/Applications/VHSpaces.app` is the menu bar app and manages **every** app's windows: only
   on the test Mac. Limit it with `--args --allow com.apple.TextEdit [--dry-run]` (or
   `VHSPACES_ALLOW` for `mise run run`). Inspect it with the CLI in the bundle, also over SSH:

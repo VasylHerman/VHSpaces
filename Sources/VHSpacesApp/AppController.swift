@@ -475,8 +475,9 @@ final class AppController: AppControl {
         let latency = result.latency.map { String(format: "%.1f", ms($0)) } ?? "-"
         let took = String(format: "%.1f", ms(result.duration))
         let listing = String(format: "%.1f", ms(result.listing))
+        let writing = String(format: "%.1f", ms(result.writing))
         logger.notice(
-            "\(result.quick ? "layout after" : "reconcile", privacy: .public) #\(self.reconciler.reconcileCount): workspace \(self.reconciler.workspace.name, privacy: .public) \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms listing=\(listing, privacy: .public)ms"
+            "\(result.quick ? "layout after" : "reconcile", privacy: .public) #\(self.reconciler.reconcileCount): workspace \(self.reconciler.workspace.name, privacy: .public) \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms listing=\(listing, privacy: .public)ms writing=\(writing, privacy: .public)ms"
         )
     }
 

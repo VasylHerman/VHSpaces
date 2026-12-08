@@ -104,37 +104,59 @@ struct LoggedReconcile {
     var isSlow: Bool { latency - apps > 100 }
 }
 
-/// The reconciles since `since` that have a latency. The app logs each listing or frame write
-/// that waits for an app (`listing TextEdit took 0.17 seconds`, `write Terminal #12 took 0.03
-/// seconds`), which VHSpaces cannot shorten; the waits within a reconcile's span, by their
-/// timestamps, count as the apps' time.
+/// The reconciles since `since` that have a latency, with the time they waited for apps, which
+/// VHSpaces cannot shorten: the listing and the frame writes the reconcile measures itself
+/// (`listing=…ms writing=…ms`), and the waits the app logs (`listing TextEdit took 0.17 seconds`,
+/// `focus Chrome took 0.2 seconds`): during the reconcile only for focus, which it does not
+/// measure, and any between the event and the reconcile's start.
 func loggedReconciles(since: Date) -> [LoggedReconcile] {
     let lines = logLines(since: since, predicate: "category == \"reconcile\" OR category == \"ax\"")
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
     let time = { (line: Substring) in formatter.date(from: String(line.prefix(23))) }
-    var waits: [(at: Date, seconds: Double)] = []
+    var waits: [(at: Date, seconds: Double, focus: Bool)] = []
     for line in lines {
-        if let match = line.firstMatch(of: /(?:listing|write) .+ took ([0-9.]+) seconds/), let at = time(line)
+        if let match = line.firstMatch(of: /(listing|write|focus) .+ took ([0-9.]+) seconds/),
+            let at = time(line)
         {
-            waits.append((at, Double(match.output.1) ?? 0))
+            waits.append((at, Double(match.output.2) ?? 0, match.output.1 == "focus"))
         }
     }
     var reconciles: [LoggedReconcile] = []
     for line in lines {
-        guard let match = line.firstMatch(of: /latency=([0-9.]+)ms took=([0-9.]+)ms listing=[0-9.]+ms/),
-            let latency = Double(match.output.1), let took = Double(match.output.2), let end = time(line)
+        guard
+            let match = line.firstMatch(
+                of: /latency=([0-9.]+)ms took=([0-9.]+)ms listing=([0-9.]+)ms(?: writing=([0-9.]+)ms)?/),
+            let latency = Double(match.output.1), let took = Double(match.output.2),
+            let listing = Double(match.output.3), let end = time(line)
         else { continue }
-        // The app waits between the event and the frames written: during the reconcile, and
-        // before it while the main thread lists a busy app for another reason. A wait is logged
-        // when it ends, so only its part after the event counts.
-        let start = end.addingTimeInterval(-max(latency, took) / 1000 - 0.002)
-        let apps = waits.filter { $0.at >= start && $0.at <= end }
-            .reduce(0) { $0 + min($1.seconds, $1.at.timeIntervalSince(start)) * 1000 }
+        let writing = match.output.4.flatMap { Double($0) } ?? 0
+        // A wait is logged when it ends, so only its part after `from` counts.
+        func waited(from: Date, to: Date, focusOnly: Bool) -> Double {
+            waits.filter { $0.at >= from && $0.at <= to && (!focusOnly || $0.focus) }
+                .reduce(0) { $0 + min($1.seconds, $1.at.timeIntervalSince(from)) * 1000 }
+        }
+        let event = end.addingTimeInterval(-max(latency, took) / 1000 - 0.002)
+        let reconcileStart = end.addingTimeInterval(-took / 1000)
+        let apps =
+            listing + writing + waited(from: reconcileStart, to: end, focusOnly: true)
+            + (latency > took ? waited(from: event, to: reconcileStart, focusOnly: false) : 0)
         reconciles.append(
             LoggedReconcile(at: end, latency: latency, apps: apps, line: String(match.output.0)))
     }
     return reconciles
+}
+
+/// The listings over 20 ms since `since`, in milliseconds, by app (`listing Terminal took 0.03 seconds`).
+func slowListings(since: Date) -> [String: [Double]] {
+    var result: [String: [Double]] = [:]
+    for line in logLines(since: since, predicate: "category == \"ax\"") {
+        guard let match = line.firstMatch(of: /listing (.+) took ([0-9.]+) seconds/),
+            let seconds = Double(match.output.2)
+        else { continue }
+        result[String(match.output.1), default: []].append(seconds * 1000)
+    }
+    return result
 }
 
 /// A command the app ran (a key, the CLI), from `command move left took=12.3ms`.
