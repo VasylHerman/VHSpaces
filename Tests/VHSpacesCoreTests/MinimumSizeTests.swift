@@ -80,3 +80,27 @@ struct MinimumSizeTests {
         #expect(fake.frameWrites.isEmpty)
     }
 }
+
+@MainActor
+@Suite("Fixed-size windows")
+struct FixedSizeTests {
+    @Test("a window that never changes size is moved once and then left alone")
+    func movedOnce() {
+        let fake = FakeWindowSystem(screen: screen)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"), gaps: .none)
+        let calculator = fake.openWindow(app: .textEdit, frame: Rect(x: 700, y: 300, width: 230, height: 400))
+        fake.setFixedSize(of: calculator)
+        _ = fake.openWindow(app: .textEdit)
+        reconciler.start()
+        settle(fake, reconciler)
+        let writes = fake.frameWrites.filter { $0.window == calculator }
+        #expect(writes.count == 1)
+        #expect(writes.first.map { $0.actual.size == Size(width: 230, height: 400) } == true)
+        #expect(fake.windows().first { $0.id == calculator }?.frame.origin == Point(x: 0, y: 25))
+
+        // Later reconciles do not try the size again, and report no failure.
+        let result = reconciler.reconcile()
+        #expect(result.failures.isEmpty)
+        #expect(fake.frameWrites.filter { $0.window == calculator }.count == 1)
+    }
+}

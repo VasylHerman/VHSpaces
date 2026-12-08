@@ -51,6 +51,7 @@ public final class FakeWindowSystem: WindowSystem {
 
     private var windowList: [WindowInfo] = []
     private var minimumSizes: [WindowID: Size] = [:]
+    private var fixedSizes: Set<WindowID> = []
     private var focused: WindowID?
     private var nextWindowID: UInt32 = 100
 
@@ -88,6 +89,9 @@ public final class FakeWindowSystem: WindowSystem {
         var actual = frame
         if let lowestTop {
             actual.origin.y = min(actual.origin.y, lowestTop)
+        }
+        if fixedSizes.contains(window) {
+            actual.size = windowList[index].frame.size
         }
         if let minimum = minimumSizes[window] {
             actual.size.width = max(actual.width, minimum.width)
@@ -188,6 +192,7 @@ public final class FakeWindowSystem: WindowSystem {
         guard let index = windowList.firstIndex(where: { $0.id == window }) else { return }
         windowList.remove(at: index)
         minimumSizes[window] = nil
+        fixedSizes.remove(window)
         if focused == window {
             focused = nil
         }
@@ -236,6 +241,11 @@ public final class FakeWindowSystem: WindowSystem {
     /// The app refuses to be smaller than `size`, like many real apps.
     public func setMinimumSize(_ size: Size, of window: WindowID) {
         minimumSizes[window] = size
+    }
+
+    /// The window can move but never changes size, like Calculator.
+    public func setFixedSize(of window: WindowID) {
+        fixedSizes.insert(window)
     }
 
     /// Displays were added, removed or rearranged: the main one and the others.
