@@ -14,7 +14,7 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
 - `mise run remote:deploy` / `remote:logs` – build here, run on the test Mac
   (`VHSPACES_TEST_HOST` in the uncommitted `mise.local.toml`)
 - `mise run remote:check [--skip-deploy]` – smoke check on the test Mac (tiling, workspaces,
-  minimize, hide, latency, SIGTERM): `Sources/vhspaces-check`, a Swift tool built here and run
+  minimize, hide, moving, floating, a second display unplugged and back, latency, SIGTERM): `Sources/vhspaces-check`, a Swift tool built here and run
   there, never bundled. Temporary config, only TextEdit; it puts the real config back, also when
   the connection drops. Run it after changes to window handling and add a step for new behaviour.
 - `open ~/Applications/VHSpaces.app` is the menu bar app and manages **every** app's windows: only

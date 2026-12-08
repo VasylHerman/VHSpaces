@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Smoke check on the test Mac: tiling, workspaces, minimize, hide, latency, SIGTERM"
+#MISE description="Smoke check on the test Mac: tiling, workspaces, minimize, hide, moving, floating, displays, SIGTERM"
 #USAGE flag "--skip-deploy" help="Check the build already on the test Mac"
 #USAGE flag "--host <host>" help="SSH destination (default: VHSPACES_TEST_HOST)"
 # Builds vhspaces-check (Sources/vhspaces-check), copies it to the test Mac and runs it there:
