@@ -15,14 +15,16 @@ final class WindowEventObserver {
     var onActivity: ((pid_t) -> Void)?
     private let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ax")
     private var observers: [pid_t: AXObserver] = [:]
+    /// Apps whose registration runs on the background queue.
+    private var registering: Set<pid_t> = []
     private let clock = ContinuousClock()
     private var workspaceTokens: [NSObjectProtocol] = []
 
-    private static let appNotifications = [
+    nonisolated private static let appNotifications = [
         "AXWindowCreated", "AXFocusedWindowChanged", "AXWindowMoved", "AXWindowResized",
         "AXWindowMiniaturized", "AXWindowDeminiaturized",
     ]
-    private static let windowNotifications = [
+    nonisolated private static let windowNotifications = [
         "AXUIElementDestroyed", "AXWindowMiniaturized", "AXWindowDeminiaturized",
     ]
 
@@ -80,41 +82,84 @@ final class WindowEventObserver {
     // MARK: - Per app
 
     /// Apps that just launched may not answer yet: retry a few times.
+    /// Registers for the app's notifications on a background queue: every call waits for the app,
+    /// a launching one for hundreds of milliseconds, and the main thread must not. The observer's
+    /// run loop source then goes on the main run loop, so notifications arrive there.
     private func observe(_ pid: pid_t, attempt: Int) {
-        guard observers[pid] == nil, pid != ProcessInfo.processInfo.processIdentifier else { return }
-        let start = clock.now
-        defer { logIfSlow(pid, since: start) }
+        guard observers[pid] == nil, !registering.contains(pid),
+            pid != ProcessInfo.processInfo.processIdentifier
+        else { return }
+        registering.insert(pid)
+        let refcon = Handoff(self.refcon)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let start = ContinuousClock.now
+            let outcome = Self.register(pid, refcon: refcon)
+            let took = start.duration(to: .now)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.registered(pid, outcome, took: took, attempt: attempt) }
+            }
+        }
+    }
+
+    private enum Registration: Sendable {
+        case observing(Handoff<AXObserver>)
+        case failed(String)
+    }
+
+    /// Off the main thread: only the plain AX calls, no main actor state.
+    nonisolated private static func register(_ pid: pid_t, refcon: Handoff<UnsafeMutableRawPointer>)
+        -> Registration
+    {
         var created: AXObserver?
         let status = AXObserverCreate(
             pid,
             { _, element, notification, refcon in
+                // On the main thread: the run loop source is on the main run loop.
                 guard let refcon else { return }
                 let observer = Unmanaged<WindowEventObserver>.fromOpaque(refcon).takeUnretainedValue()
                 let name = notification as String
-                MainActor.assumeIsolated { observer.received(name, element: element) }
+                let element = Handoff(element)
+                MainActor.assumeIsolated { observer.received(name, element: element.value) }
             },
             &created)
         guard status == .success, let observer = created else {
-            retry(pid, attempt: attempt, reason: "AXObserverCreate \(status.rawValue)")
-            return
+            return .failed("AXObserverCreate \(status.rawValue)")
         }
-        let app = AXUIElement.application(pid)
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, AX.messagingTimeout)
         var registered = 0
-        for name in Self.appNotifications
-        where AXObserverAddNotification(observer, app, name as CFString, refcon) == .success {
+        for name in appNotifications
+        where AXObserverAddNotification(observer, app, name as CFString, refcon.value) == .success {
             registered += 1
         }
-        guard registered > 0 else {
-            retry(pid, attempt: attempt, reason: "no notifications registered")
-            return
+        guard registered > 0 else { return .failed("no notifications registered") }
+        var windows: CFTypeRef?
+        if AXUIElementCopyAttributeValue(app, AX.Attribute.windows as CFString, &windows) == .success,
+            let windows, CFGetTypeID(windows) == CFArrayGetTypeID()
+        {
+            let array = unsafeDowncast(windows, to: CFArray.self)
+            for index in 0..<CFArrayGetCount(array) {
+                let element = unsafeBitCast(CFArrayGetValueAtIndex(array, index), to: AXUIElement.self)
+                subscribe(window: element, observer: observer, refcon: refcon.value)
+            }
         }
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
-        observers[pid] = observer
-        for window in app.elements(AX.Attribute.windows) {
-            observeWindow(window, observer: observer)
+        return .observing(Handoff(observer))
+    }
+
+    private func registered(_ pid: pid_t, _ outcome: Registration, took: Duration, attempt: Int) {
+        // Gone in the meantime: the app quit, and `stopObserving` dropped it.
+        guard registering.remove(pid) != nil else { return }
+        logger.debug("registered with pid \(pid) in \(took, privacy: .public)")
+        switch outcome {
+        case .failed(let reason):
+            retry(pid, attempt: attempt, reason: reason)
+        case .observing(let observer):
+            guard NSRunningApplication(processIdentifier: pid)?.isTerminated == false else { return }
+            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer.value), .defaultMode)
+            observers[pid] = observer.value
+            onActivity?(pid)  // it answered: a launching app may have timed out a moment ago
+            emit(.windowsChanged(pid))
         }
-        onActivity?(pid)  // it answered: a launching app may have timed out a moment ago
-        emit(.windowsChanged(pid))
     }
 
     /// A window that was just created may still be built: its title bar buttons, which tell a
@@ -142,12 +187,25 @@ final class WindowEventObserver {
     }
 
     private func stopObserving(_ pid: pid_t) {
+        registering.remove(pid)
         guard let observer = observers.removeValue(forKey: pid) else { return }
         CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
     }
 
+    /// Subscribes to a new window's own notifications on a background queue, like `observe`.
     private func observeWindow(_ window: AXUIElement, observer: AXObserver) {
-        for name in Self.windowNotifications {
+        let window = Handoff(window)
+        let observer = Handoff(observer)
+        let refcon = Handoff(self.refcon)
+        DispatchQueue.global(qos: .userInitiated).async {
+            Self.subscribe(window: window.value, observer: observer.value, refcon: refcon.value)
+        }
+    }
+
+    nonisolated private static func subscribe(
+        window: AXUIElement, observer: AXObserver, refcon: UnsafeMutableRawPointer
+    ) {
+        for name in windowNotifications {
             _ = AXObserverAddNotification(observer, window, name as CFString, refcon)
         }
     }
@@ -199,4 +257,12 @@ final class WindowEventObserver {
             emit(.windowsChanged(pid))
         }
     }
+}
+
+/// A value handed to another thread and not touched by the sender again. Used for AX and CF
+/// objects (AXObserver, AXUIElement) and the observer's own pointer: CF objects may be retained,
+/// released and used from any thread, and the pointer only ever reaches the main thread back.
+private struct Handoff<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
 }

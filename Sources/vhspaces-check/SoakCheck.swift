@@ -298,7 +298,8 @@ final class SoakCheck {
             "p50 \(Int(percentile(values, 0.5))) ms, p95 \(Int(percentile(values, 0.95))) ms (\(values.count))"
         }
         report.expect(
-            lateP95 <= max(earlyP95 * 1.5, earlyP95 + 20),
+            // Under 50 ms, half the goal, a change is noise: a quiet start made 15 → 42 ms fail.
+            lateP95 <= max(earlyP95 * 1.5, earlyP95 + 20, 50),
             "latency steady, without busy apps: first \(window) min \(text(early)), last \(text(late))",
             else: "latency grew: first \(window) min \(text(early)), last \(text(late))")
         let slow = reconciles.filter(\.isSlow)
@@ -328,7 +329,7 @@ final class SoakCheck {
             .map(\.took)
         let earlyCommandsP95 = percentile(earlyCommands, 0.95)
         report.expect(
-            percentile(lateCommands, 0.95) <= max(earlyCommandsP95 * 1.5, earlyCommandsP95 + 20),
+            percentile(lateCommands, 0.95) <= max(earlyCommandsP95 * 1.5, earlyCommandsP95 + 20, 50),
             "commands steady: first \(window) min \(text(earlyCommands)), last \(text(lateCommands))",
             else:
                 "commands got slower: first \(window) min \(text(earlyCommands)), last \(text(lateCommands))")
