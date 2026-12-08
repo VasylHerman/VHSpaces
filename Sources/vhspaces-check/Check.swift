@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import VHSpacesCore
 
@@ -48,6 +49,7 @@ final class Check {
             try hide()
             try moveToWorkspace()
             try float()
+            try drag()
             try secondDisplay()
             latency()
             try terminate()
@@ -216,6 +218,45 @@ final class Check {
         try rebase()
     }
 
+    private func drag() throws {
+        step("drag \(titles[0]) by its title bar, hold it, let go")
+        try focus(0)
+        let start = try window(0).frame
+        // The empty part of the title bar: right of the window buttons, left of the title,
+        // which opens a menu or drags the document when pressed.
+        let from = CGPoint(x: start.minX + 100, y: start.minY + 14)
+        let offset = CGPoint(x: 160, y: 120)
+        mouse(.mouseMoved, at: from)
+        mouse(.leftMouseDown, at: from)
+        for step in 1...12 {
+            let fraction = Double(step) / 12
+            mouse(
+                .leftMouseDragged,
+                at: CGPoint(x: from.x + offset.x * fraction, y: from.y + offset.y * fraction))
+            pause(0.02)
+        }
+        pause(0.6)
+        let held = try window(0).frame
+        // The window trails the pointer a little; clearly moved is enough.
+        expect(
+            held.minX - start.minX > offset.x / 2 && held.minY - start.minY > offset.y / 2,
+            "it stays where it is dragged while the button is down",
+            else: "it is at \(held) while held, dragged from \(start)")
+        mouse(.leftMouseUp, at: CGPoint(x: from.x + offset.x, y: from.y + offset.y))
+        pause(0.6)
+        let after = try window(0).frame
+        expect(
+            after.isClose(to: start, tolerance: 2), "it snaps back when let go",
+            else: "it is at \(after), its tile is \(start)")
+    }
+
+    /// Posts a mouse event like a real mouse, in global coordinates (top left of the main display).
+    private func mouse(_ type: CGEventType, at point: CGPoint) {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
+            .post(tap: .cghidEventTap)
+        pause(0.02)
+    }
+
     private func secondDisplay() throws {
         let initial = try App.state()
         guard initial.displays.count >= 2 else { return step("second display: none, skipped") }
@@ -261,6 +302,9 @@ final class Check {
         try rebase()
     }
 
+    /// Every reconcile within 100 ms of its event, not counting the time an app itself took to
+    /// answer (the app logs each app slower than 20 ms: `listing TextEdit took 0.17 seconds`),
+    /// which VHSpaces cannot shorten: an app that opens documents answers only when done.
     private func latency() {
         step("latency")
         let formatter = DateFormatter()
@@ -270,17 +314,37 @@ final class Check {
             [
                 "show", "--start", formatter.string(from: start), "--style", "compact", "--info",
                 "--predicate",
-                "subsystem == \"com.vasylherman.vhspaces\" AND category == \"reconcile\"",
+                "subsystem == \"com.vasylherman.vhspaces\" AND (category == \"reconcile\" OR category == \"ax\")",
             ]
         ).output
-        let values = log.matches(of: /latency=([0-9.]+)ms/).compactMap { Double($0.output.1) }
-        guard let highest = values.max() else { return warn("no reconcile latency in the logs") }
-        let slow = values.filter { $0 > 100 }.count
-        let summary = "highest \(highest) ms"
-        if slow > 0 {
-            warn("\(slow) of \(values.count) reconciles over 100 ms, \(summary)")
+        var reconciles: [(latency: Double, apps: Double, line: String)] = []
+        var apps = 0.0
+        for line in log.split(separator: "\n") {
+            if let match = line.firstMatch(of: /listing (.+) took ([0-9.]+) seconds/) {
+                apps += (Double(match.output.2) ?? 0) * 1000
+            } else if let match = line.firstMatch(of: /latency=([0-9.]+)ms took=[0-9.]+ms listing=[0-9.]+ms/)
+            {
+                if let latency = Double(match.output.1) {
+                    reconciles.append((latency, apps, String(match.output.0)))
+                }
+                apps = 0
+            } else if line.contains("latency=") {
+                apps = 0  // a reconcile with no latency: nothing waited for it
+            }
+        }
+        guard let slowest = reconciles.max(by: { $0.latency < $1.latency }) else {
+            return warn("no reconcile latency in the logs")
+        }
+        let slow = reconciles.filter { $0.latency - $0.apps > 100 }
+        let busy = reconciles.filter { $0.latency > 100 && $0.latency - $0.apps <= 100 }
+        let summary = "slowest \(slowest.line)"
+        if let first = slow.first {
+            fail("\(slow.count) of \(reconciles.count) reconciles over the 100 ms goal: \(first.line)")
         } else {
-            ok("\(values.count) reconciles, \(summary)")
+            ok("\(reconciles.count) reconciles within 100 ms, not counting busy apps; \(summary)")
+        }
+        for reconcile in busy {
+            print("        \(Int(reconcile.apps)) ms of \(Int(reconcile.latency)) ms waiting for a busy app")
         }
     }
 

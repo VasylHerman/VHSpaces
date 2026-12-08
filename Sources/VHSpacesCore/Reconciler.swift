@@ -13,6 +13,17 @@ public enum ReconcileUrgency: Hashable, Sendable {
     case settle
 }
 
+extension ReconcileUrgency {
+    /// How long a `.settle` reconcile waits for more moves and resizes; each one starts the wait
+    /// again. While a mouse button is down the user drags or resizes a window: the app checks
+    /// again at this interval and reconciles only once they let go. Short otherwise: an app moving its own window (a new
+    /// window often moves a few times as it opens) gets its tile right away, while the moves of
+    /// one burst still end in a single reconcile.
+    public static func settleDelay(mouseButtonDown: Bool) -> Duration {
+        mouseButtonDown ? .milliseconds(300) : .milliseconds(40)
+    }
+}
+
 /// What one reconcile did.
 public struct ReconcileResult: Hashable, Sendable {
     public var added: [WindowID] = []
@@ -275,6 +286,8 @@ public final class Reconciler {
     public private(set) var needsReconcile = false
     /// When the first event since the last reconcile arrived.
     private var pendingSince: ContinuousClock.Instant?
+    /// Whether an event other than a move or resize is pending.
+    private var pendingUrgent = false
     private let clock = ContinuousClock()
 
     /// Windows in the tree as last seen, so their app is known while it does not answer.
@@ -380,6 +393,7 @@ public final class Reconciler {
         isPaused = true
         needsReconcile = false
         pendingSince = nil
+        pendingUrgent = false
     }
 
     @discardableResult
@@ -394,11 +408,15 @@ public final class Reconciler {
         if case .appHidden(let app) = event {
             unhideIfManaged([app])
         }
-        if !needsReconcile || pendingSince == nil {
+        // Latency counts from the first event, but while only moves and resizes are pending from
+        // the latest one: the moment the user let go of a window, or an app stopped moving it.
+        let urgency = Self.urgency(of: event)
+        if !needsReconcile || pendingSince == nil || !pendingUrgent {
             pendingSince = clock.now
         }
+        pendingUrgent = pendingUrgent || urgency == .now
         needsReconcile = true
-        requestReconcile?(Self.urgency(of: event))
+        requestReconcile?(urgency)
     }
 
     public static func urgency(of event: WindowSystemEvent) -> ReconcileUrgency {
@@ -421,6 +439,7 @@ public final class Reconciler {
         let requestedAt = pendingSince
         needsReconcile = false
         pendingSince = nil
+        pendingUrgent = false
         reconcileCount += 1
         var result = ReconcileResult()
 
@@ -822,6 +841,8 @@ public final class Reconciler {
     /// becomes the current one, also for a click on its desktop or on a window that already has
     /// focus, which macOS reports no event for. Focus itself is left to macOS.
     public func click(at point: Point) {
+        // The end of a drag: what the user waits for starts now, not at the last move.
+        if needsReconcile, !pendingUrgent { pendingSince = clock.now }
         guard !isPaused, let display = displays.first(where: { $0.frame.contains(point) }),
             display.workspace != workspace.name, let space = workspace(named: display.workspace)
         else { return }

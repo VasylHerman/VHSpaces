@@ -111,12 +111,29 @@ extension AXUIElement {
         return size
     }
 
+    /// Several attributes in one round trip to the app instead of one each: listing windows
+    /// asks every app about every window, and each round trip waits for the app.
+    func attributes(_ names: [String]) -> AXAttributes {
+        var result: CFArray?
+        guard
+            AXUIElementCopyMultipleAttributeValues(
+                self, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &result) == .success,
+            let values = result as? [AnyObject], values.count == names.count
+        else { return AXAttributes(values: [:]) }
+        // An attribute the element lacks comes back as an AXValue holding its error.
+        let found = zip(names, values).filter { _, value in
+            guard let value = Self.axValue(value) else { return true }
+            return AXValueGetType(value) != .axError
+        }
+        return AXAttributes(values: Dictionary(found, uniquingKeysWith: { first, _ in first }))
+    }
+
     // CF types cannot be checked with `as?`; compare the CF type ID, then reinterpret.
     private static func cast(_ value: AnyObject) -> AXUIElement? {
         CFGetTypeID(value) == AXUIElementGetTypeID() ? unsafeDowncast(value, to: AXUIElement.self) : nil
     }
 
-    private static func axValue(_ value: AnyObject) -> AXValue? {
+    static func axValue(_ value: AnyObject) -> AXValue? {
         CFGetTypeID(value) == AXValueGetTypeID() ? unsafeDowncast(value, to: AXValue.self) : nil
     }
 
@@ -143,5 +160,29 @@ extension AXUIElement {
     var windowID: CGWindowID? {
         var id = CGWindowID(0)
         return _AXUIElementGetWindow(self, &id) == .success && id != 0 ? id : nil
+    }
+}
+
+/// Attribute values read together with `AXUIElement.attributes(_:)`.
+@MainActor
+struct AXAttributes {
+    let values: [String: AnyObject]
+
+    func string(_ name: String) -> String? { values[name] as? String }
+
+    func bool(_ name: String) -> Bool? { values[name] as? Bool }
+
+    func point(_ name: String) -> CGPoint? {
+        var point = CGPoint.zero
+        guard let value = values[name].flatMap(AXUIElement.axValue), AXValueGetValue(value, .cgPoint, &point)
+        else { return nil }
+        return point
+    }
+
+    func size(_ name: String) -> CGSize? {
+        var size = CGSize.zero
+        guard let value = values[name].flatMap(AXUIElement.axValue), AXValueGetValue(value, .cgSize, &size)
+        else { return nil }
+        return size
     }
 }

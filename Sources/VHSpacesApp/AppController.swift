@@ -93,6 +93,8 @@ final class AppController: AppControl {
     private lazy var menu = StatusMenu(controller: self)
     private var nowScheduled = false
     private var settleTask: Task<Void, Never>?
+    /// A `.settle` reconcile is waiting to run.
+    private var settlePending = false
     private var trustTimer: Timer?
     /// Watches clicks in other apps: a click on a display makes its workspace the current one.
     private var clickMonitor: Any?
@@ -123,7 +125,6 @@ final class AppController: AppControl {
     var allowlist: [String] { options.allow.sorted() }
 
     /// How long moves and resizes must pause before VHSpaces snaps windows back.
-    private let settleDelay: Duration = .milliseconds(300)
 
     init(options: Options) {
         commandLine = options
@@ -403,8 +404,8 @@ final class AppController: AppControl {
     // MARK: - Scheduling
 
     /// `.now` runs once on the next main actor turn, however many events arrive before it.
-    /// `.settle` waits until moves and resizes pause.
-    private func schedule(_ urgency: ReconcileUrgency) {
+    /// `.settle` waits until moves and resizes pause: long while the left mouse button is down.
+    private func schedule(_ urgency: ReconcileUrgency, mouseButtonDown: Bool? = nil) {
         switch urgency {
         case .now:
             guard !nowScheduled else { return }
@@ -416,9 +417,18 @@ final class AppController: AppControl {
             }
         case .settle:
             settleTask?.cancel()
-            settleTask = Task { @MainActor [weak self, settleDelay] in
+            let settleDelay = ReconcileUrgency.settleDelay(
+                mouseButtonDown: mouseButtonDown ?? (NSEvent.pressedMouseButtons & 1 != 0))
+            settlePending = true
+            settleTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: settleDelay)
+                // Still held: the user drags or resizes and holds still. Never pull the window
+                // from under the cursor; it snaps back when they let go (mouse-up re-arms this).
+                while !Task.isCancelled, NSEvent.pressedMouseButtons & 1 != 0 {
+                    try? await Task.sleep(for: settleDelay)
+                }
                 guard !Task.isCancelled, let self else { return }
+                settlePending = false
                 reconciler.reconcileIfNeeded()
             }
         }
@@ -435,6 +445,8 @@ final class AppController: AppControl {
                 let location = NSEvent.mouseLocation
                 let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
                 reconciler.click(at: Point(x: location.x, y: primaryHeight - location.y))
+                // The end of a drag: snap the window back now, not after the long wait.
+                if settlePending { schedule(.settle, mouseButtonDown: false) }
             }
         }
     }
