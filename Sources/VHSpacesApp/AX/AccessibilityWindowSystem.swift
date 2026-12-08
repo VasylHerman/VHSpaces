@@ -109,15 +109,21 @@ final class AccessibilityWindowSystem: WindowSystem {
         if samePoint != true {
             try check(element.setPoint(origin), window, "set position")
         }
+        // A window with a fixed size (Calculator) refuses the size: still a move, not a failure.
+        // The frame read back below tells the reconciler what the window accepted, so it does
+        // not try again on every change.
+        var resized = true
         if sameSize != true {
-            try check(element.setSize(size), window, "set size")
+            let error = element.setSize(size)
+            if error == .invalidUIElement { try check(error, window, "set size") }
+            resized = error == .success
         }
         guard let point = element.point, var actual = element.size else {
             throw .operationFailed(window, reason: "could not read the frame back")
         }
         // Moved to another display, a window can still be limited to the old display's size
         // until macOS has moved it over: one more try usually lands on the requested size.
-        if sameSize != true,
+        if sameSize != true, resized,
             !Self.isClose(actual.width, size.width) || !Self.isClose(actual.height, size.height)
         {
             _ = element.setSize(size)
