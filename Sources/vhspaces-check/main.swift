@@ -16,12 +16,20 @@ let cleanup = Cleanup(setup)
 
 let signalSources = cleanUpOnSignals(cleanup)
 
-let check = Check(setup, cleanup: cleanup)
-check.run()
+let failures: Int
+if CommandLine.arguments.contains("--apps") {
+    let check = AppsCheck(setup, cleanup: cleanup)
+    check.run()
+    failures = check.failures
+} else {
+    let check = Check(setup, cleanup: cleanup)
+    check.run()
+    failures = check.failures
+}
 cleanup.perform()
 print()
-if check.failures > 0 {
-    print("remote:check: \(check.failures) failed")
+if failures > 0 {
+    print("remote:check: \(failures) failed")
     exit(1)
 }
 print("remote:check: passed")

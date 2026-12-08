@@ -10,7 +10,8 @@ final class Check {
     private let setup: Setup
     private let cleanup: Cleanup
     private let titles = ["a.txt", "b.txt", "c.txt"]
-    private(set) var failures = 0
+    let report = Report()
+    var failures: Int { report.failures }
     private var ids: [WindowID] = []
     private var workspace = ""
     private var other = "9"
@@ -26,15 +27,12 @@ final class Check {
 
     // MARK: Report
 
-    private func step(_ text: String) { print("== \(text)") }
-    private func ok(_ text: String) { print("  ok    \(text)") }
-    private func warn(_ text: String) { print("  warn  \(text)") }
-    private func fail(_ text: String) {
-        print("  FAIL  \(text)")
-        failures += 1
-    }
+    private func step(_ text: String) { report.step(text) }
+    private func ok(_ text: String) { report.ok(text) }
+    private func warn(_ text: String) { report.warn(text) }
+    private func fail(_ text: String) { report.fail(text) }
     private func expect(_ condition: Bool, _ pass: String, else failure: @autoclosure () -> String) {
-        if condition { ok(pass) } else { fail(failure()) }
+        report.expect(condition, pass, else: failure())
     }
 
     // MARK: Run
@@ -54,7 +52,7 @@ final class Check {
             try shortcuts()
             try configReload()
             try fixedSize()
-            latency()
+            checkLatency(since: start, report)
             try panic()
             try terminate()
         } catch {
@@ -75,7 +73,7 @@ final class Check {
             try files.moveItem(atPath: setup.config, toPath: setup.backup)
         }
         try writeConfig(Self.config)
-        try launchApp()
+        try launchApp(setup, allow: ["com.apple.TextEdit", Self.calculator])
         let state = try App.state()
         ok("VHSpaces \(state.version) answers")
         expect(
@@ -134,7 +132,7 @@ final class Check {
         pause(1.5)
         var now = notation(try App.state())
         expect(
-            !windows(in: now).contains(ids[1]), "left the layout while minimized",
+            !windowNumbers(in: now).contains(ids[1]), "left the layout while minimized",
             else: "still laid out: \(named(now))")
         systemEvents(
             "tell process \"TextEdit\" to set value of attribute \"AXMinimized\" of window \"\(title)\" to false"
@@ -152,7 +150,7 @@ final class Check {
         systemEvents("set visible of process \"TextEdit\" to false")
         pause(1.5)
         var now = notation(try App.state())
-        let laidOut = ids.filter(windows(in: now).contains)
+        let laidOut = ids.filter(windowNumbers(in: now).contains)
         expect(
             laidOut.isEmpty, "hidden windows left the layout",
             else: "hidden windows still laid out: \(named(now))")
@@ -195,7 +193,7 @@ final class Check {
         var state = try App.state()
         let space = state.workspaces.first { $0.name == workspace }
         expect(
-            space?.floating.contains(ids[1]) == true && !windows(in: notation(state)).contains(ids[1]),
+            space?.floating.contains(ids[1]) == true && !windowNumbers(in: notation(state)).contains(ids[1]),
             "it floats", else: "not floating: \(named(notation(state)))")
         try checkTiled("the others close the gap", [0, 2])
         let display = try displayFrame(of: workspace)
@@ -213,7 +211,7 @@ final class Check {
         pause(1)
         state = try App.state()
         expect(
-            windows(in: notation(state)).contains(ids[1]), "tiled again: \(named(notation(state)))",
+            windowNumbers(in: notation(state)).contains(ids[1]), "tiled again: \(named(notation(state)))",
             else: "still floating: \(named(notation(state)))")
         try checkTiled("tiling", [0, 1, 2])
         try rebase()
@@ -228,11 +226,11 @@ final class Check {
         // which opens a menu or drags the document when pressed.
         let from = CGPoint(x: start.minX + 100, y: start.minY + 14)
         let offset = CGPoint(x: 160, y: 120)
-        mouse(.mouseMoved, at: from)
-        mouse(.leftMouseDown, at: from)
+        postMouse(.mouseMoved, at: from)
+        postMouse(.leftMouseDown, at: from)
         for step in 1...12 {
             let fraction = Double(step) / 12
-            mouse(
+            postMouse(
                 .leftMouseDragged,
                 at: CGPoint(x: from.x + offset.x * fraction, y: from.y + offset.y * fraction))
             pause(0.02)
@@ -244,22 +242,12 @@ final class Check {
             held.minX - start.minX > offset.x / 2 && held.minY - start.minY > offset.y / 2,
             "it stays where it is dragged while the button is down",
             else: "it is at \(held) while held, dragged from \(start)")
-        mouse(.leftMouseUp, at: CGPoint(x: from.x + offset.x, y: from.y + offset.y))
+        postMouse(.leftMouseUp, at: CGPoint(x: from.x + offset.x, y: from.y + offset.y))
         pause(0.6)
         let after = try window(0).frame
         expect(
             after.isClose(to: start, tolerance: 2), "it snaps back when let go",
             else: "it is at \(after), its tile is \(start)")
-    }
-
-    /// Posts a mouse event like a real mouse, in global coordinates (top left of the main display).
-    private func mouse(_ type: CGEventType, at point: CGPoint) {
-        let event = CGEvent(
-            mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
-        // No modifiers: an Option-drag makes macOS tile the window itself.
-        event?.flags = []
-        event?.post(tap: .cghidEventTap)
-        pause(0.02)
     }
 
     private func secondDisplay() throws {
@@ -333,7 +321,7 @@ final class Check {
             overlapping.isEmpty, "the documents do not overlap it",
             else: "\(overlapping.count) documents overlap it")
         try checkTiled("the documents still tile", [0, 1, 2])
-        let fixed = logLines(since: since, category: "ax").filter {
+        let fixed = logLines(since: since, predicate: "category == \"ax\"").filter {
             $0.contains("\(calculator.id) has a fixed size")
         }
         expect(
@@ -350,64 +338,9 @@ final class Check {
         try App.state().windows.first { $0.app.bundleID == Self.calculator && $0.kind == .standard }
     }
 
-    private func logLines(since: Date, category: String) -> [Substring] {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return shell(
-            "/usr/bin/log",
-            [
-                "show", "--start", formatter.string(from: since), "--style", "compact", "--info",
-                "--predicate", "subsystem == \"com.vasylherman.vhspaces\" AND category == \"\(category)\"",
-            ]
-        ).output.split(separator: "\n")
-    }
-
-    private func latency() {
-        step("latency")
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        let log = shell(
-            "/usr/bin/log",
-            [
-                "show", "--start", formatter.string(from: start), "--style", "compact", "--info",
-                "--predicate",
-                "subsystem == \"com.vasylherman.vhspaces\" AND (category == \"reconcile\" OR category == \"ax\")",
-            ]
-        ).output
-        var reconciles: [(latency: Double, apps: Double, line: String)] = []
-        var apps = 0.0
-        for line in log.split(separator: "\n") {
-            if let match = line.firstMatch(of: /listing (.+) took ([0-9.]+) seconds/) {
-                apps += (Double(match.output.2) ?? 0) * 1000
-            } else if let match = line.firstMatch(of: /latency=([0-9.]+)ms took=[0-9.]+ms listing=[0-9.]+ms/)
-            {
-                if let latency = Double(match.output.1) {
-                    reconciles.append((latency, apps, String(match.output.0)))
-                }
-                apps = 0
-            } else if line.contains("latency=") {
-                apps = 0  // a reconcile with no latency: nothing waited for it
-            }
-        }
-        guard let slowest = reconciles.max(by: { $0.latency < $1.latency }) else {
-            return warn("no reconcile latency in the logs")
-        }
-        let slow = reconciles.filter { $0.latency - $0.apps > 100 }
-        let busy = reconciles.filter { $0.latency > 100 && $0.latency - $0.apps <= 100 }
-        let summary = "slowest \(slowest.line)"
-        if let first = slow.first {
-            fail("\(slow.count) of \(reconciles.count) reconciles over the 100 ms goal: \(first.line)")
-        } else {
-            ok("\(reconciles.count) reconciles within 100 ms, not counting busy apps; \(summary)")
-        }
-        for reconcile in busy {
-            print("        \(Int(reconcile.apps)) ms of \(Int(reconcile.latency)) ms waiting for a busy app")
-        }
-    }
-
     private func shortcuts() throws {
         step("keyboard shortcuts")
-        guard let awayKey = Self.digitKeys[other], let home = Self.digitKeys[workspace] else {
+        guard let awayKey = Key.digits[other], let home = Key.digits[workspace] else {
             return warn("workspace names are not digits: skipped")
         }
         try focus(0)
@@ -430,14 +363,14 @@ final class Check {
         let shown = try frames()
         let leftToRight = ids.indices.sorted { shown[$0].minX < shown[$1].minX }
         try focus(leftToRight[0])
-        press(Self.keyL, .maskAlternate)
+        press(Key.l, .maskAlternate)
         pause(0.6)
         state = try App.state()
         expect(
             state.focusedWindow == ids[leftToRight[1]],
             "alt-l focuses \(titles[leftToRight[1]]), to the right",
             else: "focus is on \(name(of: state.focusedWindow))")
-        press(Self.keyH, .maskAlternate)
+        press(Key.h, .maskAlternate)
         pause(0.6)
         state = try App.state()
         expect(
@@ -447,7 +380,7 @@ final class Check {
 
         let moving = leftToRight[1]
         try focus(moving)
-        press(Self.keyH, [.maskAlternate, .maskShift])
+        press(Key.h, [.maskAlternate, .maskShift])
         pause(1)
         let moved = try frames()
         expect(
@@ -500,12 +433,12 @@ final class Check {
     private func panic() throws {
         step("panic key ctrl-alt-cmd-esc while the windows are on another workspace")
         try parkDocuments()
-        press(Self.keyEscape, [.maskControl, .maskAlternate, .maskCommand])
+        press(Key.escape, [.maskControl, .maskAlternate, .maskCommand])
         expect(waitFor(10) { !isAppRunning() }, "the app quits", else: "the app still runs")
         checkOnScreen()
 
         // Start it again for the SIGTERM step.
-        try launchApp()
+        try launchApp(setup, allow: ["com.apple.TextEdit", Self.calculator])
         let managed = waitFor(15) {
             guard let windows = try? self.documents() else { return false }
             return windows.count == self.titles.count && windows.allSatisfy { $0.workspace != nil }
@@ -561,44 +494,11 @@ final class Check {
         alt-l = 'focus right'
         alt-shift-h = 'move left'
 
-        """ + digitKeys.keys.sorted().map { "alt-\($0) = 'workspace \($0)'\n" }.joined()
-    private static let digitKeys: [String: CGKeyCode] = [
-        "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29,
-    ]
+        """ + Key.digits.keys.sorted().map { "alt-\($0) = 'workspace \($0)'\n" }.joined()
     private static let calculator = "com.apple.calculator"
-    private static let keyH: CGKeyCode = 4
-    private static let keyL: CGKeyCode = 37
-    private static let keyEscape: CGKeyCode = 53
 
     private func writeConfig(_ text: String) throws {
         try text.write(toFile: setup.config, atomically: true, encoding: .utf8)
-    }
-
-    private func launchApp() throws {
-        shell("/usr/bin/open", [setup.app, "--args", "--allow", "com.apple.TextEdit,\(Self.calculator)"])
-        guard waitFor(15, { (try? App.state()) != nil }) else {
-            throw AppError(description: "the app does not answer")
-        }
-    }
-
-    /// Presses and releases a key with modifiers, like the keyboard does, then lets go of the
-    /// modifiers: otherwise macOS keeps them as held, and a later drag becomes an Option-drag.
-    private func press(_ key: CGKeyCode, _ flags: CGEventFlags) {
-        for down in [true, false] {
-            let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
-            event?.flags = flags
-            event?.post(tap: .cghidEventTap)
-            pause(0.03)
-        }
-        releaseModifiers()
-    }
-
-    private func releaseModifiers() {
-        let release = CGEvent(source: nil)
-        release?.type = .flagsChanged
-        release?.flags = []
-        release?.post(tap: .cghidEventTap)
-        pause(0.03)
     }
 
     private func name(of id: WindowID?) -> String {
@@ -614,11 +514,6 @@ final class Check {
     private func frames() throws -> [Rect] {
         let windows = try App.state().windows
         return ids.compactMap { id in windows.first { $0.id == id }?.frame }
-    }
-
-    /// The windows in a notation such as `h[12 v[13 14]]`.
-    private func windows(in notation: String) -> Set<WindowID> {
-        Set(notation.matches(of: /[0-9]+/).compactMap { UInt32($0.output).map(WindowID.init) })
     }
 
     /// A notation with document names for window numbers: `h[a.txt c.txt b.txt]`.
@@ -640,7 +535,7 @@ final class Check {
         guard let display = state.displays.first(where: { $0.workspace == space })?.frame else {
             return fail("\(label): workspace \(space) is on no display")
         }
-        let laidOut = windows(in: state.workspaces.first { $0.name == space }?.notation ?? "")
+        let laidOut = windowNumbers(in: state.workspaces.first { $0.name == space }?.notation ?? "")
         var good = true
         var shown: [(index: Int, frame: Rect)] = []
         for index in indices {
