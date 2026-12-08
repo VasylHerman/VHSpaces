@@ -264,6 +264,24 @@ final class SoakCheck {
             "\(slow.count) of \(reconciles.count) reconciles over 100 ms, not counting busy apps",
             else: "\(slow.count) of \(reconciles.count) reconciles over 100 ms: \(slow.first?.line ?? "")")
         for reconcile in slow.prefix(5) { report.note(reconcile.line) }
+
+        // Commands: from the key to the frames written, apps' waits included.
+        let commands = loggedCommands(since: start)
+        guard !commands.isEmpty else { return report.fail("no commands in the logs") }
+        let earlyCommands = commands.filter { $0.at < start.addingTimeInterval(span) }.map(\.took)
+        let lateCommands = commands.filter { $0.at > (commands.last?.at ?? start).addingTimeInterval(-span) }
+            .map(\.took)
+        let earlyCommandsP95 = percentile(earlyCommands, 0.95)
+        report.expect(
+            percentile(lateCommands, 0.95) <= max(earlyCommandsP95 * 1.5, earlyCommandsP95 + 20),
+            "commands steady: first \(window) min \(text(earlyCommands)), last \(text(lateCommands))",
+            else:
+                "commands got slower: first \(window) min \(text(earlyCommands)), last \(text(lateCommands))")
+        let all = commands.map(\.took)
+        report.note("commands: \(text(all))")
+        for command in commands.sorted(by: { $0.took > $1.took }).prefix(5) {
+            report.note("command \(command.name) took \(String(format: "%.1f", command.took)) ms")
+        }
     }
 }
 

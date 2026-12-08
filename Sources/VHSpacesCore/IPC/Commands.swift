@@ -150,11 +150,17 @@ public final class CommandHandler {
 
     /// Run a command. The CLI, hotkeys and the menu all end up here.
     public func execute(_ command: Command) -> IPCResponse {
+        let start = clock.now
         let display = reconciler.currentDisplay
         let response = run(command)
         reconciler.moveMouse(ifFocusLeft: display)
+        onCommand?(command, start.duration(to: clock.now))
         return response
     }
+
+    /// Called after each command with how long it took, so the app can log it.
+    public var onCommand: ((Command, Duration) -> Void)?
+    private let clock = ContinuousClock()
 
     private func run(_ command: Command) -> IPCResponse {
         if let issue = command.spec.plannedIn {
@@ -195,7 +201,7 @@ public final class CommandHandler {
             case .balance:
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
                 if reconciler.workspace.balance() {
-                    reconciler.reconcile()
+                    reconciler.layOut()
                 }
                 return .success()
             case .focusWithin(let direction, let boundaries, let action):
@@ -251,11 +257,11 @@ public final class CommandHandler {
                 case .success(let found): window = found
                 case .failure(let failure): return .failure(failure.message)
                 }
-                if reconciler.workspace.join(window, direction) { reconciler.reconcile() }
+                if reconciler.workspace.join(window, direction) { reconciler.layOut() }
                 return .success()
             case .flattenWorkspaceTree:
                 guard !reconciler.isPaused else { return .failure(Self.notManaging) }
-                if reconciler.workspace.flatten() { reconciler.reconcile() }
+                if reconciler.workspace.flatten() { reconciler.layOut() }
                 return .success()
             case .closeAllWindowsButCurrent:
                 let window: WindowID
@@ -301,7 +307,7 @@ public final class CommandHandler {
                 if let other = Navigation.neighbour(of: window, direction, in: frames),
                     workspace.swap(window, other)
                 {
-                    reconciler.reconcile()
+                    reconciler.layOut()
                 }
                 return .success()
             case .fullscreen(let state, let noOuterGaps):
@@ -341,7 +347,9 @@ public final class CommandHandler {
                 case .failure(let failure): return .failure(failure.message)
                 }
                 let system = reconciler.system
-                let app = system.windows().first { $0.id == window }?.app.pid
+                let app =
+                    reconciler.lastSeenWindow(window)?.app.pid
+                    ?? system.windows().first { $0.id == window }?.app.pid
                 do {
                     try system.close(window)
                 } catch {
@@ -507,7 +515,7 @@ public final class CommandHandler {
         case .failure(let failure): return .failure(failure.message)
         }
         if reconciler.workspace.move(window, direction) {
-            reconciler.reconcile()
+            reconciler.layOut()
             return .success()
         }
         // At the edge of its display: on to the workspace of the next display that way.
@@ -546,7 +554,7 @@ public final class CommandHandler {
                 return .failure("the focused window floats; toggle-floating puts it back in the layout")
             }
             workspace.changeLayout([change], around: window)
-            reconciler.reconcile()
+            reconciler.layOut()
         }
         return .success()
     }
@@ -560,7 +568,7 @@ public final class CommandHandler {
         let workspace = reconciler.workspace
         let frames = reconciler.layoutFrames()
         if workspace.resize(window, dimension, by: Double(amount), frames: frames) {
-            reconciler.reconcile()
+            reconciler.layOut()
         }
         return .success()
     }

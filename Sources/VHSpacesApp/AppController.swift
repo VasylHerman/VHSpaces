@@ -143,7 +143,20 @@ final class AppController: AppControl {
                 trusted: false, allowlist: options.allow.sorted(), dryRun: options.dryRun))
         commands.control = self
         commands.runner = processRunner
+        commands.onCommand = { command, took in
+            switch command {
+            case .debugState, .listWindows, .queryWindows, .listWorkspaces, .listMonitors, .ping:
+                return  // the checker asks these all the time
+            default:
+                let ms = Double(took.components.seconds) * 1000 + Double(took.components.attoseconds) / 1e15
+                Self.commandLogger.notice(
+                    "command \(command.name, privacy: .public) took=\(String(format: "%.1f", ms), privacy: .public)ms"
+                )
+            }
+        }
     }
+
+    private static let commandLogger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "reconcile")
 
     private let processRunner = ProcessRunner()
 
@@ -463,7 +476,7 @@ final class AppController: AppControl {
         let took = String(format: "%.1f", ms(result.duration))
         let listing = String(format: "%.1f", ms(result.listing))
         logger.notice(
-            "reconcile #\(self.reconciler.reconcileCount): workspace \(self.reconciler.workspace.name, privacy: .public) \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms listing=\(listing, privacy: .public)ms"
+            "\(result.quick ? "layout after" : "reconcile", privacy: .public) #\(self.reconciler.reconcileCount): workspace \(self.reconciler.workspace.name, privacy: .public) \(self.reconciler.workspace.notation, privacy: .public) added=[\(added, privacy: .public)] removed=[\(removed, privacy: .public)] writes=\(result.writes.count) failures=\(result.failures.count) latency=\(latency, privacy: .public)ms took=\(took, privacy: .public)ms listing=\(listing, privacy: .public)ms"
         )
     }
 

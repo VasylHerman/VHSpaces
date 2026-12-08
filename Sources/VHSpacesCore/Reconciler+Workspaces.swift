@@ -102,7 +102,7 @@ extension Reconciler {
         // The window focused now is about to be hidden: that is not focus moving to a hidden
         // window, so the reconcile must not switch back to it.
         lastSeenFocus = system.focusedWindowID()
-        var result = reconcile()
+        var result = layOut()
         result.switchedTo = space.name
         if let target, !dryRun {
             try? system.focus(target)
@@ -126,7 +126,7 @@ extension Reconciler {
         if source.floating.contains(window) {
             source.removeFloating(window)
             target.addFloating(window)
-            let result = reconcile()
+            let result = layOut()
             if source === workspace, let neighbour = lastFocused ?? neighbour, !dryRun {
                 lastSeenFocus = neighbour
                 try? system.focus(neighbour)
@@ -148,12 +148,12 @@ extension Reconciler {
         if follow || keepsFocus, isShown(target) {
             workspace = target
             lastSeenFocus = window
-            var result = reconcile()
+            var result = layOut()
             result.switchedTo = target.name
             if !dryRun { try? system.focus(window) }
             return result
         }
-        let result = reconcile()
+        let result = layOut()
         if source === workspace, let neighbour, !dryRun {
             lastSeenFocus = neighbour
             try? system.focus(neighbour)
@@ -206,7 +206,7 @@ extension Reconciler {
         workspace = space
         let target = keepFocus ? nil : lastFocused ?? space.windowIDs.first
         lastSeenFocus = system.focusedWindowID()
-        var result = reconcile()
+        var result = layOut()
         result.switchedTo = space.name
         if let target, !dryRun {
             try? system.focus(target)

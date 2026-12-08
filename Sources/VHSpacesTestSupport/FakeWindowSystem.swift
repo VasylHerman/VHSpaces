@@ -62,8 +62,12 @@ public final class FakeWindowSystem: WindowSystem {
 
     // MARK: - WindowSystem
 
+    /// How often `windows()` was called: each call asks every app for its windows.
+    public private(set) var listings = 0
+
     public func windows() -> [WindowInfo] {
-        windowList.filter { !hungApps.contains($0.app.pid) }
+        listings += 1
+        return windowList.filter { !hungApps.contains($0.app.pid) }
     }
 
     public var unresponsiveApps: Set<ProcessID> {

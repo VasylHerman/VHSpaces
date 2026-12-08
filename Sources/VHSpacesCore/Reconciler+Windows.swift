@@ -154,7 +154,9 @@ extension Reconciler {
         if space.contains(window) {
             space.remove(window)
             space.addFloating(window)
-            if let frame = system.windows().first(where: { $0.id == window })?.frame {
+            if let frame = lastSeen?.existing[window]?.frame
+                ?? system.windows().first(where: { $0.id == window })?.frame
+            {
                 floatingFrames[window] = frame
             }
         } else {
@@ -165,7 +167,7 @@ extension Reconciler {
             space.insert(window, after: anchor ?? space.windowIDs.last)
             focusMemory[space.name] = window
         }
-        return reconcile()
+        return layOut()
     }
 
     /// Apply the window rules again to `windows` (every window when nil), as when they opened:
@@ -232,7 +234,7 @@ extension Reconciler {
         } else {
             fullscreen[window] = nil
         }
-        reconcile()
+        layOut()
         if on, !dryRun { try? system.focus(window) }  // on top of the others
         return on
     }

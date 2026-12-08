@@ -7,7 +7,7 @@ extension Reconciler {
     /// screen, then parks the others, so the screen is never left empty in between. Floating
     /// windows on screen are never moved, only remembered; coming back from a hidden workspace,
     /// they return to where they were.
-    func writeFrames(_ seen: ReconcileSnapshot, into result: inout ReconcileResult) {
+    func writeFrames(_ seen: inout ReconcileSnapshot, into result: inout ReconcileResult) {
         var targets = layoutFrames()
         var onScreen: [WindowID] = []
         for display in displays {
@@ -65,6 +65,7 @@ extension Reconciler {
                         actual = second
                     }
                 }
+                seen.moved(id, to: actual)
                 if onScreen.contains(id), learnMinimum(of: id, target: target, actual: actual) {
                     learned = true
                 }
