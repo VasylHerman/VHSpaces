@@ -51,7 +51,10 @@ final class Check {
             try float()
             try drag()
             try secondDisplay()
+            try shortcuts()
+            try configReload()
             latency()
+            try panic()
             try terminate()
         } catch {
             fail("\(error)")
@@ -69,12 +72,8 @@ final class Check {
         if cleanup.exists(setup.config) {
             try files.moveItem(atPath: setup.config, toPath: setup.backup)
         }
-        try "# temporary config of mise run remote:check\n".write(
-            toFile: setup.config, atomically: true, encoding: .utf8)
-        shell("/usr/bin/open", [setup.app, "--args", "--allow", "com.apple.TextEdit"])
-        guard waitFor(15, { (try? App.state()) != nil }) else {
-            throw AppError(description: "the app does not answer")
-        }
+        try writeConfig(Self.config)
+        try launchApp()
         let state = try App.state()
         ok("VHSpaces \(state.version) answers")
         expect(
@@ -348,12 +347,136 @@ final class Check {
         }
     }
 
+    private func shortcuts() throws {
+        step("keyboard shortcuts")
+        guard let awayKey = Self.digitKeys[other], let home = Self.digitKeys[workspace] else {
+            return warn("workspace names are not digits: skipped")
+        }
+        try focus(0)
+        press(awayKey, .maskAlternate)
+        pause(1)
+        var state = try App.state()
+        let away = try frames().allSatisfy(isOffScreen)
+        expect(
+            state.currentWorkspace == other && away,
+            "alt-\(other) shows workspace \(other)", else: "current workspace is \(state.currentWorkspace)")
+        press(home, .maskAlternate)
+        pause(1)
+        state = try App.state()
+        expect(
+            state.currentWorkspace == workspace, "alt-\(workspace) comes back",
+            else: "current workspace is \(state.currentWorkspace)")
+        try checkSameFrames("alt-\(workspace)")
+
+        // Left to right as tiled now.
+        let shown = try frames()
+        let leftToRight = ids.indices.sorted { shown[$0].minX < shown[$1].minX }
+        try focus(leftToRight[0])
+        press(Self.keyL, .maskAlternate)
+        pause(0.6)
+        state = try App.state()
+        expect(
+            state.focusedWindow == ids[leftToRight[1]],
+            "alt-l focuses \(titles[leftToRight[1]]), to the right",
+            else: "focus is on \(name(of: state.focusedWindow))")
+        press(Self.keyH, .maskAlternate)
+        pause(0.6)
+        state = try App.state()
+        expect(
+            state.focusedWindow == ids[leftToRight[0]],
+            "alt-h focuses \(titles[leftToRight[0]]), to the left",
+            else: "focus is on \(name(of: state.focusedWindow))")
+
+        let moving = leftToRight[1]
+        try focus(moving)
+        press(Self.keyH, [.maskAlternate, .maskShift])
+        pause(1)
+        let moved = try frames()
+        expect(
+            moved.indices.allSatisfy { moved[moving].minX <= moved[$0].minX },
+            "alt-shift-h moves \(titles[moving]) to the left end",
+            else: "\(titles[moving]) is at \(moved[moving])")
+        try checkTiled("after the move", [0, 1, 2])
+        try rebase()
+    }
+
+    private func configReload() throws {
+        step("edit the config while the app runs")
+        try writeConfig(Self.config + "[gaps]\ninner.horizontal = 20\nouter.left = 30\n")
+        let applied = waitFor(5) { (try? App.state().gaps.innerHorizontal) == 20 }
+        pause(1)
+        expect(applied, "new gaps apply within seconds", else: "the gaps did not change")
+        let display = try displayFrame(of: workspace)
+        var sorted = try frames().sorted { $0.minX < $1.minX }
+        expect(
+            abs(sorted[0].minX - display.minX - 30) <= 2, "30 points at the left edge",
+            else: "the left window starts at \(sorted[0].minX), the display at \(display.minX)")
+        expect(
+            abs(sorted[1].minX - sorted[0].maxX - 20) <= 2, "20 points between windows",
+            else: "\(sorted[1].minX - sorted[0].maxX) points between windows")
+
+        try writeConfig(Self.config + "[gaps\n")
+        let reported = waitFor(5) { (try? App.state().config?.error) != nil }
+        let state = try App.state()
+        expect(
+            reported, "a broken config is reported: \(state.config?.error ?? "")",
+            else: "no error in debug-state")
+        expect(
+            state.gaps.innerHorizontal == 20, "the previous settings stay",
+            else: "gaps are \(state.gaps.innerHorizontal) now")
+
+        try writeConfig(Self.config)
+        let restored = waitFor(5) {
+            guard let state = try? App.state() else { return false }
+            return state.gaps.innerHorizontal == 0 && state.config?.error == nil
+        }
+        pause(1)
+        sorted = try frames().sorted { $0.minX < $1.minX }
+        expect(
+            restored && abs(sorted[0].minX - display.minX) <= 2, "the config without gaps applies again",
+            else: "gaps or error stay: \(String(describing: try? App.state().config?.error))")
+        try checkTiled("tiling", [0, 1, 2])
+        try rebase()
+    }
+
+    private func panic() throws {
+        step("panic key ctrl-alt-cmd-esc while the windows are on another workspace")
+        try parkDocuments()
+        press(Self.keyEscape, [.maskControl, .maskAlternate, .maskCommand])
+        expect(waitFor(10) { !isAppRunning() }, "the app quits", else: "the app still runs")
+        checkOnScreen()
+
+        // Start it again for the SIGTERM step.
+        try launchApp()
+        let managed = waitFor(15) {
+            guard let windows = try? self.documents() else { return false }
+            return windows.count == self.titles.count && windows.allSatisfy { $0.workspace != nil }
+        }
+        guard managed else { throw AppError(description: "the documents are not managed after a restart") }
+        pause(1.5)
+        workspace = try window(0).workspace ?? workspace
+        other = workspace == "9" ? "8" : "9"
+        ok("started again, the documents are on workspace \(workspace)")
+    }
+
     private func terminate() throws {
         step("SIGTERM while the windows are on another workspace")
-        _ = try App.send("workspace", [other])
-        pause(1)
+        try parkDocuments()
         stopApp()
         pause(0.5)
+        checkOnScreen()
+    }
+
+    /// Shows the other workspace, so the documents wait off screen.
+    private func parkDocuments() throws {
+        _ = try App.send("workspace", [other])
+        pause(1)
+        let parked = try frames().allSatisfy(isOffScreen)
+        expect(parked, "the documents wait off screen", else: "a document stays on screen")
+    }
+
+    /// With the app gone: every document is mostly on a display.
+    private func checkOnScreen() {
         for title in titles {
             let numbers = systemEvents(
                 "tell process \"TextEdit\" to get {position, size} of window \"\(title)\""
@@ -371,6 +494,47 @@ final class Check {
     }
 
     // MARK: Helpers
+
+    /// A config file replaces the default keys, so it binds the ones the check presses.
+    private static let config = """
+        # temporary config of mise run remote:check
+        [mode.main.binding]
+        alt-h = 'focus left'
+        alt-l = 'focus right'
+        alt-shift-h = 'move left'
+
+        """ + digitKeys.keys.sorted().map { "alt-\($0) = 'workspace \($0)'\n" }.joined()
+    private static let digitKeys: [String: CGKeyCode] = [
+        "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29,
+    ]
+    private static let keyH: CGKeyCode = 4
+    private static let keyL: CGKeyCode = 37
+    private static let keyEscape: CGKeyCode = 53
+
+    private func writeConfig(_ text: String) throws {
+        try text.write(toFile: setup.config, atomically: true, encoding: .utf8)
+    }
+
+    private func launchApp() throws {
+        shell("/usr/bin/open", [setup.app, "--args", "--allow", "com.apple.TextEdit"])
+        guard waitFor(15, { (try? App.state()) != nil }) else {
+            throw AppError(description: "the app does not answer")
+        }
+    }
+
+    /// Presses and releases a key with modifiers, like the keyboard does.
+    private func press(_ key: CGKeyCode, _ flags: CGEventFlags) {
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
+            pause(0.03)
+        }
+    }
+
+    private func name(of id: WindowID?) -> String {
+        id.flatMap { ids.firstIndex(of: $0) }.map { titles[$0] } ?? id.map(\.description) ?? "nothing"
+    }
 
     /// The documents, in title order.
     private func documents() throws -> [WindowState] {
