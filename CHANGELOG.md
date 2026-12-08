@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.1] - 2026-12-08
+
+### Fixes
+
+- **core:** [#145](https://github.com/VasylHerman/VHSpaces/issues/145) give the space of hidden apps' windows back
+
 ## [0.27.0] - 2026-12-08
 
 ### Features
