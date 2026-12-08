@@ -44,6 +44,13 @@ enum AX {
 private func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>)
     -> AXError
 
+/// The window server's number of a window element, from any thread: an app worker reads it for
+/// each notification.
+nonisolated func windowNumber(of element: AXUIElement) -> CGWindowID? {
+    var id = CGWindowID(0)
+    return _AXUIElementGetWindow(element, &id) == .success && id != 0 ? id : nil
+}
+
 /// Thin typed helpers over the C Accessibility API. Main actor only.
 @MainActor
 extension AXUIElement {
@@ -158,10 +165,7 @@ extension AXUIElement {
         AXUIElementPerformAction(self, action as CFString)
     }
 
-    var windowID: CGWindowID? {
-        var id = CGWindowID(0)
-        return _AXUIElementGetWindow(self, &id) == .success && id != 0 ? id : nil
-    }
+    var windowID: CGWindowID? { windowNumber(of: self) }
 }
 
 /// Attribute values read together with `AXUIElement.attributes(_:)`.
