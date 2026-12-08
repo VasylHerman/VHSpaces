@@ -25,6 +25,8 @@ description: Усі параметри у vhspaces.toml.
 | `exec-on-workspace-change` | програма й аргументи | `[]` | Програма, що запускається під час кожної зміни простору, з `VHSPACES_FOCUSED_WORKSPACE` і `VHSPACES_PREV_WORKSPACE` у середовищі; зупиняється через 10 секунд. |
 | `on-focus-changed` | список команд | `[]` | Команди, що виконуються щоразу, коли фокус переходить до іншого вікна, як-от `move-mouse window-lazy-center`. |
 | `on-mode-changed` | список команд | `[]` | Команди, що виконуються щоразу, коли команда `mode` перемикає режим клавіш; `exec-and-forget` отримує новий режим у `VHSPACES_MODE`. |
+| `key-mapping.preset` | текст | `'qwerty'` | Розкладка, якій відповідають назви клавіш у прив'язках: `'qwerty'`, `'dvorak'` або `'colemak'`. |
+| `key-mapping.key-notation-to-key-code` | таблиця |  | Ваші власні назви клавіш, кожна для клавіші на місці американської: `"й" = 'q'`. Діють разом із назвами розкладки. |
 | `automatically-unhide-macos-hidden-apps` | true або false | `false` | Одразу знову показувати програму, приховану через cmd-h, щоб її вікна лишалися в розкладці. Лише програми, якими керує VHSpaces. |
 | `start-at-login` | true або false |  | Запускати VHSpaces під час входу в систему, як Launch at Login у меню. |
 

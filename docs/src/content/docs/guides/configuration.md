@@ -98,6 +98,22 @@ Keys are written as modifiers and a key joined by `-`: the modifiers are `ctrl`,
 
 A key can run several commands in order: `alt-r = ['reload-config', 'balance']`.
 
+Key names mean the keys of a US (QWERTY) keyboard, whatever layout is selected: `alt-h` is the
+key where H is on QWERTY. On another layout, say which one with `key-mapping`, and the names
+follow it:
+
+```toml
+key-mapping.preset = 'dvorak'      # or 'colemak'; 'qwerty' is the default
+
+# Or name keys yourself, by the US key at the same place; keys with other letters need quotes
+[key-mapping.key-notation-to-key-code]
+"й" = 'q'
+"ц" = 'w'
+
+[mode.main.binding]
+"alt-й" = 'workspace 1'
+```
+
 ### Binding modes
 
 A binding mode is a second set of keys, for commands you use now and then. `mode <name>` switches
