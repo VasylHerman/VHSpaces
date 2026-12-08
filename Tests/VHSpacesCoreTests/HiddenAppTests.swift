@@ -184,4 +184,25 @@ struct HiddenLayoutTests {
         #expect(reconciler.workspace.windowIDs == [a, b, c])
         #expect(reconciler.workspace(named: "3")?.windowIDs == [other])
     }
+
+    @Test("windows that were all of their workspace come back to its layout, not the default")
+    func emptiedWorkspaceKeepsLayout() {
+        let fake = FakeWindowSystem(screen: screen)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        reconciler.newWorkspaceAccordion = true
+        let a = fake.openWindow(app: .textEdit)
+        let b = fake.openWindow(app: .textEdit)
+        reconciler.start()
+        settle(fake, reconciler)
+        reconciler.workspace.changeLayout([.tiles], around: a)
+        reconciler.reconcile()
+        let tiled = reconciler.workspace.notation
+        #expect(tiled == "h[\(a.rawValue) \(b.rawValue)]")
+        fake.hideApp(AppInfo.textEdit.pid)
+        settle(fake, reconciler)
+        #expect(reconciler.workspace.windowIDs.isEmpty)
+        fake.unhide(AppInfo.textEdit.pid)
+        settle(fake, reconciler)
+        #expect(reconciler.workspace.notation == tiled)
+    }
 }

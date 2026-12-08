@@ -484,11 +484,14 @@ public final class Reconciler {
         let returning = setAside.filter { current[$0.key] != nil }.sorted { $0.value.order < $1.value.order }
         for (id, aside) in returning {
             setAside[id] = nil
+            // Its workspace keeps the layout it had, even if these windows were all it held; only
+            // a workspace made anew gets the default one.
+            let existed = workspace(named: aside.workspace) != nil
             let space = workspace(creating: aside.workspace)
             if aside.floating {
                 space.addFloating(id)
             } else {
-                prepare(space)
+                if !existed { prepare(space) }
                 if let after = aside.after.first(where: space.contains) {
                     space.insert(id, after: after)
                 } else if let before = aside.before.first(where: space.contains) {
