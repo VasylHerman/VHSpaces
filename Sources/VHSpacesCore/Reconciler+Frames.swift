@@ -50,6 +50,12 @@ extension Reconciler {
                 snapBacks[id] = nil
                 continue
             }
+            // Asked for already, the answer not back yet: the frame seen is from before.
+            if let flight = inFlight[id], flight.target.isClose(to: target),
+                flight.since.duration(to: clock.now) < Self.answerTimeout
+            {
+                continue
+            }
             if let back = snapBacks[id], back.target.isClose(to: target), window.frame.isClose(to: back.frame)
             {
                 guard back.count < Self.snapBackLimit else {
@@ -69,36 +75,17 @@ extension Reconciler {
             }
             result.writes[id] = target
             if dryRun { continue }
-            do {
-                let tiled = onScreen.contains(id) && workspaceOf(id)?.contains(id) == true
-                var request = target
-                if tiled, let grid = sizeGrids[id] { request.size = grid.fitting(target.size) }
-                let writeStart = clock.now
-                defer { result.writing += writeStart.duration(to: clock.now) }
-                var actual = try system.setFrame(request, of: id)
-                if tiled, let smaller = Self.probe(for: target, after: actual) {
-                    // Bigger than asked: a minimum size, or a size that comes in steps, like a
-                    // terminal's character cells. Asking for less tells them apart: a stepped
-                    // window takes the step below and fits; a minimum stays where it is.
-                    let second = try system.setFrame(smaller, of: id)
-                    if second.width <= target.width + 1 && second.height <= target.height + 1 {
-                        sizeGrids[id] = SizeGrid(
-                            bigger: actual.size, smaller: second.size, old: sizeGrids[id])
-                        actual = second
-                    }
-                }
-                seen.moved(id, to: actual)
-                if onScreen.contains(id), learnMinimum(of: id, target: target, actual: actual) {
-                    learned = true
-                }
-                if !actual.isClose(to: target) {
-                    accepted[id] = (target, actual)  // minimum size or similar: accept it
-                } else {
-                    accepted[id] = nil
-                }
-            } catch {
-                result.failures[id] = error
-            }
+            let tiled = onScreen.contains(id) && workspaceOf(id)?.contains(id) == true
+            var request = target
+            if tiled, let grid = sizeGrids[id] { request.size = grid.fitting(target.size) }
+            inFlight[id] = InFlight(
+                target: target, tiled: tiled, onScreen: onScreen.contains(id), since: clock.now)
+            let writeStart = clock.now
+            system.requestFrame(request, of: id, target: target, probe: tiled)
+            // Taken as asked until the answer says otherwise: a command right after this one
+            // lays out from these frames.
+            seen.moved(id, to: request)
+            result.writing += writeStart.duration(to: clock.now)
         }
 
         // A window turned out bigger than its place: lay out again, so the others make room.
@@ -108,9 +95,42 @@ extension Reconciler {
         }
     }
 
+    /// How long a frame request may go unanswered before it is asked for again.
+    static let answerTimeout: Duration = .seconds(1)
+
+    /// The app's answer to a frame request: learns what the window cannot do. A window that came
+    /// back bigger than asked has a minimum size, or a size that comes in steps, like a terminal's
+    /// character cells; asking for less told them apart: a stepped window took the step below and
+    /// fit, a minimum stayed where it was.
+    func answered(_ answer: FrameAnswer) {
+        let id = answer.window
+        guard let flight = inFlight[id], flight.target.isClose(to: answer.target) else { return }
+        inFlight[id] = nil
+        guard var actual = answer.first else {
+            if let error = answer.error { onWriteFailure?(id, error) }
+            return
+        }
+        if flight.tiled, let second = answer.second,
+            second.width <= flight.target.width + 1 && second.height <= flight.target.height + 1
+        {
+            sizeGrids[id] = SizeGrid(bigger: actual.size, smaller: second.size, old: sizeGrids[id])
+            actual = second
+        } else if let second = answer.second {
+            actual = second
+        }
+        lastSeen?.moved(id, to: actual)
+        let learned = flight.onScreen && learnMinimum(of: id, target: flight.target, actual: actual)
+        accepted[id] = actual.isClose(to: flight.target) ? nil : (flight.target, actual)
+        // A window turned out bigger than its place: lay out again, so the others make room.
+        if learned {
+            needsReconcile = true
+            requestReconcile?(.now)
+        }
+    }
+
     /// The frame to ask a window for when it came back bigger than `target`: smaller by as much as
     /// it overshot, along each axis that did. Nil when it fits.
-    static func probe(for target: Rect, after actual: Rect) -> Rect? {
+    nonisolated public static func probe(for target: Rect, after actual: Rect) -> Rect? {
         let wider = actual.width - target.width
         let taller = actual.height - target.height
         guard wider > 1 || taller > 1 else { return nil }

@@ -141,6 +141,11 @@ final class AppController: AppControl {
             shouldManage: options.manages
         )
         reconciler.dryRun = options.dryRun
+        reconciler.onWriteFailure = { window, error in
+            Self.commandLogger.error(
+                "could not set the frame of \(window, privacy: .public): \(String(describing: error), privacy: .public)"
+            )
+        }
         commands = CommandHandler(
             reconciler: reconciler,
             settings: RuntimeSettings(
