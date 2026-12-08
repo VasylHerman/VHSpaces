@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.11] - 2026-12-08
+
+### Fixes
+
+- **ax:** [#195](https://github.com/VasylHerman/VHSpaces/issues/195) log the time the window observer waits for an app
+- **ax:** [#197](https://github.com/VasylHerman/VHSpaces/issues/197) register with apps off the main thread
+
 ## [0.27.10] - 2026-12-08
 
 ### Fixes
