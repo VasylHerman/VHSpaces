@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.2] - 2026-12-08
+
+### Fixes
+
+- **core:** [#150](https://github.com/VasylHerman/VHSpaces/issues/150) bring minimized windows back to their own workspace
+
 ## [0.27.1] - 2026-12-08
 
 ### Fixes
