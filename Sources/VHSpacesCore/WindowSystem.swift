@@ -105,6 +105,8 @@ public enum WindowSystemEvent: Hashable, Sendable {
     case appLaunched(ProcessID)
     case appTerminated(ProcessID)
     case appActivated(ProcessID)
+    /// The app was hidden, like with cmd-h.
+    case appHidden(ProcessID)
     case screensChanged
 }
 
@@ -156,6 +158,12 @@ public protocol WindowSystem: AnyObject {
 
     /// Ask an app to quit, like choosing Quit in its menu; it may ask to save first.
     func quit(_ app: ProcessID)
+
+    /// The apps hidden right now, like with cmd-h.
+    func hiddenApps() -> Set<ProcessID>
+
+    /// Show a hidden app again.
+    func unhide(_ app: ProcessID)
 
     /// Where the mouse pointer is.
     func mouseLocation() -> Point

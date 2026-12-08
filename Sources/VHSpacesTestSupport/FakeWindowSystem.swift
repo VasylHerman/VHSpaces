@@ -127,6 +127,19 @@ public final class FakeWindowSystem: WindowSystem {
     /// Apps asked to quit through `quit(_:)`; they quit at once.
     public private(set) var quitRequests: [ProcessID] = []
 
+    /// Apps hidden with `hideApp(_:)`.
+    public private(set) var hidden: Set<ProcessID> = []
+
+    public func hiddenApps() -> Set<ProcessID> { hidden }
+
+    /// Hide an app like cmd-h: its windows stay where they are, out of sight.
+    public func hideApp(_ pid: ProcessID) {
+        guard hidden.insert(pid).inserted else { return }
+        pendingEvents.append(.appHidden(pid))
+    }
+
+    public func unhide(_ app: ProcessID) { hidden.remove(app) }
+
     public func quit(_ app: ProcessID) {
         quitRequests.append(app)
         quitApp(app)

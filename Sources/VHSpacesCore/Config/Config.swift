@@ -80,6 +80,8 @@ public struct Config: Hashable, Sendable {
     /// `after-login-command`: commands run once, before `after-startup-command`, when VHSpaces
     /// starts at login.
     public var loginCommands: [Command] = []
+    /// `automatically-unhide-macos-hidden-apps`: show apps hidden with cmd-h again at once.
+    public var unhidesHiddenApps = false
     /// `on-mode-changed`: commands run when the binding mode changes.
     public var modeChangeCommands: [Command] = []
     /// `exec-on-workspace-change`: a program and its arguments, run on every workspace change.
@@ -183,6 +185,8 @@ public struct Config: Hashable, Sendable {
             where entry.value == .boolean(true),
                 "automatically-unhide-macos-hidden-apps" where entry.value == .boolean(false):
                 break
+            case "automatically-unhide-macos-hidden-apps":
+                config.unhidesHiddenApps = try boolean(entry)
             case "after-login-command":
                 config.loginCommands = commandList(entry, ignored: &config.ignored)
             case "on-mode-changed":
@@ -711,6 +715,15 @@ public struct ConfigOption: Hashable, Sendable {
                     "Commands run whenever the `mode` command switches the binding mode; `exec-and-forget` gets the new mode in `VHSPACES_MODE`.",
                 uk:
                     "Команди, що виконуються щоразу, коли команда `mode` перемикає режим клавіш; `exec-and-forget` отримує новий режим у `VHSPACES_MODE`."
+            )),
+        ConfigOption(
+            key: "automatically-unhide-macos-hidden-apps",
+            type: Localized(en: "true or false", uk: "true або false"), defaultValue: "`false`",
+            summary: Localized(
+                en:
+                    "Show an app hidden with cmd-h again at once, so its windows stay in the layout. Only apps VHSpaces manages.",
+                uk:
+                    "Одразу знову показувати програму, приховану через cmd-h, щоб її вікна лишалися в розкладці. Лише програми, якими керує VHSpaces."
             )),
         ConfigOption(
             key: "start-at-login", type: Localized(en: "true or false", uk: "true або false"),

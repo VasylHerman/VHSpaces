@@ -182,6 +182,19 @@ public final class Reconciler {
     public var rule: (WindowInfo, String) -> WindowRule? = { _, _ in nil }
     /// Compute everything but never write frames.
     public var dryRun = false
+    /// `automatically-unhide-macos-hidden-apps`: show an app hidden with cmd-h again at once,
+    /// so its windows keep their places in the layout.
+    public var unhidesHiddenApps = false {
+        didSet { if unhidesHiddenApps, !oldValue { unhideIfManaged(system.hiddenApps()) } }
+    }
+
+    /// Show the apps again that have a window VHSpaces manages, if `unhidesHiddenApps`.
+    func unhideIfManaged(_ apps: Set<ProcessID>) {
+        guard unhidesHiddenApps, !isPaused, !dryRun, !apps.isEmpty else { return }
+        let managed = Set(
+            system.windows().filter { apps.contains($0.app.pid) && shouldManage($0) }.map(\.app.pid))
+        for app in managed.sorted() { system.unhide(app) }
+    }
     /// Asked to run `reconcile()` soon. The app coalesces requests into one reconcile per run
     /// loop turn (`.now`) or after a short pause (`.settle`). Unset in tests, which call
     /// `reconcileIfNeeded()` themselves.
@@ -345,6 +358,7 @@ public final class Reconciler {
         system.onEvent = { [weak self] event in self?.handle(event) }
         needsReconcile = true
         reconcile()
+        unhideIfManaged(system.hiddenApps())
     }
 
     public func pause() {
@@ -362,6 +376,10 @@ public final class Reconciler {
 
     public func handle(_ event: WindowSystemEvent) {
         guard !isPaused else { return }
+        if case .appHidden(let app) = event {
+            unhideIfManaged([app])
+            return
+        }
         if !needsReconcile || pendingSince == nil {
             pendingSince = clock.now
         }
