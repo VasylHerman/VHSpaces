@@ -2,6 +2,14 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.0] - 2026-12-08
+
+### Features
+
+- **config:** [#135](https://github.com/VasylHerman/VHSpaces/issues/135) run after-login-command when vhspaces starts at login
+- **config:** [#135](https://github.com/VasylHerman/VHSpaces/issues/135) add automatically-unhide-macos-hidden-apps
+- **config:** [#135](https://github.com/VasylHerman/VHSpaces/issues/135) add key-mapping presets and custom key names
+
 ## [0.26.0] - 2026-12-07
 
 ### Features
