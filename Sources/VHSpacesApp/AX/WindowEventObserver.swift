@@ -15,6 +15,7 @@ final class WindowEventObserver {
     var onActivity: ((pid_t) -> Void)?
     private let logger = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ax")
     private var observers: [pid_t: AXObserver] = [:]
+    private let clock = ContinuousClock()
     private var workspaceTokens: [NSObjectProtocol] = []
 
     private static let appNotifications = [
@@ -81,6 +82,8 @@ final class WindowEventObserver {
     /// Apps that just launched may not answer yet: retry a few times.
     private func observe(_ pid: pid_t, attempt: Int) {
         guard observers[pid] == nil, pid != ProcessInfo.processInfo.processIdentifier else { return }
+        let start = clock.now
+        defer { logIfSlow(pid, since: start) }
         var created: AXObserver?
         let status = AXObserverCreate(
             pid,
@@ -149,6 +152,15 @@ final class WindowEventObserver {
         }
     }
 
+    /// Every call to an app waits for it, a launching one most: over 10 ms shows in the log, like
+    /// a slow listing, so the checks count it as the app's time.
+    private func logIfSlow(_ pid: pid_t, since start: ContinuousClock.Instant) {
+        let took = start.duration(to: clock.now)
+        guard took >= .milliseconds(10) else { return }
+        let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)"
+        logger.info("observe \(name, privacy: .public) took \(took, privacy: .public)")
+    }
+
     private var refcon: UnsafeMutableRawPointer {
         Unmanaged.passUnretained(self).toOpaque()
     }
@@ -158,6 +170,8 @@ final class WindowEventObserver {
     private func received(_ notification: String, element: AXUIElement) {
         var pid: pid_t = 0
         AXUIElementGetPid(element, &pid)
+        let start = clock.now
+        defer { logIfSlow(pid, since: start) }
         onActivity?(pid)
         let id = element.windowID.map(WindowID.init)
         logger.debug(
