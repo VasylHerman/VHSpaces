@@ -175,6 +175,9 @@ such as SketchyBar in step with the workspaces:
 # Once, when VHSpaces starts managing windows
 after-startup-command = ['exec-and-forget sketchybar']
 
+# Once, before those, only when VHSpaces starts at login
+after-login-command = ['exec-and-forget open -a Mail']
+
 # On every workspace change, with the new and the previous workspace in the environment
 exec-on-workspace-change = ['/bin/bash', '-c',
     'sketchybar --trigger workspace_change FOCUSED=$VHSPACES_FOCUSED_WORKSPACE PREV=$VHSPACES_PREV_WORKSPACE']
@@ -186,7 +189,7 @@ on-focus-changed = ['move-mouse window-lazy-center']
 on-mode-changed = ['exec-and-forget sketchybar --trigger mode_change MODE=$VHSPACES_MODE']
 ```
 
-- `after-startup-command`, `on-focus-changed` and `on-mode-changed` take
+- `after-login-command`, `after-startup-command`, `on-focus-changed` and `on-mode-changed` take
   [commands](../../reference/commands/); `exec-and-forget <shell command>` runs a command with
   `/bin/bash -c` without waiting, with the binding mode in `VHSPACES_MODE`.
 - `exec-on-workspace-change` is a program and its arguments, run directly (use `/bin/bash -c` for

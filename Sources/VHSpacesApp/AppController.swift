@@ -146,9 +146,26 @@ final class AppController: AppControl {
 
     private let processRunner = ProcessRunner()
 
+    /// The startup commands wait for the launch to finish: only then is it known whether this is
+    /// a launch at login.
+    private var startupCommandsPending = false
+    private var launched = false
+
+    private func runStartupCommandsWhenLaunched() {
+        guard launched, startupCommandsPending else { return }
+        startupCommandsPending = false
+        if LoginLaunch.isLoginLaunch { logger.notice("started at login") }
+        commands.runStartupCommands(
+            (LoginLaunch.isLoginLaunch ? currentConfig.loginCommands : []) + currentConfig.startupCommands)
+    }
+
     func run() -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        LoginLaunch.watch { [weak self] in
+            self?.launched = true
+            self?.runStartupCommandsWhenLaunched()
+        }
 
         loadConfig()
         reconciler.requestReconcile = { [weak self] urgency in self?.schedule(urgency) }
@@ -295,7 +312,8 @@ final class AppController: AppControl {
                 observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
                 observer.start()
                 reconciler.start()
-                commands.runStartupCommands(currentConfig.startupCommands)
+                startupCommandsPending = true
+                runStartupCommandsWhenLaunched()
             }
             if !hotKeys.isRegistered { hotKeys.register(modeBindings, mode: mode) }
         } else if started, !reconciler.isPaused {
