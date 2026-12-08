@@ -163,7 +163,8 @@ public final class Reconciler {
     /// instead of on the display with focus.
     private var lastShownOn: [String: Rect] = [:]
 
-    /// A window of a hidden app, out of the layout until the app is shown again: where it was.
+    /// A minimized window or one of a hidden app, out of the layout until it is back: where it
+    /// was.
     private struct SetAside {
         var workspace: String
         /// The windows before it, nearest first, and after it: it goes back after the nearest one
@@ -434,9 +435,11 @@ public final class Reconciler {
         let screens = system.visibleFrames()
         let existing = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        // Drop windows that are gone, unless their app is just not answering right now. Windows
-        // of a hidden app are set aside, to come back to their place.
-        let isHidden = { (id: WindowID) in existing[id].map { hiddenApps.contains($0.app.pid) } ?? false }
+        // Drop windows that are gone, unless their app is just not answering right now. Minimized
+        // windows and those of a hidden app are set aside, to come back to their place.
+        let isHidden = { (id: WindowID) in
+            existing[id].map { $0.isMinimized || hiddenApps.contains($0.app.pid) } ?? false
+        }
         for space in workspaces {
             let order = space.windowIDs
             for id in order where current[id] == nil {

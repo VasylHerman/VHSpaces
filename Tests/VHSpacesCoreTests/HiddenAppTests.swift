@@ -160,4 +160,28 @@ struct HiddenLayoutTests {
         #expect(reconciler.workspace.name == "4")
         #expect(reconciler.workspace.windowIDs == [text])
     }
+
+    @Test("a minimized window restored from another workspace goes back to its own, in its place")
+    func minimized() {
+        let fake = FakeWindowSystem(screen: screen)
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        let a = fake.openWindow(app: .terminal)
+        let b = fake.openWindow(app: .textEdit)
+        let c = fake.openWindow(app: .safari)
+        reconciler.start()
+        settle(fake, reconciler)
+        fake.setMinimized(b, true)
+        settle(fake, reconciler)
+        #expect(reconciler.workspace.windowIDs == [a, c])
+        reconciler.show("3")
+        settle(fake, reconciler)
+        let other = fake.openWindow(app: .terminal)
+        settle(fake, reconciler)
+        fake.setMinimized(b, false)
+        fake.userFocus(b)
+        settle(fake, reconciler)
+        #expect(reconciler.workspace.name == "1", "restoring it shows its workspace")
+        #expect(reconciler.workspace.windowIDs == [a, b, c])
+        #expect(reconciler.workspace(named: "3")?.windowIDs == [other])
+    }
 }
