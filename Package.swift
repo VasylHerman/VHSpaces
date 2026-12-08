@@ -34,6 +34,13 @@ let package = Package(
             dependencies: ["VHSpacesCore"],
             swiftSettings: strictSettings
         ),
+        // Development tool: the smoke check `mise run remote:check` runs on the test Mac.
+        // Not a product: never bundled with the app.
+        .executableTarget(
+            name: "vhspaces-check",
+            dependencies: ["VHSpacesCore"],
+            swiftSettings: strictSettings
+        ),
         // Test doubles shared by test targets: FakeWindowSystem. Foundation only, like Core.
         .target(
             name: "VHSpacesTestSupport",
