@@ -173,6 +173,14 @@ final class AccessibilityWindowSystem: WindowSystem {
             "fullscreen")
     }
 
+    func hiddenApps() -> Set<ProcessID> {
+        Set(regularApps().filter(\.isHidden).map(\.processIdentifier))
+    }
+
+    func unhide(_ app: ProcessID) {
+        NSRunningApplication(processIdentifier: app)?.unhide()
+    }
+
     func quit(_ app: ProcessID) {
         NSRunningApplication(processIdentifier: app)?.terminate()
     }

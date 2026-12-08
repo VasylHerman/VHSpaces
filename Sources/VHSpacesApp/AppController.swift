@@ -267,6 +267,7 @@ final class AppController: AppControl {
         reconciler.accordionPadding = loaded.accordionPadding
         reconciler.mouseFollowsFocus = loaded.mouseFollowsFocus
         reconciler.pins = loaded.pins
+        reconciler.unhidesHiddenApps = loaded.unhidesHiddenApps
         commands.setHooks(
             workspaceChange: loaded.workspaceChangeProgram, focusChange: loaded.focusChangeCommands,
             modeChange: loaded.modeChangeCommands)
