@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.4] - 2026-12-08
+
+### Fixes
+
+- **app:** [#159](https://github.com/VasylHerman/VHSpaces/issues/159) stop retrying windows that cannot change size
+
 ## [0.27.3] - 2026-12-08
 
 ### Fixes
