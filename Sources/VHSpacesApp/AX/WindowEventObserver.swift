@@ -114,6 +114,18 @@ final class WindowEventObserver {
         emit(.windowsChanged(pid))
     }
 
+    /// A window that was just created may still be built: its title bar buttons, which tell a
+    /// document window from a panel, can come a moment later, without a notification. Look again
+    /// then.
+    private func lookAgain(_ pid: pid_t) {
+        for delay in [0.3, 1.0] {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                self?.emit(.windowsChanged(pid))
+            }
+        }
+    }
+
     private func retry(_ pid: pid_t, attempt: Int, reason: String) {
         guard attempt < 4, NSRunningApplication(processIdentifier: pid) != nil else {
             logger.notice("not observing pid \(pid): \(reason, privacy: .public)")
@@ -156,6 +168,7 @@ final class WindowEventObserver {
                 observeWindow(element, observer: observer)
             }
             emit(id.map(WindowSystemEvent.windowCreated) ?? .windowsChanged(pid))
+            lookAgain(pid)
         case "AXUIElementDestroyed":
             emit(id.map(WindowSystemEvent.windowDestroyed) ?? .windowsChanged(pid))
         case "AXFocusedWindowChanged":

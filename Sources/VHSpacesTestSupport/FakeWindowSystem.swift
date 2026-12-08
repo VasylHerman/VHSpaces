@@ -244,6 +244,15 @@ public final class FakeWindowSystem: WindowSystem {
         pendingEvents.append(.windowResized(window))
     }
 
+    /// The window changes what it looks like to Accessibility, without a notification, like a
+    /// window that gets its title bar buttons a moment after it was created. Only an app-wide
+    /// `windowsChanged` event follows, as the observer's second look sends.
+    public func setKind(_ window: WindowID, _ kind: WindowKind) {
+        guard let index = windowList.firstIndex(where: { $0.id == window }) else { return }
+        windowList[index].kind = kind
+        pendingEvents.append(.windowsChanged(windowList[index].app.pid))
+    }
+
     /// The app refuses to be smaller than `size`, like many real apps.
     public func setMinimumSize(_ size: Size, of window: WindowID) {
         minimumSizes[window] = size
