@@ -36,6 +36,9 @@ final class AccessibilityWindowSystem: WindowSystem {
     private var windowElements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
     /// Windows whose size the app does not let anyone set (Calculator): only moved.
     private var fixedSize: Set<WindowID> = []
+    /// The window last asked to be focused, while its app has not raised it yet.
+    private var focusing: (window: WindowID, since: ContinuousClock.Instant)?
+    private var focusRequests = 0
 
     // MARK: - WindowSystem
 
@@ -125,6 +128,12 @@ final class AccessibilityWindowSystem: WindowSystem {
     }
 
     func focusedWindowID() -> WindowID? {
+        // A window being focused counts as focused until its app has raised it, so nothing reads
+        // the focus from before and follows it back.
+        if let (window, since) = focusing {
+            if since.duration(to: clock.now) < .seconds(1) { return window }
+            focusing = nil
+        }
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
         // Asks the frontmost app, which may be busy (starting up): over 10 ms shows in the log.
         let start = clock.now
@@ -305,30 +314,74 @@ final class AccessibilityWindowSystem: WindowSystem {
     }
 
     func focus(_ window: WindowID) throws(WindowSystemError) {
-        let element = try windowElement(window)
-        guard let pid = windowElements[window]?.pid,
-            let app = NSRunningApplication(processIdentifier: pid)
-        else { throw .windowNotFound(window) }
-        _ = element.set(AX.Attribute.main, kCFBooleanTrue)
-        try check(element.perform(AX.Action.raise), window, "raise")
-        app.activate()
+        focusRequests += 1
+        let request = focusRequests
+        try act(window, "raise") { element in
+            _ = element.set(AX.Attribute.main, kCFBooleanTrue)
+            return element.perform(AX.Action.raise)
+        } then: { [weak self] raised, pid in
+            // Activate after the raise, else the app brings its old main window forward first.
+            guard let self, self.focusRequests == request else { return }
+            self.focusing = nil
+            if raised { NSRunningApplication(processIdentifier: pid)?.activate() }
+        }
+        focusing = (window, clock.now)
     }
 
-    /// Press the window's close button, like the user clicking it.
+    /// Press the window's close button, like the user clicking it. The app may take a while (an
+    /// animation, a save sheet), so this does not wait for it.
     func close(_ window: WindowID) throws(WindowSystemError) {
-        let element = try windowElement(window)
-        guard let button = element.element(AX.Attribute.closeButton) else {
-            throw .operationFailed(window, reason: "no close button")
+        try act(window, "close") { element in
+            guard let button = element.element(AX.Attribute.closeButton) else { return .attributeUnsupported }
+            return button.perform(AX.Action.press)
         }
-        try check(button.perform(AX.Action.press), window, "close")
     }
 
     func setNativeFullscreen(_ window: WindowID, _ on: Bool) throws(WindowSystemError) {
+        try act(window, "fullscreen") { element in
+            element.set(AX.Attribute.fullScreen, (on ? kCFBooleanTrue : kCFBooleanFalse) as CFBoolean)
+        }
+    }
+
+    /// Runs `action` on the window's app worker without waiting for the app; `then` gets on the
+    /// main thread whether it succeeded. A refusal is logged; only a window not known throws.
+    @discardableResult
+    private func act(
+        _ window: WindowID, _ operation: String,
+        _ action: @escaping @Sendable (AXUIElement) -> AXError,
+        then done: (@MainActor @Sendable (Bool, pid_t) -> Void)? = nil
+    ) throws(WindowSystemError) -> pid_t {
         let element = try windowElement(window)
-        try check(
-            element.set(AX.Attribute.fullScreen, (on ? kCFBooleanTrue : kCFBooleanFalse) as CFBoolean),
-            window,
-            "fullscreen")
+        guard let pid = windowElements[window]?.pid else { throw .windowNotFound(window) }
+        let handle = AXHandle(element)
+        workers.worker(for: pid).run { [weak self] in
+            let start = ContinuousClock.now
+            let error = action(handle.element)
+            let took = start.duration(to: .now)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.acted(window, operation, error, took: took, pid: pid)
+                    done?(error == .success, pid)
+                }
+            }
+        }
+        return pid
+    }
+
+    private func acted(_ window: WindowID, _ operation: String, _ error: AXError, took: Duration, pid: pid_t)
+    {
+        if error == .invalidUIElement { windowElements[window] = nil }
+        if error != .success {
+            logger.error(
+                "\(operation, privacy: .public) \(window, privacy: .public) failed: AXError \(error.rawValue)"
+            )
+        }
+        if took >= .milliseconds(10) {
+            let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)"
+            logger.info(
+                "\(operation, privacy: .public) \(name, privacy: .public) \(window, privacy: .public) in \(took, privacy: .public)"
+            )
+        }
     }
 
     func hiddenApps() -> Set<ProcessID> {
