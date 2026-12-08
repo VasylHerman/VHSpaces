@@ -107,7 +107,7 @@ struct LoggedReconcile {
 /// The reconciles since `since` that have a latency, with the time they waited for apps, which
 /// VHSpaces cannot shorten: the listing and the frame writes the reconcile measures itself
 /// (`listing=…ms writing=…ms`), and the waits the app logs (`listing TextEdit took 0.17 seconds`,
-/// `focus Chrome took 0.2 seconds`): during the reconcile only for focus, which it does not
+/// `focus Chrome took 0.2 seconds`, `observe System Settings took 0.1 seconds`): during the reconcile only for focus, which it does not
 /// measure, and any between the event and the reconcile's start.
 func loggedReconciles(since: Date) -> [LoggedReconcile] {
     let lines = logLines(since: since, predicate: "category == \"reconcile\" OR category == \"ax\"")
@@ -116,7 +116,7 @@ func loggedReconciles(since: Date) -> [LoggedReconcile] {
     let time = { (line: Substring) in formatter.date(from: String(line.prefix(23))) }
     var waits: [(at: Date, seconds: Double, focus: Bool)] = []
     for line in lines {
-        if let match = line.firstMatch(of: /(listing|write|focus) .+ took ([0-9.]+) seconds/),
+        if let match = line.firstMatch(of: /(listing|write|focus|observe) .+ took ([0-9.]+) seconds/),
             let at = time(line)
         {
             waits.append((at, Double(match.output.2) ?? 0, match.output.1 == "focus"))
