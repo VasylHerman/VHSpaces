@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.7] - 2026-12-08
+
+### Fixes
+
+- **dev:** [#174](https://github.com/VasylHerman/VHSpaces/issues/174) check real apps on the test mac
+- **ax:** [#175](https://github.com/VasylHerman/VHSpaces/issues/175) float panels that call themselves standard windows
+
 ## [0.27.6] - 2026-12-08
 
 ### Fixes
