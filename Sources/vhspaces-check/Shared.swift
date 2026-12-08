@@ -137,6 +137,25 @@ func loggedReconciles(since: Date) -> [LoggedReconcile] {
     return reconciles
 }
 
+/// A command the app ran (a key, the CLI), from `command move left took=12.3ms`.
+struct LoggedCommand {
+    let at: Date
+    let name: String
+    let took: Double
+}
+
+/// The commands since `since` other than queries, which the app does not log.
+func loggedCommands(since: Date) -> [LoggedCommand] {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+    return logLines(since: since, predicate: "category == \"reconcile\"").compactMap { line in
+        guard let match = line.firstMatch(of: /command (.+) took=([0-9.]+)ms/),
+            let at = formatter.date(from: String(line.prefix(23))), let took = Double(match.output.2)
+        else { return nil }
+        return LoggedCommand(at: at, name: String(match.output.1), took: took)
+    }
+}
+
 /// Every reconcile since `since` within 100 ms of its event, not counting busy apps.
 @MainActor
 func checkLatency(since: Date, _ report: Report) {

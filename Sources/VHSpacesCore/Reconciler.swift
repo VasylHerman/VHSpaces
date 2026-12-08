@@ -39,6 +39,8 @@ public struct ReconcileResult: Hashable, Sendable {
     public var duration: Duration = .zero
     /// How much of it went to listing the windows.
     public var listing: Duration = .zero
+    /// Laid out from the windows as last seen, without listing them: `Reconciler.layOut()`.
+    public var quick = false
 
     public var isEmpty: Bool {
         added.isEmpty && removed.isEmpty && writes.isEmpty && failures.isEmpty && switchedTo == nil
@@ -158,6 +160,9 @@ public final class Reconciler {
 
     /// Windows in the tree as last seen, so their app is known while it does not answer.
     var known: [WindowID: WindowInfo] = [:]
+    /// Every window as the last reconcile listed it, with the frames written since: commands lay
+    /// out from it without asking every app for its windows first (see `layOut()`).
+    var lastSeen: ReconcileSnapshot?
     /// The smallest size each tiled window's app accepts, learned when it refused a smaller frame.
     /// The layout gives it at least that, and the other windows share the rest.
     public internal(set) var minimumSizes: [WindowID: Size] = [:]
@@ -299,7 +304,7 @@ public final class Reconciler {
         result.listing = start.duration(to: clock.now)
         // Windows of an app hidden with cmd-h give their space back until it is shown again.
         let hiddenApps = system.hiddenApps()
-        let seen = ReconcileSnapshot(
+        var seen = ReconcileSnapshot(
             all: all,
             managed: all.filter { $0.isTileable && shouldManage($0) && !hiddenApps.contains($0.app.pid) },
             hung: system.unresponsiveApps, hiddenApps: hiddenApps, focused: system.focusedWindowID(),
@@ -316,7 +321,8 @@ public final class Reconciler {
         if let focused = seen.focused, workspace.contains(focused) {
             focusMemory[workspace.name] = focused
         }
-        writeFrames(seen, into: &result)
+        writeFrames(&seen, into: &result)
+        lastSeen = seen
 
         // Not in a `defer`: a defer runs after the return value is copied, so its changes to
         // `result` would never reach the caller.
@@ -328,6 +334,34 @@ public final class Reconciler {
             onReconcile?(result)
         }
         return result
+    }
+
+    /// After a command changed the tree: write the frames it asks for at once, from the windows as
+    /// last seen, instead of first asking every app for its windows, which a busy app makes the
+    /// key wait for. A full reconcile follows soon after, together with the moves these writes
+    /// cause, and fixes whatever changed in the meantime: a window that closed, moved or opened.
+    @discardableResult
+    public func layOut() -> ReconcileResult {
+        guard !isPaused else { return ReconcileResult() }
+        guard var seen = lastSeen else { return reconcile() }
+        let start = clock.now
+        var result = ReconcileResult()
+        result.quick = true
+        writeFrames(&seen, into: &result)
+        lastSeen = seen
+        removeUnusedWorkspaces()
+        result.duration = start.duration(to: clock.now)
+        needsReconcile = true
+        requestReconcile?(.settle)
+        if !result.isEmpty {
+            onReconcile?(result)
+        }
+        return result
+    }
+
+    /// A window as last seen, without asking the apps: nil if no reconcile has listed it.
+    public func lastSeenWindow(_ id: WindowID) -> WindowInfo? {
+        lastSeen?.existing[id] ?? known[id]
     }
 
     /// The workspace that was current before this one, for `workspace-back-and-forth`.
@@ -352,9 +386,9 @@ struct ReconcileSnapshot {
     let focused: WindowID?
     let screens: [Rect]
     /// `managed` by ID.
-    let current: [WindowID: WindowInfo]
+    private(set) var current: [WindowID: WindowInfo]
     /// `all` by ID.
-    let existing: [WindowID: WindowInfo]
+    private(set) var existing: [WindowID: WindowInfo]
 
     init(
         all: [WindowInfo], managed: [WindowInfo], hung: Set<ProcessID>, hiddenApps: Set<ProcessID>,
@@ -368,6 +402,12 @@ struct ReconcileSnapshot {
         self.screens = screens
         current = Dictionary(managed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         existing = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// A frame VHSpaces wrote, as the app took it.
+    mutating func moved(_ id: WindowID, to frame: Rect) {
+        current[id]?.frame = frame
+        existing[id]?.frame = frame
     }
 
     /// Minimized, or of a hidden app: set aside rather than dropped.
