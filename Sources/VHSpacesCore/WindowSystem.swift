@@ -193,7 +193,8 @@ public protocol WindowSystem: AnyObject {
     /// back as a `.frameSet` event.
     func requestFrame(_ frame: Rect, of window: WindowID, target: Rect, probe: Bool)
 
-    /// Give a window keyboard focus and raise it, activating its app.
+    /// Give a window keyboard focus and raise it, activating its app. Like the other actions
+    /// below, this may not wait for the app: only a window it does not know throws.
     func focus(_ window: WindowID) throws(WindowSystemError)
 
     /// Put a window into the macOS fullscreen of its own Space, or take it out, like the green
