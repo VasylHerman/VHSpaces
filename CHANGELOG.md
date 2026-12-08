@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.10] - 2026-12-08
+
+### Fixes
+
+- **dev:** [#190](https://github.com/VasylHerman/VHSpaces/issues/190) soak test with terminal and chrome windows
+- **core:** [#192](https://github.com/VasylHerman/VHSpaces/issues/192) stop resizing a window that keeps going back to its own size
+
 ## [0.27.9] - 2026-12-08
 
 ### Fixes
