@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.3] - 2026-12-08
+
+### Fixes
+
+- **core:** [#154](https://github.com/VasylHerman/VHSpaces/issues/154) focus an empty workspace on the next display
+- **core:** [#155](https://github.com/VasylHerman/VHSpaces/issues/155) keep the layout of a workspace windows return to
+
 ## [0.27.2] - 2026-12-08
 
 ### Fixes
