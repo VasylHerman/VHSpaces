@@ -19,8 +19,6 @@ final class SoakCheck {
     private let start = Date()
     private var random: SplitMix
     private var nextDocument = 1
-    /// Process name and title of each window the soak minimized.
-    private var minimized: [(process: String, title: String)] = []
     private var actions: [String: Int] = [:]
     private var samples: [Sample] = []
     private var pid: String = ""
@@ -119,6 +117,8 @@ final class SoakCheck {
         let state = try App.state()
         let windows = state.windows.filter { names.contains($0.app.name) && $0.kind == .standard }
         let open = windows.filter { !$0.isMinimized }
+        // From the app, not from memory: Terminal reports a minimized window as a dialog.
+        let minimized = state.windows.filter { names.contains($0.app.name) && $0.isMinimized }
         var choices: [(String, Int)] = [
             ("workspace", 4), ("move", 3), ("focus", 3), ("keys", 2), ("resize", 1), ("float", 1),
             ("swap", 1),
@@ -142,13 +142,9 @@ final class SoakCheck {
         case "float": _ = try? App.send("toggle-floating")
         case "swap": _ = try? App.send("swap", [random.element(["left", "right"])])
         case "minimize":
-            let window = random.element(open)
-            let process = apps.first { $0.name == window.app.name }?.process ?? window.app.name
-            setMinimized(process, window.title, true)
-            minimized.append((process, window.title))
+            setMinimized(random.element(open), true)
         case "restore":
-            let window = minimized.removeFirst()
-            setMinimized(window.process, window.title, false)
+            setMinimized(random.element(minimized), false)
         default: break
         }
     }
@@ -160,25 +156,34 @@ final class SoakCheck {
         shell("/usr/bin/open", ["-F", "-a", "TextEdit", path])
     }
 
-    /// A new window: Terminal opens one per folder, Chrome one per `--new-window`.
+    /// A new window with a title of its own, since System Events finds windows by title:
+    /// Terminal opens one per folder, named after it; Chrome one per `--new-window`.
     private func openWindow(of app: SoakApp) {
+        let name = "\(app.process == "Terminal" ? "term" : "chrome")-\(nextDocument)"
+        nextDocument += 1
         switch app.process {
-        case "Terminal": shell("/usr/bin/open", ["-F", "-a", "Terminal", setup.docs])
-        default: shell("/usr/bin/open", ["-F", "-na", app.name, "--args", "--new-window", "about:blank"])
+        case "Terminal":
+            let folder = "\(setup.docs)/\(name)"
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            shell("/usr/bin/open", ["-F", "-a", "Terminal", folder])
+        default:
+            shell(
+                "/usr/bin/open",
+                ["-F", "-na", app.name, "--args", "--new-window", "data:text/html,<title>\(name)</title>"])
         }
     }
 
-    private func setMinimized(_ process: String, _ title: String, _ on: Bool) {
-        let title = title.replacingOccurrences(of: "\"", with: "\\\"")
+    private func setMinimized(_ window: WindowState, _ on: Bool) {
+        let process = apps.first { $0.name == window.app.name }?.process ?? window.app.name
+        let title = window.title.replacingOccurrences(of: "\"", with: "\\\"")
         _ = systemEvents(
             "tell process \"\(process)\" to set value of attribute \"AXMinimized\" of window \"\(title)\" to \(on)"
         )
     }
 
     private func restoreMinimized() throws {
-        while !minimized.isEmpty {
-            let window = minimized.removeFirst()
-            setMinimized(window.process, window.title, false)
+        for window in try App.state().windows where names.contains(window.app.name) && window.isMinimized {
+            setMinimized(window, false)
         }
     }
 
