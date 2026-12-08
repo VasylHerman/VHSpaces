@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import VHSpacesCore
 import VHSpacesTestSupport
@@ -293,5 +294,45 @@ struct ReconcilerPauseTests {
         #expect(result.added == [b])
         #expect(workspace.windowIDs == [a, b])
         #expect(fake.windows().first { $0.id == a }?.frame == Rect(x: 0, y: 25, width: 600, height: 800))
+    }
+}
+
+@MainActor
+@Suite("Settle delay")
+struct SettleDelayTests {
+    @Test("moves wait long while a mouse button is down, briefly when an app moves its own window")
+    func delay() {
+        #expect(ReconcileUrgency.settleDelay(mouseButtonDown: true) == .milliseconds(300))
+        #expect(ReconcileUrgency.settleDelay(mouseButtonDown: false) < .milliseconds(100))
+        #expect(Reconciler.urgency(of: .windowMoved(WindowID(1))) == .settle)
+    }
+
+    @Test("latency counts from the last move while only moves are pending, else from the first event")
+    func latencyStart() throws {
+        let fake = FakeWindowSystem(screen: Rect(x: 0, y: 25, width: 1200, height: 800))
+        let reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        let window = fake.openWindow(app: .textEdit)
+        reconciler.start()
+
+        // A drag: moves for a while, then the user lets go.
+        reconciler.handle(.windowMoved(window))
+        Thread.sleep(forTimeInterval: 0.15)
+        reconciler.handle(.windowMoved(window))
+        let drag = try #require(reconciler.reconcile().latency)
+        #expect(drag < .milliseconds(100))
+
+        // Held still before letting go: from the mouse-up.
+        reconciler.handle(.windowMoved(window))
+        Thread.sleep(forTimeInterval: 0.15)
+        reconciler.click(at: Point(x: 10, y: 40))
+        let held = try #require(reconciler.reconcile().latency)
+        #expect(held < .milliseconds(100))
+
+        // A new window waits for nothing: a move after it does not hide how long it waited.
+        reconciler.handle(.windowCreated(window))
+        Thread.sleep(forTimeInterval: 0.15)
+        reconciler.handle(.windowMoved(window))
+        let created = try #require(reconciler.reconcile().latency)
+        #expect(created >= .milliseconds(150))
     }
 }

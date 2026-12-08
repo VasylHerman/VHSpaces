@@ -35,6 +35,16 @@ final class AccessibilityWindowSystem: WindowSystem {
                 unresponsive.insert(pid)
                 continue
             }
+            // A slow app shows in the log: `mise run remote:logs | grep listing`.
+            let appStart = clock.now
+            defer {
+                let took = appStart.duration(to: clock.now)
+                if took >= .milliseconds(20) {
+                    logger.info(
+                        "listing \(app.localizedName ?? "?", privacy: .public) took \(took, privacy: .public)"
+                    )
+                }
+            }
             let appElement = element(for: pid)
             let info = AppInfo(
                 pid: app.processIdentifier,
@@ -215,17 +225,21 @@ final class AccessibilityWindowSystem: WindowSystem {
     }
 
     private func snapshot(of window: AXUIElement, id: WindowID, app: AppInfo) -> WindowInfo? {
-        guard window.string(AX.Attribute.role) == AX.Role.window,
-            let point = window.point, let size = window.size
+        let values = window.attributes([
+            AX.Attribute.role, AX.Attribute.position, AX.Attribute.size, AX.Attribute.title,
+            AX.Attribute.subrole, AX.Attribute.minimized, AX.Attribute.fullScreen,
+        ])
+        guard values.string(AX.Attribute.role) == AX.Role.window,
+            let point = values.point(AX.Attribute.position), let size = values.size(AX.Attribute.size)
         else { return nil }
         return WindowInfo(
             id: id,
             app: app,
-            title: window.string(AX.Attribute.title) ?? "",
+            title: values.string(AX.Attribute.title) ?? "",
             frame: Rect(x: point.x, y: point.y, width: size.width, height: size.height),
-            kind: Self.kind(subrole: window.string(AX.Attribute.subrole)),
-            isMinimized: window.bool(AX.Attribute.minimized) ?? false,
-            isFullscreen: window.bool(AX.Attribute.fullScreen) ?? false
+            kind: Self.kind(subrole: values.string(AX.Attribute.subrole)),
+            isMinimized: values.bool(AX.Attribute.minimized) ?? false,
+            isFullscreen: values.bool(AX.Attribute.fullScreen) ?? false
         )
     }
 

@@ -22,7 +22,8 @@ All tasks are mise file tasks in `mise/tasks/` (`mise tasks` lists them).
   `VHSPACES_ALLOW` for `mise run run`). Inspect it with the CLI in the bundle, also over SSH:
   `~/Applications/VHSpaces.app/Contents/Resources/bin/vhspaces debug-state | jq .`
   (`list-windows`, `enable`, `disable`, `restore-windows`). Each reconcile logs `latency=…ms`
-  (event → frames written); keep it under 100 ms. Test with TextEdit documents.
+  (event → frames written); keep it under 100 ms. An app slower than 20 ms to list logs
+  `listing <app> took …`. Test with TextEdit documents.
 - **No test hooks in the app.** Drive the test Mac from outside with `scripts/test-mac.sh`
   (`screencapture`, `osascript` + System Events: move/minimize/close a window by title, open the
   menu, press keys, an untrusted copy with its own bundle ID). `mise run remote:shot [--menu]`
