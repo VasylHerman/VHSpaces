@@ -83,11 +83,12 @@ final class AppController: AppControl {
     private let configFile = ConfigFile()
     private var currentConfig = Config.defaults
     private(set) var configStatus: ConfigStatus
-    private let system = AccessibilityWindowSystem()
+    private let workers: AppWorkers
+    private let system: AccessibilityWindowSystem
     private let reconciler: Reconciler
     private let commands: CommandHandler
     private var server: IPCServer?
-    private lazy var observer = WindowEventObserver { [weak self] event in
+    private lazy var observer = WindowEventObserver(workers: workers) { [weak self] event in
         self?.system.onEvent?(event)
     }
     private lazy var menu = StatusMenu(controller: self)
@@ -130,6 +131,9 @@ final class AppController: AppControl {
         commandLine = options
         self.options = options
         configStatus = ConfigStatus(path: configFile.path, exists: false)
+        let workers = AppWorkers()
+        self.workers = workers
+        system = AccessibilityWindowSystem(workers: workers)
         reconciler = Reconciler(
             system: system,
             workspace: Workspace(name: "1"),
@@ -311,7 +315,9 @@ final class AppController: AppControl {
     }
 
     func restoreWindows() -> RescueResult {
-        let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+        let result = system.waitingForEveryApp {
+            WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+        }
         logger.notice(
             "restore: \(result.moved.count) windows back on screen, \(result.failures.count) failed")
         return result
@@ -324,7 +330,6 @@ final class AppController: AppControl {
                 reconciler.resume()
             } else {
                 started = true
-                observer.onActivity = { [weak self] pid in self?.system.appIsResponsive(pid) }
                 observer.start()
                 reconciler.start()
                 startupCommandsPending = true
@@ -370,7 +375,9 @@ final class AppController: AppControl {
         reconciler.requestReconcile = nil
         settleTask?.cancel()
         if AXIsProcessTrusted() {
-            let result = WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+            let result = system.waitingForEveryApp {
+                WindowRescue.run(system, including: options.manages, dryRun: options.dryRun)
+            }
             logger.notice("quit: restored \(result.moved.count) windows, \(result.failures.count) failed")
         }
         server?.stop()

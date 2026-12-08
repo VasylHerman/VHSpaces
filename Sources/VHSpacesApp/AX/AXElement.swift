@@ -51,8 +51,8 @@ nonisolated func windowNumber(of element: AXUIElement) -> CGWindowID? {
     return _AXUIElementGetWindow(element, &id) == .success && id != 0 ? id : nil
 }
 
-/// Thin typed helpers over the C Accessibility API. Main actor only.
-@MainActor
+/// Thin typed helpers over the C Accessibility API. Each call waits for the app: make them on
+/// the app's `AppWorker` thread, not on the main thread.
 extension AXUIElement {
     static func application(_ pid: pid_t) -> AXUIElement {
         let element = AXUIElementCreateApplication(pid)
@@ -169,7 +169,6 @@ extension AXUIElement {
 }
 
 /// Attribute values read together with `AXUIElement.attributes(_:)`.
-@MainActor
 struct AXAttributes {
     let values: [String: AnyObject]
 

@@ -1,5 +1,6 @@
 import ApplicationServices
 import Foundation
+import VHSpacesCore
 
 /// One app's own thread. Every Accessibility call waits for the app it asks, a launching or busy
 /// one for hundreds of milliseconds, so the calls to an app run here, one after another, never on
@@ -18,6 +19,15 @@ final class AppWorker: Sendable {
     enum Registration: Sendable {
         case observing
         case failed(String)
+    }
+
+    /// The app's windows as one listing found them, with their elements for later calls.
+    struct Listing: Sendable {
+        let windows: [WindowInfo]
+        let elements: [WindowID: AXHandle]
+        /// The app did not answer in time (`kAXErrorCannotComplete`).
+        let timedOut: Bool
+        let took: Duration
     }
 
     private let loop: LoopRef
@@ -54,6 +64,12 @@ final class AppWorker: Sendable {
     func observe(_ done: @escaping @Sendable (Registration) -> Void) {
         let state = state
         run { done(state.register()) }
+    }
+
+    /// Lists the app's windows on its thread, then calls `done` there.
+    func list(_ app: AppInfo, _ done: @escaping @Sendable (Listing) -> Void) {
+        let state = state
+        run { done(state.list(app)) }
     }
 
     /// Stops listening and ends the thread once the work queued before has run.
@@ -144,9 +160,84 @@ final class AppWorker: Sendable {
             }
         }
 
+        func list(_ info: AppInfo) -> Listing {
+            let start = ContinuousClock.now
+            let (windows, error) = app.elementsWithError(AX.Attribute.windows)
+            var result: [WindowInfo] = []
+            var elements: [WindowID: AXHandle] = [:]
+            for window in windows {
+                guard let number = windowNumber(of: window),
+                    let snapshot = Self.snapshot(of: window, id: WindowID(number), app: info)
+                else { continue }
+                result.append(snapshot)
+                elements[snapshot.id] = AXHandle(window)
+            }
+            return Listing(
+                windows: result, elements: elements, timedOut: error == .cannotComplete,
+                took: start.duration(to: .now))
+        }
+
+        private static func snapshot(of window: AXUIElement, id: WindowID, app: AppInfo) -> WindowInfo? {
+            let values = window.attributes([
+                AX.Attribute.role, AX.Attribute.position, AX.Attribute.size, AX.Attribute.title,
+                AX.Attribute.subrole, AX.Attribute.minimized, AX.Attribute.fullScreen,
+                AX.Attribute.closeButton, AX.Attribute.minimizeButton, AX.Attribute.zoomButton,
+            ])
+            guard values.string(AX.Attribute.role) == AX.Role.window,
+                let point = values.point(AX.Attribute.position), let size = values.size(AX.Attribute.size)
+            else { return nil }
+            return WindowInfo(
+                id: id,
+                app: app,
+                title: values.string(AX.Attribute.title) ?? "",
+                frame: Rect(x: point.x, y: point.y, width: size.width, height: size.height),
+                kind: WindowKind(
+                    subrole: values.string(AX.Attribute.subrole),
+                    hasTitleBarButtons: [
+                        AX.Attribute.closeButton, AX.Attribute.minimizeButton, AX.Attribute.zoomButton,
+                    ].contains(where: values.has)),
+                isMinimized: values.bool(AX.Attribute.minimized) ?? false,
+                isFullscreen: values.bool(AX.Attribute.fullScreen) ?? false
+            )
+        }
+
         fileprivate func received(_ name: String, element: AXUIElement) {
             if name == "AXWindowCreated" { subscribe(element) }
             deliver(Notice(name: name, window: windowNumber(of: element)))
         }
+    }
+}
+
+/// An Accessibility element handed from an app's worker to the main thread. CF objects may be
+/// retained, released and used from any thread; each call still waits for the app.
+struct AXHandle: @unchecked Sendable {
+    let element: AXUIElement
+    init(_ element: AXUIElement) { self.element = element }
+}
+
+/// Every app's worker, shared by the observer, which registers for notifications through them,
+/// and the window system, which lists windows through them.
+@MainActor
+final class AppWorkers {
+    /// Called on the main thread with each notification of an app.
+    var onNotice: ((pid_t, AppWorker.Notice) -> Void)?
+    private var workers: [pid_t: AppWorker] = [:]
+
+    func worker(for pid: pid_t) -> AppWorker {
+        if let existing = workers[pid] { return existing }
+        let worker = AppWorker(pid: pid) { [weak self] notice in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.onNotice?(pid, notice) }
+            }
+        }
+        workers[pid] = worker
+        return worker
+    }
+
+    func existing(_ pid: pid_t) -> AppWorker? { workers[pid] }
+
+    /// The app quit: its thread ends.
+    func remove(_ pid: pid_t) {
+        workers.removeValue(forKey: pid)?.stop()
     }
 }
