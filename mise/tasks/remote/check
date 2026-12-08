@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Smoke check on the test Mac: tiling, workspaces, minimize, hide, moving, floating, drag, displays, keys, config, panic, SIGTERM"
 #USAGE flag "--skip-deploy" help="Check the build already on the test Mac"
+#USAGE flag "--apps" help="Check real apps (Safari, Terminal, Notes, System Settings, Dictionary, TextEdit, Finder, Chrome) instead"
 #USAGE flag "--host <host>" help="SSH destination (default: VHSPACES_TEST_HOST)"
 # Builds vhspaces-check (Sources/vhspaces-check), copies it to the test Mac and runs it there:
 # it starts VHSpaces with a temporary config and only TextEdit allowed, drives it from outside
@@ -20,4 +21,5 @@ fi
 binary="/tmp/vhspaces-check-$$"
 scp -q -o BatchMode=yes .build/debug/vhspaces-check "$host:$binary"
 # The checker removes itself when it ends.
-ssh -o BatchMode=yes "$host" "$binary"
+mode=""; [[ "${usage_apps:-false}" == "true" ]] && mode="--apps"
+ssh -o BatchMode=yes "$host" "$binary $mode"

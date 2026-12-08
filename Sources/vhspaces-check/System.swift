@@ -96,6 +96,8 @@ enum App {
 final class Cleanup: Sendable {
     private let done = Mutex(false)
     private let mirrored = Mutex(false)
+    /// Apps the check started, quit at the end even when it is cut off.
+    private let started = Mutex<[String]>([])
     let setup: Setup
 
     init(_ setup: Setup) { self.setup = setup }
@@ -110,6 +112,9 @@ final class Cleanup: Sendable {
         }
     }
 
+    /// Quit this app (a process name) when the check ends.
+    func quitOnExit(_ process: String) { started.withLock { $0.append(process) } }
+
     /// Cleans up once. A second caller (the end of the run while a signal handler cleans up)
     /// waits until it is done, so the program never exits halfway through.
     func perform() {
@@ -120,6 +125,7 @@ final class Cleanup: Sendable {
             let files = FileManager.default
             shell("/usr/bin/pkill", ["-x", "TextEdit"])
             shell("/usr/bin/pkill", ["-x", "Calculator"])
+            for process in started.withLock({ $0 }) { shell("/usr/bin/pkill", ["-x", process]) }
             try? files.removeItem(atPath: setup.docs)
             try? files.removeItem(atPath: setup.executable)
             if mirrored.withLock({ $0 }) { mirror(false) }
