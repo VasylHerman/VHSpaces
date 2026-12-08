@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.27.6] - 2026-12-08
+
+### Fixes
+
+- **dev:** [#169](https://github.com/VasylHerman/VHSpaces/issues/169) check shortcuts, config reload and the panic key on the test mac
+- **app:** [#171](https://github.com/VasylHerman/VHSpaces/issues/171) stop asking fixed-size windows to resize on every layout change
+
 ## [0.27.5] - 2026-12-08
 
 ### Fixes
