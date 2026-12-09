@@ -45,55 +45,21 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
     }
 
-    /// The workspaces of the displays, left to right, separated by a bar: the current one bold,
-    /// the others dimmed. With one display, just its workspace. A binding mode other than `main`
+    /// The workspaces of the displays, left to right, separated by a bar, the current one marked
+    /// with `*`: `1 │ *2`. With one display, just its workspace. A binding mode other than `main`
     /// follows in brackets, as its keys work instead of the usual ones.
     ///
-    /// In the menu bar's own font, like the clock next to it. Each name gets the room of its
-    /// widest letter, `W`, centred in it: switching from `I` to `W` moves nothing beside it.
+    /// Plain text in the system's monospaced font at the menu bar's size: every name is as wide
+    /// as any other of its length, so switching workspaces moves nothing beside it.
     static func title(_ status: [DisplayStatus], mode: String = "main") -> NSAttributedString {
-        let size = NSFont.menuBarFont(ofSize: 0).pointSize
-        let bold = NSFont.systemFont(ofSize: size, weight: .bold)
-        let title = NSMutableAttributedString()
-        for (index, display) in status.enumerated() {
-            if index > 0 {
-                title.append(
-                    NSAttributedString(
-                        string: " \u{2502} ",
-                        attributes: [
-                            .font: NSFont.systemFont(ofSize: size),
-                            .foregroundColor: NSColor.tertiaryLabelColor,
-                        ]))
-            }
-            let current = display.isCurrent || status.count == 1
-            let name = String(display.workspace.prefix(3))
-            title.append(
-                slot(
-                    name, font: current ? bold : NSFont.systemFont(ofSize: size),
-                    color: current ? NSColor.labelColor : NSColor.tertiaryLabelColor, room: bold))
-        }
-        if mode != "main" {
-            title.append(NSAttributedString(string: "  [\(mode)]", attributes: [.font: bold]))
-        }
-        return title
-    }
-
-    /// `name` centred in the width that as many `W`s take in `room`, by kerning half the spare
-    /// width before and after it.
-    private static func slot(_ name: String, font: NSFont, color: NSColor, room: NSFont) -> NSAttributedString
-    {
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-        let width = (name as NSString).size(withAttributes: attributes).width
-        let widest = (String(repeating: "W", count: name.count) as NSString).size(withAttributes: [
-            .font: room
-        ]).width
-        let spare = max(0, widest - width) / 2
-        let slot = NSMutableAttributedString(string: "\u{200B}" + name, attributes: attributes)
-        // Kerning widens the space after a character: after the zero-width space it pads the
-        // front, after the last letter the back.
-        slot.addAttribute(.kern, value: spare, range: NSRange(location: 0, length: 1))
-        slot.addAttribute(.kern, value: spare, range: NSRange(location: slot.length - 1, length: 1))
-        return slot
+        let font = NSFont.monospacedSystemFont(
+            ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+        var text = status.map { display in
+            (display.isCurrent && status.count > 1 ? "*" : "") + String(display.workspace.prefix(3))
+        }.joined(separator: " \u{2502} ")
+        if mode != "main" { text += "  [\(mode)]" }
+        return NSAttributedString(
+            string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
     }
 
     /// The name macOS gives the display with this visible frame (Accessibility coordinates).
