@@ -11,7 +11,7 @@ import VHSpacesCore
 final class AccessibilityWindowSystem: WindowSystem {
     var onEvent: (@MainActor (WindowSystemEvent) -> Void)?
     private(set) var unresponsiveApps: Set<ProcessID> = []
-    private(set) var windowsElsewhere: Set<WindowID> = []
+    private(set) var windowsElsewhere: [WindowInfo] = []
     private let clock = ContinuousClock()
     private let workers: AppWorkers
     /// Each app's windows as its last listing found them.
@@ -74,7 +74,7 @@ final class AccessibilityWindowSystem: WindowSystem {
         var result: [WindowInfo] = []
         var elements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
         var unresponsive: Set<ProcessID> = []
-        var elsewhere: Set<WindowID> = []
+        var elsewhere: [WindowInfo] = []
         let now = clock.now
         for pid in running {
             if let since = pending[pid], listed[pid] == nil || since.duration(to: now) > .seconds(1) {
@@ -83,9 +83,9 @@ final class AccessibilityWindowSystem: WindowSystem {
             guard let listing = listed[pid] else { continue }
             if listing.timedOut { unresponsive.insert(pid) }
             result += listing.windows
-            elsewhere.formUnion(listing.elsewhere)
+            elsewhere += listing.elsewhere
             // Restoring windows on quit must reach those on another Space too.
-            if restoring { result += listing.elsewhereWindows }
+            if restoring { result += listing.elsewhere }
             for (id, handle) in listing.elements { elements[id] = (handle.element, pid) }
         }
         windowElements = elements
@@ -125,8 +125,7 @@ final class AccessibilityWindowSystem: WindowSystem {
                 logger.notice("pid \(pid) did not answer in time; keeping its windows")
                 listed[pid] = AppWorker.Listing(
                     windows: before?.windows ?? [], elements: before?.elements ?? [:], timedOut: true,
-                    took: listing.took, elsewhere: before?.elsewhere ?? [],
-                    elsewhereWindows: before?.elsewhereWindows ?? [])
+                    took: listing.took, elsewhere: before?.elsewhere ?? [])
             } else {
                 listed[pid] = listing
                 if before?.windows != listing.windows { changed.append(pid) }

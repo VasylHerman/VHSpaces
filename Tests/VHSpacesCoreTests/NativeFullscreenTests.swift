@@ -86,3 +86,67 @@ struct NativeFullscreenTests {
         #expect(reconciler.workspaceOf(safari) == nil)
     }
 }
+
+/// Windows already in native fullscreen when VHSpaces starts: it never saw them on the desktop.
+@MainActor
+@Suite("native fullscreen before VHSpaces starts")
+struct NativeFullscreenAtStartTests {
+    let fake = FakeWindowSystem(screen: screen)
+    let reconciler: Reconciler
+    let chrome: WindowID
+    let safari: WindowID
+
+    init() {
+        reconciler = Reconciler(system: fake, workspace: Workspace(name: "1"))
+        chrome = fake.openWindow(app: .terminal)
+        safari = fake.openWindow(app: .safari)
+        fake.setFullscreen(safari, true)
+    }
+
+    func settle() {
+        for _ in 1...10 {
+            fake.deliverEvents()
+            guard reconciler.reconcileIfNeeded() != nil else { return }
+        }
+        Issue.record("reconcile loop did not settle")
+    }
+
+    @Test("one on its own Space joins the workspace its rule names, and showing that workspace shows it")
+    func onOtherSpace() {
+        reconciler.rule = { window, _ in
+            window.app == .safari ? WindowRule(app: "com.apple.Safari", workspace: "2") : nil
+        }
+        fake.showDesktop(focusing: chrome)
+        reconciler.start()
+        settle()
+        #expect(reconciler.workspace.name == "1")
+        #expect(reconciler.workspace(named: "1")?.windowIDs == [chrome])
+
+        reconciler.show("2")
+        #expect(fake.focusedWindowID() == safari)
+        fake.showFullscreenSpace(of: safari)
+        settle()
+        #expect(reconciler.workspace.name == "2")
+
+        reconciler.show("1")
+        #expect(fake.focusedWindowID() == chrome)
+        fake.showDesktop(focusing: chrome)
+        settle()
+        #expect(reconciler.workspace.name == "1")
+        #expect(reconciler.workspace(named: "1")?.windowIDs == [chrome])
+    }
+
+    @Test("one in front joins the current workspace, and coming back to it shows it again")
+    func inFront() {
+        fake.showFullscreenSpace(of: safari)
+        reconciler.start()
+        settle()
+        #expect(reconciler.workspace.name == "1")
+
+        reconciler.show("2")
+        fake.showDesktop(focusing: chrome)
+        settle()
+        reconciler.show("1")
+        #expect(fake.focusedWindowID() == safari, "it had focus there last")
+    }
+}

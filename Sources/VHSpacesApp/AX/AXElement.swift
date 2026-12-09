@@ -51,6 +51,24 @@ nonisolated func windowNumber(of element: AXUIElement) -> CGWindowID? {
     return _AXUIElementGetWindow(element, &id) == .success && id != 0 ? id : nil
 }
 
+/// Private but long-stable API that makes an element from a remote token: the app's pid, a
+/// marker and the element's number in the app. The only way to reach a window on another Space
+/// (native fullscreen), which `AXWindows` leaves out.
+@_silgen_name("_AXUIElementCreateWithRemoteToken")
+private func _AXUIElementCreateWithRemoteToken(_ token: CFData) -> Unmanaged<AXUIElement>?
+
+/// The element numbered `number` in the app `pid`, if there is one.
+nonisolated func remoteElement(pid: pid_t, number: UInt64) -> AXUIElement? {
+    var token = Data(count: 20)
+    token.withUnsafeMutableBytes { raw in
+        raw.storeBytes(of: pid, toByteOffset: 0, as: Int32.self)
+        raw.storeBytes(of: Int32(0), toByteOffset: 4, as: Int32.self)
+        raw.storeBytes(of: Int32(0x636f_636f), toByteOffset: 8, as: Int32.self)
+        raw.storeBytes(of: number, toByteOffset: 12, as: UInt64.self)
+    }
+    return _AXUIElementCreateWithRemoteToken(token as CFData)?.takeRetainedValue()
+}
+
 /// Thin typed helpers over the C Accessibility API. Each call waits for the app: make them on
 /// the app's `AppWorker` thread, not on the main thread.
 extension AXUIElement {

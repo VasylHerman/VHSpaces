@@ -106,8 +106,10 @@ extension Reconciler {
         workspace = space
         if hidden { place(space) }
         // A workspace with only a window in native fullscreen: focusing it shows its Space.
+        // The window focused there last, even one in native fullscreen: focusing it shows its Space.
         let target =
-            lastFocused ?? space.windowIDs.first ?? space.floating.first ?? fullscreenWindow(of: space)
+            focusMemory[space.name].flatMap { setAside[$0]?.fullscreen == true ? $0 : nil } ?? lastFocused
+            ?? space.windowIDs.first ?? space.floating.first ?? fullscreenWindow(of: space)
         // The window focused now is about to be hidden: that is not focus moving to a hidden
         // window, so the reconcile must not switch back to it.
         lastSeenFocus = system.focusedWindowID()

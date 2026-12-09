@@ -171,7 +171,7 @@ public protocol WindowSystem: AnyObject {
     /// Windows that still exist but are on another macOS Space, so `windows()` leaves them out:
     /// one in native fullscreen, which has a Space of its own, or every other window while one in
     /// native fullscreen is shown. They must not be treated as closed.
-    var windowsElsewhere: Set<WindowID> { get }
+    var windowsElsewhere: [WindowInfo] { get }
 
     /// The window that has keyboard focus, if any.
     func focusedWindowID() -> WindowID?
