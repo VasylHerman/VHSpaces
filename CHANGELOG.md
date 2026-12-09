@@ -2,6 +2,13 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.28.1] - 2026-12-09
+
+### Fixes
+
+- **release:** Clear the download mark when homebrew installs vhspaces
+- **app:** Draw the menu bar workspaces in the menu bar's own font
+
 ## [0.28.0] - 2026-12-09
 
 ### Features
