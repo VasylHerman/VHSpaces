@@ -76,8 +76,8 @@ public final class FakeWindowSystem: WindowSystem {
     /// Windows on another macOS Space than the one shown: left out of `windows()`.
     public private(set) var otherSpace: Set<WindowID> = []
 
-    public var windowsElsewhere: Set<WindowID> {
-        otherSpace.intersection(windowList.map(\.id))
+    public var windowsElsewhere: [WindowInfo] {
+        windowList.filter { otherSpace.contains($0.id) && !hungApps.contains($0.app.pid) }
     }
 
     /// macOS shows the Space of a window in native fullscreen: every other window is on another

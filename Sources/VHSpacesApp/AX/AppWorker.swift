@@ -1,6 +1,9 @@
 import ApplicationServices
 import Foundation
 import VHSpacesCore
+import os
+
+private let searchLogger = Logger(subsystem: "com.vasylherman.vhspaces", category: "ax")
 
 /// One app's own thread. Every Accessibility call waits for the app it asks, a launching or busy
 /// one for hundreds of milliseconds, so the calls to an app run here, one after another, never on
@@ -28,12 +31,10 @@ final class AppWorker: Sendable {
         /// The app did not answer in time (`kAXErrorCannotComplete`).
         let timedOut: Bool
         let took: Duration
-        /// Windows listed before that still exist but are on another Space now (native
-        /// fullscreen): Accessibility lists only the windows of the Space shown. Their elements
-        /// are in `elements`, so they can still be focused.
-        var elsewhere: Set<WindowID> = []
-        /// Those windows as they can be read, for restoring windows on quit.
-        var elsewhereWindows: [WindowInfo] = []
+        /// Windows that exist but are on another Space (native fullscreen): Accessibility lists
+        /// only the windows of the Space shown. Their elements are in `elements`, so they can
+        /// still be focused.
+        var elsewhere: [WindowInfo] = []
     }
 
     private let loop: LoopRef
@@ -102,6 +103,8 @@ final class AppWorker: Sendable {
         var observer: AXObserver?
         /// Every window of the last listing, those on another Space included.
         private var lastListed: [WindowID: AXUIElement] = [:]
+        /// Whether the first listing looked for windows already on another Space.
+        private var searched = false
 
         static let appNotifications = [
             "AXWindowCreated", "AXFocusedWindowChanged", "AXWindowMoved", "AXWindowResized",
@@ -183,27 +186,69 @@ final class AppWorker: Sendable {
             let timedOut = error == .cannotComplete
             // A window listed before and missing now is closed, or on another Space: only a
             // closed one's element is invalid.
-            var elsewhere: Set<WindowID> = []
-            var elsewhereWindows: [WindowInfo] = []
+            var elsewhere: [WindowInfo] = []
             if !timedOut {
-                for (id, element) in lastListed where elements[id] == nil && Self.exists(element) {
-                    elsewhere.insert(id)
+                var candidates = lastListed
+                if !searched {
+                    // Windows already in native fullscreen when VHSpaces started.
+                    searched = true
+                    candidates.merge(windowsOnOtherSpaces(skipping: Set(elements.keys))) { old, _ in old }
+                }
+                for (id, element) in candidates where elements[id] == nil && Self.isWindow(element) {
+                    guard let snapshot = Self.snapshot(of: element, id: id, app: info) else { continue }
                     elements[id] = AXHandle(element)
-                    if let snapshot = Self.snapshot(of: element, id: id, app: info) {
-                        elsewhereWindows.append(snapshot)
-                    }
+                    elsewhere.append(snapshot)
                 }
                 lastListed = elements.mapValues(\.element)
             }
             return Listing(
                 windows: result, elements: elements, timedOut: timedOut, took: start.duration(to: .now),
-                elsewhere: elsewhere, elsewhereWindows: elsewhereWindows)
+                elsewhere: elsewhere)
         }
 
-        /// Whether the window still exists: its role can be read.
-        private static func exists(_ window: AXUIElement) -> Bool {
+        /// The app's windows the window server has but Accessibility did not list: found by
+        /// trying the app's element numbers, within a budget. Most apps have none to look for.
+        private func windowsOnOtherSpaces(skipping listed: Set<WindowID>) -> [WindowID: AXUIElement] {
+            guard
+                let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID)
+                    as? [[String: Any]]
+            else { return [:] }
+            var wanted = Set(
+                all.compactMap { window -> WindowID? in
+                    guard (window["kCGWindowOwnerPID"] as? Int).map(pid_t.init) == pid,
+                        window["kCGWindowLayer"] as? Int == 0,
+                        let number = window["kCGWindowNumber"] as? Int, number > 0
+                    else { return nil }
+                    return WindowID(UInt32(number))
+                }
+            ).subtracting(listed)
+            let count = wanted.count
+            let start = ContinuousClock.now
+            guard count > 0 else { return [:] }
+            var found: [WindowID: AXUIElement] = [:]
+            let deadline = ContinuousClock.now + .milliseconds(300)
+            for number in UInt64(0)..<2000 where !wanted.isEmpty {
+                if number % 64 == 0, ContinuousClock.now > deadline { break }
+                guard let element = remoteElement(pid: pid, number: number),
+                    let id = windowNumber(of: element).map(WindowID.init), wanted.contains(id),
+                    Self.isWindow(element)
+                else { continue }
+                wanted.remove(id)
+                found[id] = element
+            }
+            searchLogger.debug(
+                "searched pid \(self.pid) for \(count) windows on other Spaces: found \(found.count) in \(start.duration(to: .now), privacy: .public)"
+            )
+            return found
+        }
+
+        /// Whether the element is a window that still exists.
+        private static func isWindow(_ element: AXUIElement) -> Bool {
             var role: CFTypeRef?
-            return AXUIElementCopyAttributeValue(window, AX.Attribute.role as CFString, &role) == .success
+            guard AXUIElementCopyAttributeValue(element, AX.Attribute.role as CFString, &role) == .success,
+                let role, CFGetTypeID(role) == CFStringGetTypeID()
+            else { return false }
+            return unsafeDowncast(role, to: CFString.self) as String == AX.Role.window
         }
 
         private static func snapshot(of window: AXUIElement, id: WindowID, app: AppInfo) -> WindowInfo? {

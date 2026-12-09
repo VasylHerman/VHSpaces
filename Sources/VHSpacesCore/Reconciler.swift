@@ -333,17 +333,23 @@ public final class Reconciler {
             managed: all.filter { $0.isTileable && shouldManage($0) && !hiddenApps.contains($0.app.pid) },
             hung: system.unresponsiveApps, hiddenApps: hiddenApps, focused: system.focusedWindowID(),
             screens: system.visibleFrames())
-        seen.elsewhere = system.windowsElsewhere
+        seen.elsewhere = Dictionary(
+            system.windowsElsewhere.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         dropGone(seen, into: &result)
         bringBack(seen, into: &result)
+        adoptFullscreen(seen)
         dropClosedPanels(seen, into: &result)
         displayNames = system.displayNames()
         syncDisplays(seen.screens)
         followFocus(seen, into: &result)
         addNew(seen, into: &result)
         attachPanels(seen)
-        if let focused = seen.focused, workspace.contains(focused) {
+        if let focused = seen.focused,
+            workspace.contains(focused)
+                || setAside[focused].map({ $0.fullscreen && Self.sameName($0.workspace, workspace.name) })
+                    == true
+        {
             focusMemory[workspace.name] = focused
         }
         writeFrames(&seen, into: &result)
@@ -407,7 +413,7 @@ struct ReconcileSnapshot {
     /// Apps that did not answer in time: their windows are kept, not dropped.
     let hung: Set<ProcessID>
     /// Windows on another macOS Space (native fullscreen): kept, not dropped.
-    var elsewhere: Set<WindowID> = []
+    var elsewhere: [WindowID: WindowInfo] = [:]
     /// Apps hidden with cmd-h.
     let hiddenApps: Set<ProcessID>
     let focused: WindowID?
@@ -439,11 +445,17 @@ struct ReconcileSnapshot {
 
     /// Minimized, in native fullscreen, or of a hidden app: set aside rather than dropped.
     func isHidden(_ id: WindowID) -> Bool {
-        existing[id].map { $0.isMinimized || $0.isFullscreen || hiddenApps.contains($0.app.pid) } ?? false
+        info(id).map { $0.isMinimized || $0.isFullscreen || hiddenApps.contains($0.app.pid) } ?? false
     }
+
+    /// The window as last read, on the Space shown or another one.
+    func info(_ id: WindowID) -> WindowInfo? { existing[id] ?? elsewhere[id] }
+
+    /// In native fullscreen on a Space not shown.
+    func isFullscreenElsewhere(_ id: WindowID) -> Bool { elsewhere[id]?.isFullscreen == true }
 
     /// Not listed, but it still exists: on another Space, or its app did not answer.
     func isAway(_ id: WindowID, app: ProcessID?) -> Bool {
-        elsewhere.contains(id) || app.map(hung.contains) == true
+        elsewhere[id] != nil || app.map(hung.contains) == true
     }
 }

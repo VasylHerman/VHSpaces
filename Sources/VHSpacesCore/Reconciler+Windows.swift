@@ -9,12 +9,12 @@ extension Reconciler {
         for space in workspaces {
             let order = space.windowIDs
             for id in order where seen.current[id] == nil {
-                if seen.isAway(id, app: known[id]?.app.pid) { continue }
+                if seen.isAway(id, app: known[id]?.app.pid), !seen.isFullscreenElsewhere(id) { continue }
                 if seen.isHidden(id), let index = order.firstIndex(of: id) {
                     setAside[id] = SetAside(
                         workspace: space.name, after: order[..<index].reversed(),
                         before: Array(order[(index + 1)...]),
-                        floating: false, fullscreen: seen.existing[id]?.isFullscreen == true,
+                        floating: false, fullscreen: seen.info(id)?.isFullscreen == true,
                         order: setAsideCount)
                     setAsideCount += 1
                 }
@@ -32,11 +32,11 @@ extension Reconciler {
                 }
             }
             for id in space.floating where seen.current[id] == nil {
-                if seen.isAway(id, app: known[id]?.app.pid) { continue }
+                if seen.isAway(id, app: known[id]?.app.pid), !seen.isFullscreenElsewhere(id) { continue }
                 if seen.isHidden(id) {
                     setAside[id] = SetAside(
                         workspace: space.name, after: [], before: [], floating: true,
-                        fullscreen: seen.existing[id]?.isFullscreen == true, order: setAsideCount)
+                        fullscreen: seen.info(id)?.isFullscreen == true, order: setAsideCount)
                     setAsideCount += 1
                 }
                 space.removeFloating(id)
@@ -56,7 +56,7 @@ extension Reconciler {
     /// Forgets set-aside windows that closed meanwhile; brings back the others whose app is
     /// shown again, to their workspace and place, before focus is followed.
     func bringBack(_ seen: ReconcileSnapshot, into result: inout ReconcileResult) {
-        for id in setAside.keys where seen.existing[id] == nil && !seen.elsewhere.contains(id) {
+        for id in setAside.keys where seen.info(id) == nil {
             setAside[id] = nil
             floatingFrames[id] = nil
         }
@@ -119,6 +119,24 @@ extension Reconciler {
         }
         for window in seen.managed {
             known[window.id] = window
+        }
+    }
+
+    /// A window in native fullscreen VHSpaces never saw on the desktop (it was in fullscreen when
+    /// VHSpaces started) joins the workspace its rule names, else the current one: showing that
+    /// workspace shows its Space.
+    func adoptFullscreen(_ seen: ReconcileSnapshot) {
+        let windows = (seen.all + seen.elsewhere.values).sorted { $0.id < $1.id }
+        for window in windows
+        where window.isFullscreen && window.kind == .standard && !window.isMinimized
+            && !seen.hiddenApps.contains(window.app.pid) && shouldManage(window)
+            && setAside[window.id] == nil && workspaceOf(window.id) == nil
+        {
+            let rule = rule(window, workspace.name)
+            setAside[window.id] = SetAside(
+                workspace: rule?.workspace ?? workspace.name, after: [], before: [],
+                floating: rule?.float == true, fullscreen: true, order: setAsideCount)
+            setAsideCount += 1
         }
     }
 
