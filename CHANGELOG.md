@@ -2,6 +2,16 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.28.0] - 2026-12-09
+
+### Features
+
+- **ipc:** [#210](https://github.com/VasylHerman/VHSpaces/issues/210) add subscribe for status bars
+
+### Fixes
+
+- **dev:** [#206](https://github.com/VasylHerman/VHSpaces/issues/206) give soak windows titles of their own
+
 ## [0.27.13] - 2026-12-08
 
 ### Fixes
