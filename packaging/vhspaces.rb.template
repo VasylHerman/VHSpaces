@@ -12,15 +12,19 @@ cask "vhspaces" do
   app "VHSpaces.app"
   binary "#{appdir}/VHSpaces.app/Contents/Resources/bin/vhspaces"
 
+  # Not notarized yet: clear the download mark, so macOS does not block the first launch. The
+  # vhspaces command is inside the app, so this covers it too.
+  postflight do
+    system_command "/usr/bin/xattr",
+                   args:         ["-dr", "com.apple.quarantine", "#{appdir}/VHSpaces.app"],
+                   must_succeed: false
+  end
+
   uninstall quit: "com.vasylherman.vhspaces"
 
   zap trash: "~/.config/vhspaces"
 
   caveats <<~EOS
-    VHSpaces is not notarized by Apple yet. If macOS says it cannot verify the app, open
-    System Settings → Privacy & Security and click "Open Anyway", or run:
-      xattr -dr com.apple.quarantine /Applications/VHSpaces.app
-
     VHSpaces needs the Accessibility permission:
     System Settings → Privacy & Security → Accessibility → VHSpaces.
 
