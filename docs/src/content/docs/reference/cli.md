@@ -60,7 +60,7 @@ vhspaces list-windows | jq '.[] | select(.managed and .frame != .target) | .id'
 | `0` | Done. |
 | `1` | VHSpaces refused the command, for example `layout` with no window focused, or a config file with a mistake. The reason is printed. |
 | `64` | Wrong usage: an unknown command, wrong arguments or an unknown option. |
-| `69` | VHSpaces is not running. |
+| `69` | VHSpaces is not running, or quit while `subscribe` ran. |
 | `74` | Any other communication error. |
 
 ## How it connects

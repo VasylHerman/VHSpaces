@@ -44,6 +44,7 @@ let everyCommand: [Command] =
         .resize(.width, 50), .resize(.height, -30), .balance, .toggleFloating,
         .runCallback(forEveryWindow: true), .runCallback(forEveryWindow: false),
         .reloadConfig, .enable, .disable, .restoreWindows, .debugState, .listWindows, .ping,
+        .subscribe(Set(SubscriptionEvent.allCases)), .subscribe([.focusChanged, .workspaceChanged]),
     ]
 
 @Suite("Command parsing")

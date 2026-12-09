@@ -5,7 +5,7 @@ import VHSpacesCore
 // and prints the answer. JSON answers are printed indented with sorted keys, ready for `jq`.
 //
 // Exit codes: 0 ok, 1 the app refused the command, 64 usage error (including an unknown command
-// or bad arguments), 69 the app is not running,
+// or bad arguments), 69 the app is not running (or quit during `subscribe`),
 // 74 any other communication error.
 
 func fail(_ message: String, code: Int32) -> Never {
@@ -55,6 +55,20 @@ case let command?:
         parsed = try Command.parse(words: arguments)
     } catch {
         fail(error.description, code: 64)
+    }
+    if case .subscribe = parsed {
+        // Each event as it comes: a status bar reads this through a pipe.
+        setvbuf(stdout, nil, _IOLBF, 0)
+        do {
+            try IPCClient.subscribe(IPCRequest(parsed)) { event in print(event.line) }
+        } catch .notRunning(let path) {
+            fail("VHSpaces is not running (nothing listens on \(path))", code: 69)
+        } catch .refused(let reason) {
+            fail(reason, code: 1)
+        } catch {
+            fail(error.description, code: 74)
+        }
+        fail("VHSpaces quit", code: 69)
     }
     let response: IPCResponse
     do {

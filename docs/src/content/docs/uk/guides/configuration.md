@@ -243,6 +243,27 @@ vhspaces list-monitors                          # 1 | LG HDR 4K, нумерац�
 - Скрипти, написані для іншого віконного менеджера, працюють, щойно викликають `vhspaces` і
   читають змінні `VHSPACES_*`, описані вище.
 
+### Стеження за змінами
+
+`vhspaces subscribe` лишається запущеним і виводить по рядку JSON на кожну подію, тож рядок стану
+стежить за VHSpaces через одне з'єднання, а не запускає програму на кожну зміну. Перші рядки дають
+поточний стан, тож рядок стану одразу показує правильне.
+
+```sh
+vhspaces subscribe all     # або деякі з: workspace-changed focus-changed mode-changed
+```
+
+```json
+{"event":"workspace-changed","previous-workspace":"1","workspace":"2"}
+{"app-bundle-id":"com.apple.Safari","app-name":"Safari","event":"focus-changed","window-id":42,"window-title":"Start Page","workspace":"2"}
+{"event":"mode-changed","mode":"service"}
+```
+
+- `focus-changed` приходить раз на швидку низку змін фокуса, з останнім вікном; коли жодне вікно
+  не у фокусі, поля вікна — `null`.
+- Команда завершується, коли VHSpaces виходить, з кодом `69`: рядок стану, що запускає її в
+  циклі, підхопить VHSpaces знову після перезапуску.
+
 ## Спробувати VHSpaces лише на кількох програмах
 
 Поки ви пробуєте VHSpaces, можна дозволити йому керувати лише кількома програмами або обчислювати

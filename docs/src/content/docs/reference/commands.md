@@ -42,6 +42,7 @@ A command is a line of words, such as `focus left`. Send one from Terminal with 
 | `list-windows [--all] [--focused] [--json] [--workspace name] [--format <text>]` | Without options, print every window VHSpaces sees as JSON, with `managed: true` for the windows it manages and `floating: true` for those it does not tile. With `--all`, `--focused` or `--workspace` (a name, `focused` or `visible`), print the windows it manages there, one per line in `--format` or as `--json`. |
 | `list-workspaces [--all] [--focused] [--json] [--monitor focused\|all\|1-9] [--empty yes\|no] [--visible yes\|no] [--format <text>]` | Print the workspaces of the menu's list, one name per line: `--all` (the default), the `--focused` one, or those of a display with `--monitor`; `--empty` and `--visible` filter them. |
 | `list-monitors [--focused] [--json] [--format <text>]` | Print the displays, numbered left to right as in the config, with their names: all of them or the `--focused` one. |
+| `subscribe <workspace-changed\|focus-changed\|mode-changed\|all>...` | Keep the connection open and print one JSON line per event: `workspace-changed`, `focus-changed`, `mode-changed`, or `all`. The first lines give the current state, so a status bar starts right. Ends when VHSpaces quits. |
 | `ping` | Check that VHSpaces is running and print its version. |
 
 ## Mistakes

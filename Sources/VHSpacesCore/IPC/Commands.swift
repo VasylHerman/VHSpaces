@@ -99,6 +99,12 @@ public final class CommandHandler {
     public private(set) var focusChangeCommands: [Command] = []
     /// `on-mode-changed`: commands run when the `mode` command switches the binding mode.
     public private(set) var modeChangeCommands: [Command] = []
+    /// Hands an event to the `subscribe` connections; set by the app.
+    public var onPublish: ((SubscriptionEvent, JSONValue) -> Void)?
+    /// Whether any `subscribe` connection is open: the reconciler then collects events too.
+    public var subscribed = false {
+        didSet { updateHookQueue() }
+    }
     /// True while the mode commands run: a `mode` among them does not run them again.
     private var runningModeCommands = false
     /// A hanging `exec-on-workspace-change` program is stopped after this long.
@@ -109,7 +115,11 @@ public final class CommandHandler {
         workspaceChangeProgram = workspaceChange
         focusChangeCommands = focusChange
         modeChangeCommands = modeChange
-        reconciler.queuesHooks = !workspaceChange.isEmpty || !focusChange.isEmpty
+        updateHookQueue()
+    }
+
+    private func updateHookQueue() {
+        reconciler.queuesHooks = subscribed || !workspaceChangeProgram.isEmpty || !focusChangeCommands.isEmpty
         if !reconciler.queuesHooks { _ = reconciler.takeHookEvents() }
     }
 
@@ -118,19 +128,23 @@ public final class CommandHandler {
     public func runHooks() {
         let events = reconciler.takeHookEvents()
         var focusChanged = false
+        var focused: WindowID?
         for event in events {
             switch event {
             case .workspaceChanged(let from, let to):
+                onPublish?(.workspaceChanged, workspaceEvent(from: from, to: to))
                 guard !workspaceChangeProgram.isEmpty else { continue }
                 runner?.run(
                     workspaceChangeProgram,
                     environment: ["VHSPACES_FOCUSED_WORKSPACE": to, "VHSPACES_PREV_WORKSPACE": from],
                     timeout: Self.hookTimeout)
-            case .focusChanged:
+            case .focusChanged(let window):
                 focusChanged = true
+                focused = window
             }
         }
-        if focusChanged {
+        if focusChanged { onPublish?(.focusChanged, focusEvent(focused)) }
+        if focusChanged, !focusChangeCommands.isEmpty {
             for command in focusChangeCommands { _ = execute(command) }
         }
     }
@@ -174,6 +188,8 @@ public final class CommandHandler {
                 return .success(try JSONValue(encoding: windowStates()))
             case .queryWindows, .listWorkspaces, .listMonitors:
                 return query(command) ?? .failure("\(command.name) is not available")
+            case .subscribe(let events):
+                return .success(.array(currentState(events)))
             case .ping:
                 return .success(.string("\(VHSpacesInfo.versionLine) (pid \(getpid()))"))
             case .enable, .disable:
@@ -377,6 +393,7 @@ public final class CommandHandler {
                 guard control.setMode(name) else {
                     return .failure("the config has no [mode.\(name).binding]")
                 }
+                if before != name { onPublish?(.modeChanged, modeEvent(name)) }
                 if before != name, !runningModeCommands {
                     runningModeCommands = true
                     defer { runningModeCommands = false }

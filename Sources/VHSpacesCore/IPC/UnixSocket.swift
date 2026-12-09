@@ -118,6 +118,35 @@ public enum IPCSocket {
     }
 }
 
+/// Splits what a socket sends into lines, keeping what follows a newline for the next one.
+struct LineReader {
+    let fd: Int32
+    private var buffer = Data()
+
+    init(fd: Int32) { self.fd = fd }
+
+    /// The next line without its newline; nil at the end of the stream.
+    mutating func next() throws(IPCError) -> Data? {
+        var chunk = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            if let newline = buffer.firstIndex(of: 0x0A) {
+                defer { buffer.removeSubrange(buffer.startIndex...newline) }
+                return buffer[buffer.startIndex..<newline]
+            }
+            let count = read(fd, &chunk, chunk.count)
+            if count < 0 {
+                if errno == EINTR { continue }
+                throw .system(call: "read", errno: errno)
+            }
+            if count == 0 { return buffer.isEmpty ? nil : buffer }
+            buffer.append(contentsOf: chunk[0..<count])
+            guard buffer.count <= IPCCoding.maxMessageSize else {
+                throw .invalidMessage("message larger than \(IPCCoding.maxMessageSize) bytes")
+            }
+        }
+    }
+}
+
 // MARK: - Client
 
 public enum IPCClient {
@@ -128,6 +157,27 @@ public enum IPCClient {
         try IPCCoding.decode(
             IPCResponse.self,
             from: exchange(IPCCoding.encodeLine(request), with: path, timeoutSeconds: timeoutSeconds))
+    }
+
+    /// Send a `subscribe` request and hand `onEvent` the current state, then every event, each a
+    /// JSON object, until the app closes the connection (it quit). Throws if the app refused.
+    public static func subscribe(
+        _ request: IPCRequest, to path: String = IPCSocket.defaultPath(), onEvent: (JSONValue) -> Void
+    ) throws(IPCError) {
+        guard let fd = try IPCSocket.connect(to: path) else { throw .notRunning(path: path) }
+        defer { close(fd) }
+        IPCSocket.setTimeout(fd, seconds: 10)
+        // Not shut down for writing: the app takes the end of the stream as the subscriber leaving.
+        try IPCSocket.writeAll(fd, IPCCoding.encodeLine(request))
+        var reader = LineReader(fd: fd)
+        guard let first = try reader.next() else { throw .invalidMessage("empty answer") }
+        let response = try IPCCoding.decode(IPCResponse.self, from: first)
+        guard response.ok else { throw .refused(response.error ?? "subscribe failed") }
+        if case .array(let state)? = response.result { state.forEach(onEvent) }
+        IPCSocket.setTimeout(fd, seconds: 0)  // events may be minutes apart
+        while let line = try reader.next() {
+            onEvent(try IPCCoding.decode(JSONValue.self, from: line))
+        }
     }
 
     /// Send raw bytes and return the raw answer line. `send` is the normal way; this exists so
@@ -161,6 +211,18 @@ public final class IPCServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.vasylherman.vhspaces.ipc")
     private var source: (any DispatchSourceRead)?
     private var ownsSocket = false
+    private let subscribers = Subscribers()
+
+    /// Called with the number of `subscribe` connections when it changes, on any thread.
+    public var onSubscribersChanged: (@Sendable (Int) -> Void)? {
+        get { subscribers.onChange }
+        set { subscribers.onChange = newValue }
+    }
+
+    /// Write an event to the `subscribe` connections that asked for it. From any thread.
+    public func publish(_ event: SubscriptionEvent, _ payload: JSONValue) {
+        subscribers.publish(event, payload)
+    }
 
     public init(path: String = IPCSocket.defaultPath(), handler: @escaping Handler) {
         self.path = path
@@ -195,7 +257,8 @@ public final class IPCServer: @unchecked Sendable {
 
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         let handler = handler
-        source.setEventHandler { Self.acceptAll(on: fd, handler: handler) }
+        let subscribers = subscribers
+        source.setEventHandler { Self.acceptAll(on: fd, handler: handler, subscribers: subscribers) }
         source.setCancelHandler { close(fd) }
         source.resume()
         self.source = source
@@ -203,6 +266,7 @@ public final class IPCServer: @unchecked Sendable {
 
     /// Stop listening and remove the socket file.
     public func stop() {
+        subscribers.removeAll()
         source?.cancel()
         source = nil
         if ownsSocket {
@@ -224,7 +288,7 @@ public final class IPCServer: @unchecked Sendable {
         unlink(path)
     }
 
-    private static func acceptAll(on listener: Int32, handler: @escaping Handler) {
+    private static func acceptAll(on listener: Int32, handler: @escaping Handler, subscribers: Subscribers) {
         while true {
             let client = accept(listener, nil, nil)
             guard client >= 0 else { return }  // EAGAIN: no more pending connections
@@ -239,13 +303,14 @@ public final class IPCServer: @unchecked Sendable {
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
             IPCSocket.setTimeout(client, seconds: 5)
             DispatchQueue.global().async {
-                serve(client, handler: handler)
+                serve(client, handler: handler, subscribers: subscribers)
             }
         }
     }
 
-    /// Read the request (blocking, with a timeout), let the handler answer, write it back.
-    private static func serve(_ client: Int32, handler: @escaping Handler) {
+    /// Read the request (blocking, with a timeout), let the handler answer, write it back. A
+    /// `subscribe` the handler accepted keeps the connection open for the events.
+    private static func serve(_ client: Int32, handler: @escaping Handler, subscribers: Subscribers) {
         let request: IPCRequest
         do {
             request = try IPCCoding.decode(IPCRequest.self, from: IPCSocket.readLine(client))
@@ -255,6 +320,17 @@ public final class IPCServer: @unchecked Sendable {
         }
         Task {
             let response = await handler(request)
+            if request.command == "subscribe", response.ok,
+                let events = SubscriptionEvent.parse(request.args)
+            {
+                let line = try? IPCCoding.encodeLine(response)
+                guard let line, (try? IPCSocket.writeAll(client, line)) != nil else {
+                    close(client)
+                    return
+                }
+                subscribers.add(client, events: events)
+                return
+            }
             respond(client, with: response)
         }
     }

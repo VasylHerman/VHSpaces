@@ -49,6 +49,13 @@ xattr -dr com.apple.quarantine /Applications/VHSpaces.app
 
 - **Quit any other window manager.** Two tiling window managers fight over the same windows.
 - **Turn Stage Manager off:** System Settings → Desktop & Dock → Stage Manager.
+- **Group windows by application in Mission Control** (recommended): VHSpaces parks the windows of
+  hidden workspaces at the edge of the screen, and grouping keeps Mission Control tidy. System
+  Settings → Desktop & Dock → Mission Control → **Group windows by application**, or:
+
+  ```sh
+  defaults write com.apple.dock expose-group-apps -bool true && killall Dock
+  ```
 
 ## Accessibility permission
 

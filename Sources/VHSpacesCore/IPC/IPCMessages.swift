@@ -53,6 +53,8 @@ public enum IPCError: Error, Hashable, Sendable, CustomStringConvertible {
     case invalidMessage(String)
     /// A system call failed.
     case system(call: String, errno: Int32)
+    /// The app answered the request with an error.
+    case refused(String)
 
     public var description: String {
         switch self {
@@ -61,6 +63,7 @@ public enum IPCError: Error, Hashable, Sendable, CustomStringConvertible {
         case .pathTooLong(let path): "socket path is too long: \(path)"
         case .invalidMessage(let reason): "invalid message: \(reason)"
         case .system(let call, let code): "\(call) failed: \(String(cString: strerror(code)))"
+        case .refused(let reason): reason
         }
     }
 }
