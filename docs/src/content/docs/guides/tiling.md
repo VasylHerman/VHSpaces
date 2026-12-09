@@ -142,7 +142,9 @@ making another one fullscreen puts the first back. `fullscreen on` and `fullscre
 rather than toggle, which suits a key in the config.
 
 `vhspaces macos-native-fullscreen` is the green button instead: the window moves to its own
-macOS Space and leaves the layout until it comes back (`on` and `off` work here too).
+macOS Space and leaves the layout until it comes back (`on` and `off` work here too). It still
+belongs to its workspace: switching to that workspace shows its Space, switching away goes back
+to the desktop.
 
 ## Keys
 

@@ -9,12 +9,13 @@ extension Reconciler {
         for space in workspaces {
             let order = space.windowIDs
             for id in order where seen.current[id] == nil {
-                if let app = known[id]?.app.pid, seen.hung.contains(app) { continue }
+                if seen.isAway(id, app: known[id]?.app.pid) { continue }
                 if seen.isHidden(id), let index = order.firstIndex(of: id) {
                     setAside[id] = SetAside(
                         workspace: space.name, after: order[..<index].reversed(),
                         before: Array(order[(index + 1)...]),
-                        floating: false, order: setAsideCount)
+                        floating: false, fullscreen: seen.existing[id]?.isFullscreen == true,
+                        order: setAsideCount)
                     setAsideCount += 1
                 }
                 space.remove(id)
@@ -31,10 +32,11 @@ extension Reconciler {
                 }
             }
             for id in space.floating where seen.current[id] == nil {
-                if let app = known[id]?.app.pid, seen.hung.contains(app) { continue }
+                if seen.isAway(id, app: known[id]?.app.pid) { continue }
                 if seen.isHidden(id) {
                     setAside[id] = SetAside(
-                        workspace: space.name, after: [], before: [], floating: true, order: setAsideCount)
+                        workspace: space.name, after: [], before: [], floating: true,
+                        fullscreen: seen.existing[id]?.isFullscreen == true, order: setAsideCount)
                     setAsideCount += 1
                 }
                 space.removeFloating(id)
@@ -54,7 +56,7 @@ extension Reconciler {
     /// Forgets set-aside windows that closed meanwhile; brings back the others whose app is
     /// shown again, to their workspace and place, before focus is followed.
     func bringBack(_ seen: ReconcileSnapshot, into result: inout ReconcileResult) {
-        for id in setAside.keys where seen.existing[id] == nil {
+        for id in setAside.keys where seen.existing[id] == nil && !seen.elsewhere.contains(id) {
             setAside[id] = nil
             floatingFrames[id] = nil
         }

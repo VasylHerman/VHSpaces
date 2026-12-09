@@ -11,6 +11,7 @@ import VHSpacesCore
 final class AccessibilityWindowSystem: WindowSystem {
     var onEvent: (@MainActor (WindowSystemEvent) -> Void)?
     private(set) var unresponsiveApps: Set<ProcessID> = []
+    private(set) var windowsElsewhere: Set<WindowID> = []
     private let clock = ContinuousClock()
     private let workers: AppWorkers
     /// Each app's windows as its last listing found them.
@@ -25,6 +26,8 @@ final class AccessibilityWindowSystem: WindowSystem {
     /// windows are restored.
     private var listingDeadline: Duration = .milliseconds(40)
     private var primed = false
+    /// Restoring windows: `windows()` includes those on another Space.
+    private var restoring = false
 
     init(workers: AppWorkers = AppWorkers()) {
         self.workers = workers
@@ -71,6 +74,7 @@ final class AccessibilityWindowSystem: WindowSystem {
         var result: [WindowInfo] = []
         var elements: [WindowID: (element: AXUIElement, pid: pid_t)] = [:]
         var unresponsive: Set<ProcessID> = []
+        var elsewhere: Set<WindowID> = []
         let now = clock.now
         for pid in running {
             if let since = pending[pid], listed[pid] == nil || since.duration(to: now) > .seconds(1) {
@@ -79,11 +83,15 @@ final class AccessibilityWindowSystem: WindowSystem {
             guard let listing = listed[pid] else { continue }
             if listing.timedOut { unresponsive.insert(pid) }
             result += listing.windows
+            elsewhere.formUnion(listing.elsewhere)
+            // Restoring windows on quit must reach those on another Space too.
+            if restoring { result += listing.elsewhereWindows }
             for (id, handle) in listing.elements { elements[id] = (handle.element, pid) }
         }
         windowElements = elements
         fixedSize.formIntersection(elements.keys)
         unresponsiveApps = unresponsive
+        windowsElsewhere = elsewhere
         // Stable order: by app, then by window ID.
         return result.sorted { ($0.app.pid, $0.id) < ($1.app.pid, $1.id) }
     }
@@ -93,7 +101,11 @@ final class AccessibilityWindowSystem: WindowSystem {
     func waitingForEveryApp<T>(_ body: () -> T) -> T {
         let saved = listingDeadline
         listingDeadline = .seconds(1)
-        defer { listingDeadline = saved }
+        restoring = true
+        defer {
+            listingDeadline = saved
+            restoring = false
+        }
         return body()
     }
 
@@ -113,7 +125,8 @@ final class AccessibilityWindowSystem: WindowSystem {
                 logger.notice("pid \(pid) did not answer in time; keeping its windows")
                 listed[pid] = AppWorker.Listing(
                     windows: before?.windows ?? [], elements: before?.elements ?? [:], timedOut: true,
-                    took: listing.took)
+                    took: listing.took, elsewhere: before?.elsewhere ?? [],
+                    elsewhereWindows: before?.elsewhereWindows ?? [])
             } else {
                 listed[pid] = listing
                 if before?.windows != listing.windows { changed.append(pid) }

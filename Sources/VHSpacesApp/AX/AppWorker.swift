@@ -28,6 +28,12 @@ final class AppWorker: Sendable {
         /// The app did not answer in time (`kAXErrorCannotComplete`).
         let timedOut: Bool
         let took: Duration
+        /// Windows listed before that still exist but are on another Space now (native
+        /// fullscreen): Accessibility lists only the windows of the Space shown. Their elements
+        /// are in `elements`, so they can still be focused.
+        var elsewhere: Set<WindowID> = []
+        /// Those windows as they can be read, for restoring windows on quit.
+        var elsewhereWindows: [WindowInfo] = []
     }
 
     private let loop: LoopRef
@@ -94,6 +100,8 @@ final class AppWorker: Sendable {
         let deliver: @Sendable (Notice) -> Void
         let app: AXUIElement
         var observer: AXObserver?
+        /// Every window of the last listing, those on another Space included.
+        private var lastListed: [WindowID: AXUIElement] = [:]
 
         static let appNotifications = [
             "AXWindowCreated", "AXFocusedWindowChanged", "AXWindowMoved", "AXWindowResized",
@@ -172,9 +180,30 @@ final class AppWorker: Sendable {
                 result.append(snapshot)
                 elements[snapshot.id] = AXHandle(window)
             }
+            let timedOut = error == .cannotComplete
+            // A window listed before and missing now is closed, or on another Space: only a
+            // closed one's element is invalid.
+            var elsewhere: Set<WindowID> = []
+            var elsewhereWindows: [WindowInfo] = []
+            if !timedOut {
+                for (id, element) in lastListed where elements[id] == nil && Self.exists(element) {
+                    elsewhere.insert(id)
+                    elements[id] = AXHandle(element)
+                    if let snapshot = Self.snapshot(of: element, id: id, app: info) {
+                        elsewhereWindows.append(snapshot)
+                    }
+                }
+                lastListed = elements.mapValues(\.element)
+            }
             return Listing(
-                windows: result, elements: elements, timedOut: error == .cannotComplete,
-                took: start.duration(to: .now))
+                windows: result, elements: elements, timedOut: timedOut, took: start.duration(to: .now),
+                elsewhere: elsewhere, elsewhereWindows: elsewhereWindows)
+        }
+
+        /// Whether the window still exists: its role can be read.
+        private static func exists(_ window: AXUIElement) -> Bool {
+            var role: CFTypeRef?
+            return AXUIElementCopyAttributeValue(window, AX.Attribute.role as CFString, &role) == .success
         }
 
         private static func snapshot(of window: AXUIElement, id: WindowID, app: AppInfo) -> WindowInfo? {

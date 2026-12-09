@@ -70,7 +70,30 @@ public final class FakeWindowSystem: WindowSystem {
 
     public func windows() -> [WindowInfo] {
         listings += 1
-        return windowList.filter { !hungApps.contains($0.app.pid) }
+        return windowList.filter { !hungApps.contains($0.app.pid) && !otherSpace.contains($0.id) }
+    }
+
+    /// Windows on another macOS Space than the one shown: left out of `windows()`.
+    public private(set) var otherSpace: Set<WindowID> = []
+
+    public var windowsElsewhere: Set<WindowID> {
+        otherSpace.intersection(windowList.map(\.id))
+    }
+
+    /// macOS shows the Space of a window in native fullscreen: every other window is on another
+    /// Space now, as Accessibility sees it.
+    public func showFullscreenSpace(of window: WindowID) {
+        otherSpace = Set(windowList.map(\.id).filter { $0 != window })
+        focused = window
+        pendingEvents.append(.windowFocused(window))
+    }
+
+    /// macOS shows the desktop again, with `focusing` focused: the windows in native fullscreen
+    /// are on their own Spaces.
+    public func showDesktop(focusing window: WindowID) {
+        otherSpace = Set(windowList.filter(\.isFullscreen).map(\.id))
+        focused = window
+        pendingEvents.append(.windowFocused(window))
     }
 
     public var unresponsiveApps: Set<ProcessID> {
