@@ -79,7 +79,7 @@ managing windows until you turn it on again.
 ## The menu bar item
 
 VHSpaces has no Dock icon and no window. It lives in the menu bar, where it shows the number of the
-current workspace (with several displays, the workspace of each, the current one in bold). Its menu has:
+current workspace (with several displays, the workspace of each, the current one marked with `*`). Its menu has:
 
 - **Workspaces**: every workspace with the apps on it, such as `S – Slack`. The current one has a
   check mark, one that another display shows is bold, and an empty one on a display names the
