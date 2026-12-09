@@ -7,6 +7,7 @@ extension Reconciler {
     func followFocus(_ seen: ReconcileSnapshot, into result: inout ReconcileResult) {
         if let focused = seen.focused, focused != lastSeenFocus, !workspace.holds(focused),
             let space = workspaceOf(focused) ?? attached[focused].flatMap({ workspace(named: $0) })
+                ?? setAside[focused].flatMap({ $0.fullscreen ? workspace(creating: $0.workspace) : nil })
         {
             // Current first, then shown: the menu bar gets one status change, not two.
             let hidden = !isShown(space)

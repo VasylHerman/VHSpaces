@@ -77,7 +77,14 @@ extension Reconciler {
             space !== workspace && space.hasNoWindows && !isShown(space)
                 && !fixed.contains { Self.sameName($0, space.name) }
                 && !attached.values.contains { Self.sameName($0, space.name) }
+                && !setAside.values.contains { $0.fullscreen && Self.sameName($0.workspace, space.name) }
         }
+    }
+
+    /// A window of `space` in native fullscreen, on a Space of its own.
+    func fullscreenWindow(of space: Workspace) -> WindowID? {
+        setAside.filter { $0.value.fullscreen && Self.sameName($0.value.workspace, space.name) }
+            .min { $0.value.order < $1.value.order }?.key
     }
 
     /// The workspace a window is on, tiled or floating.
@@ -98,7 +105,9 @@ extension Reconciler {
         let hidden = !isShown(space)
         workspace = space
         if hidden { place(space) }
-        let target = lastFocused ?? space.windowIDs.first
+        // A workspace with only a window in native fullscreen: focusing it shows its Space.
+        let target =
+            lastFocused ?? space.windowIDs.first ?? space.floating.first ?? fullscreenWindow(of: space)
         // The window focused now is about to be hidden: that is not focus moving to a hidden
         // window, so the reconcile must not switch back to it.
         lastSeenFocus = system.focusedWindowID()

@@ -168,6 +168,11 @@ public protocol WindowSystem: AnyObject {
     /// from that list but still exist, so they must not be treated as closed.
     var unresponsiveApps: Set<ProcessID> { get }
 
+    /// Windows that still exist but are on another macOS Space, so `windows()` leaves them out:
+    /// one in native fullscreen, which has a Space of its own, or every other window while one in
+    /// native fullscreen is shown. They must not be treated as closed.
+    var windowsElsewhere: Set<WindowID> { get }
+
     /// The window that has keyboard focus, if any.
     func focusedWindowID() -> WindowID?
 

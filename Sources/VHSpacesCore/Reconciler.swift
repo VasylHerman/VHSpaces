@@ -107,6 +107,8 @@ public final class Reconciler {
         var after: [WindowID]
         var before: [WindowID]
         var floating: Bool
+        /// In native fullscreen, on a Space of its own: showing its workspace focuses it.
+        var fullscreen = false
         /// When it was set aside, so windows come back in their order.
         var order: Int
     }
@@ -331,6 +333,7 @@ public final class Reconciler {
             managed: all.filter { $0.isTileable && shouldManage($0) && !hiddenApps.contains($0.app.pid) },
             hung: system.unresponsiveApps, hiddenApps: hiddenApps, focused: system.focusedWindowID(),
             screens: system.visibleFrames())
+        seen.elsewhere = system.windowsElsewhere
 
         dropGone(seen, into: &result)
         bringBack(seen, into: &result)
@@ -403,6 +406,8 @@ struct ReconcileSnapshot {
     let managed: [WindowInfo]
     /// Apps that did not answer in time: their windows are kept, not dropped.
     let hung: Set<ProcessID>
+    /// Windows on another macOS Space (native fullscreen): kept, not dropped.
+    var elsewhere: Set<WindowID> = []
     /// Apps hidden with cmd-h.
     let hiddenApps: Set<ProcessID>
     let focused: WindowID?
@@ -432,8 +437,13 @@ struct ReconcileSnapshot {
         existing[id]?.frame = frame
     }
 
-    /// Minimized, or of a hidden app: set aside rather than dropped.
+    /// Minimized, in native fullscreen, or of a hidden app: set aside rather than dropped.
     func isHidden(_ id: WindowID) -> Bool {
-        existing[id].map { $0.isMinimized || hiddenApps.contains($0.app.pid) } ?? false
+        existing[id].map { $0.isMinimized || $0.isFullscreen || hiddenApps.contains($0.app.pid) } ?? false
+    }
+
+    /// Not listed, but it still exists: on another Space, or its app did not answer.
+    func isAway(_ id: WindowID, app: ProcessID?) -> Bool {
+        elsewhere.contains(id) || app.map(hung.contains) == true
     }
 }
