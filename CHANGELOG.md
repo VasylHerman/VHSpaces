@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.28.4] - 2026-12-09
+
+### Fixes
+
+- **app:** [#222](https://github.com/VasylHerman/VHSpaces/issues/222) draw the menu bar title as plain monospaced text
+
 ## [0.28.3] - 2026-12-09
 
 ### Fixes
