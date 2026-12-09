@@ -42,6 +42,7 @@ description: Усі команди, які розуміє VHSpaces.
 | `list-windows [--all] [--focused] [--json] [--workspace name] [--format <text>]` | Без параметрів виводить у JSON усі вікна, які бачить VHSpaces; у тих, якими він керує, `managed: true`, а в тих, які він не розкладає, `floating: true`. З `--all`, `--focused` чи `--workspace` (назва, `focused` або `visible`) виводить вікна, якими він там керує, по одному в рядку у форматі `--format` або як `--json`. |
 | `list-workspaces [--all] [--focused] [--json] [--monitor focused\|all\|1-9] [--empty yes\|no] [--visible yes\|no] [--format <text>]` | Виводить робочі простори зі списку меню, по назві в рядку: `--all` (типово), той, що у `--focused`, або простори дисплея з `--monitor`; `--empty` і `--visible` їх фільтрують. |
 | `list-monitors [--focused] [--json] [--format <text>]` | Виводить дисплеї, пронумеровані зліва направо, як у налаштуваннях, з їхніми назвами: усі або той, що у `--focused`. |
+| `subscribe <workspace-changed\|focus-changed\|mode-changed\|all>...` | Лишає з’єднання відкритим і виводить по рядку JSON на кожну подію: `workspace-changed`, `focus-changed`, `mode-changed` або `all`. Перші рядки дають поточний стан, тож панель стану одразу показує правильне. Завершується, коли VHSpaces виходить. |
 | `ping` | Перевіряє, що VHSpaces запущено, і виводить його версію. |
 
 ## Помилки

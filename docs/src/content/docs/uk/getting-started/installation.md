@@ -49,6 +49,13 @@ xattr -dr com.apple.quarantine /Applications/VHSpaces.app
 
 - **Закрийте інші віконні менеджери.** Два тайлові менеджери боротимуться за ті самі вікна.
 - **Вимкніть Stage Manager:** Системні параметри → Робочий стіл і Dock → Stage Manager.
+- **Групуйте вікна за програмами в Mission Control** (рекомендовано): VHSpaces ховає вікна
+  прихованих просторів біля краю екрана, а групування тримає Mission Control охайним. Системні
+  параметри → Робочий стіл і Dock → Mission Control → **Групувати вікна за програмами**, або:
+
+  ```sh
+  defaults write com.apple.dock expose-group-apps -bool true && killall Dock
+  ```
 
 ## Дозвіл Accessibility
 

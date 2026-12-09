@@ -239,6 +239,27 @@ vhspaces list-monitors                          # 1 | LG HDR 4K, numbered left t
 - Scripts written for another window manager work once they call `vhspaces` and read the
   `VHSPACES_*` variables above.
 
+### Following VHSpaces as it changes
+
+`vhspaces subscribe` keeps running and prints one JSON line per event, so a status bar follows
+VHSpaces over one connection instead of starting a program for every change. The first lines
+give the current state, so the bar starts right.
+
+```sh
+vhspaces subscribe all     # or some of: workspace-changed focus-changed mode-changed
+```
+
+```json
+{"event":"workspace-changed","previous-workspace":"1","workspace":"2"}
+{"app-bundle-id":"com.apple.Safari","app-name":"Safari","event":"focus-changed","window-id":42,"window-title":"Start Page","workspace":"2"}
+{"event":"mode-changed","mode":"service"}
+```
+
+- `focus-changed` comes once for a quick run of focus changes, with the last window; with no
+  window focused, its window fields are `null`.
+- It ends when VHSpaces quits, with exit code `69`: a bar that runs it in a loop picks up again
+  after a restart.
+
 ## Trying VHSpaces on some apps only
 
 While trying VHSpaces out, you can let it manage only some apps, or work out the layout without

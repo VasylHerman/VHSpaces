@@ -173,6 +173,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
     case listWorkspaces(WorkspaceQuery)
     case listMonitors(focused: Bool, QueryOutput)
     case ping
+    /// `subscribe <event>...`: from the CLI only; the connection stays open for the events.
+    case subscribe(Set<SubscriptionEvent>)
 
     /// The workspaces that exist from the start and have default keys: 1 to 9.
     public static let defaultWorkspaces: [WorkspaceName] = (1...9).map { WorkspaceName(integerLiteral: $0) }
@@ -215,6 +217,7 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .listWorkspaces: "list-workspaces"
         case .listMonitors: "list-monitors"
         case .ping: "ping"
+        case .subscribe: "subscribe"
         }
     }
 
@@ -245,6 +248,8 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case .runCallback(let every): (every ? ["--for-every-window"] : []) + ["on-window-detected"]
         case .resize(let dimension, let amount):
             [dimension.rawValue, amount > 0 ? "+\(amount)" : String(amount)]
+        case .subscribe(let events):
+            events.count == SubscriptionEvent.allCases.count ? ["all"] : events.map(\.rawValue).sorted()
         default: []
         }
     }
@@ -392,6 +397,12 @@ public enum Command: Hashable, Sendable, CustomStringConvertible {
         case "disable": return .disable
         case "restore-windows": return .restoreWindows
         case "debug-state": return .debugState
+        case "subscribe":
+            guard let events = SubscriptionEvent.parse(arguments) else {
+                let wrong = arguments.first { SubscriptionEvent.parse([$0]) == nil } ?? ""
+                throw .invalidArgument(spec, argument: .event, value: wrong)
+            }
+            return .subscribe(events)
         case "list-windows", "list-workspaces", "list-monitors":
             return try parseQuery(name, flags: flags, options: options, spec: spec) ?? .ping
         default: return .ping

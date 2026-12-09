@@ -52,6 +52,12 @@ public enum JSONValue: Hashable, Sendable, Codable {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// One line of JSON with sorted keys, for streams read line by line.
+    public var line: String {
+        guard let data = try? IPCCoding.encodeLine(self) else { return "null" }
+        return String(decoding: data.dropLast(), as: UTF8.self)
+    }
+
     public subscript(key: String) -> JSONValue? {
         if case .object(let object) = self { object[key] } else { nil }
     }

@@ -396,6 +396,14 @@ public struct CommandSpec: Hashable, Sendable {
             ),
             options: [.format]),
         CommandSpec(
+            name: "subscribe", arguments: [.event],
+            summary: Localized(
+                en:
+                    "Keep the connection open and print one JSON line per event: `workspace-changed`, `focus-changed`, `mode-changed`, or `all`. The first lines give the current state, so a status bar starts right. Ends when VHSpaces quits.",
+                uk:
+                    "Лишає з’єднання відкритим і виводить по рядку JSON на кожну подію: `workspace-changed`, `focus-changed`, `mode-changed` або `all`. Перші рядки дають поточний стан, тож панель стану одразу показує правильне. Завершується, коли VHSpaces виходить."
+            )),
+        CommandSpec(
             name: "ping", arguments: [],
             summary: Localized(
                 en: "Check that VHSpaces is running and print its version.",

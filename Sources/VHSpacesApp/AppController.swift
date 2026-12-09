@@ -416,6 +416,15 @@ final class AppController: AppControl {
         let commands = commands
         let ipc = Logger(subsystem: VHSpacesInfo.bundleIdentifier, category: "ipc")
         let server = IPCServer { request in await commands.handle(request) }
+        server.onSubscribersChanged = { count in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    commands.subscribed = count > 0
+                    ipc.info("IPC: \(count) subscriber\(count == 1 ? "" : "s")")
+                }
+            }
+        }
+        commands.onPublish = { [weak server] event, payload in server?.publish(event, payload) }
         do {
             try server.start()
         } catch {
