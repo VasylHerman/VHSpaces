@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.28.2] - 2026-12-09
+
+### Fixes
+
+- **core:** [#216](https://github.com/VasylHerman/VHSpaces/issues/216) keep windows on another macos space and switch to native fullscreen ones
+
 ## [0.28.1] - 2026-12-09
 
 ### Fixes
