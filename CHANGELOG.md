@@ -2,6 +2,12 @@
 
 All notable changes to VHSpaces. Versions follow [SemVer](https://semver.org).
 
+## [0.28.3] - 2026-12-09
+
+### Fixes
+
+- **core:** [#219](https://github.com/VasylHerman/VHSpaces/issues/219) track native fullscreen windows vhspaces never saw on the desktop
+
 ## [0.28.2] - 2026-12-09
 
 ### Fixes
