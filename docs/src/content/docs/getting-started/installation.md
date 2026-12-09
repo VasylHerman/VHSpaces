@@ -23,7 +23,9 @@ brew install --cask vasylherman/tap/vhspaces
 Homebrew only installs casks from other taps than its own after you trust them; the first line
 trusts this one cask, not the whole tap.
 
-This installs `VHSpaces.app` into `/Applications` and the `vhspaces` command line tool.
+This installs `VHSpaces.app` into `/Applications` and the `vhspaces` command line tool. VHSpaces
+is not notarized by Apple yet; Homebrew clears the download mark after installing, so macOS opens
+it without a warning.
 
 ## Download
 
@@ -33,7 +35,8 @@ This installs `VHSpaces.app` into `/Applications` and the `vhspaces` command lin
 
 ## First launch: "Apple could not verify VHSpaces"
 
-VHSpaces is not notarized by Apple yet, so macOS blocks the first launch. To allow it:
+VHSpaces is not notarized by Apple yet, so macOS blocks the first launch of a downloaded copy
+(Homebrew installs are not affected). To allow it:
 
 1. Open VHSpaces once and close the warning.
 2. Open System Settings → Privacy & Security, scroll down and click **Open Anyway** next to the
